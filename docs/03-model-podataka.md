@@ -1,0 +1,123 @@
+# 03 — Model podataka
+
+Sve tablice imaju `id` i `timestamps`. (S) = `softDeletes`. (E) = šifrirano. Enumi su `VARCHAR`.
+
+## users (S)
+| Kolona | Tip | Napomena |
+|---|---|---|
+| name, email, password | | standardno |
+| color | char(7) | boja u kalendaru |
+| is_active | bool | neaktivni se ne mogu prijaviti niti primati online termine |
+| online_booking_enabled | bool default 1 | prekidač na razini korisnika |
+| online_booking_paused_from / _until | date null | pauza; nakon `_until` se sama ukida |
+| online_booking_message | text null | |
+| notify_new_booking, notify_cancellation, notify_daily_agenda | bool | postavke obavijesti |
+| app_authentication_secret | text null | opcionalna Filament MFA |
+
+## locations (S)
+name, slug (unique), address, map_url, phone, email null, arrival_instructions (text), what_to_bring (text), color, is_active, sort, + ista 4 `online_booking_*` polja kao kod `users`.
+
+## services (S)
+| Kolona | Tip | Napomena |
+|---|---|---|
+| name, slug, description | | `description` se vidi javno |
+| duration_minutes | smallint | |
+| buffer_before_minutes, buffer_after_minutes | smallint default 0 | |
+| color, is_active, sort | | |
+| followup_after_days | smallint null | prijedlog datuma za "Zakaži kontrolu" |
+| patient_instructions | text null | ide u mailove (`{upute_usluge}`) |
+| slot_step_minutes | smallint null | override pravila |
+| min_booking_notice_hours | smallint null | override |
+| min_cancel_notice_hours | smallint null | override |
+| max_booking_days | smallint null | override |
+
+Pivot: `service_user` (service_id, user_id), `location_service` (location_id, service_id).
+
+## work_schedules
+| Kolona | Tip | Napomena |
+|---|---|---|
+| user_id, location_id | FK | |
+| weekday | tinyint | ISO: 1 = ponedjeljak … 7 = nedjelja |
+| starts_at, ends_at | time | lokalno vrijeme (Europe/Zagreb) |
+| valid_from, valid_until | date null | null = bez ograničenja |
+
+Validacija: za istog korisnika i dan u tjednu intervali se ne smiju preklapati ni preko različitih lokacija (uz preklapanje perioda valjanosti).
+
+## schedule_exceptions
+| Kolona | Tip | Napomena |
+|---|---|---|
+| user_id | FK null | null = svi korisnici |
+| location_id | FK null | null = sve lokacije |
+| type | `closed` \| `extra_open` | |
+| date_from, date_until | date | uključivo |
+| time_from, time_until | time null | null = cijeli dan |
+| reason | string | npr. "Božić", "Godišnji" |
+| source | `manual` \| `holiday` | |
+| created_by | FK users null | |
+
+`extra_open` zahtijeva `user_id`, `location_id` i vremena.
+
+## patients (S)
+| Kolona | Tip |
+|---|---|
+| first_name, last_name, email, phone, date_of_birth | text (E, CipherSweet) |
+| privacy_consent_at | datetime |
+| merged_into_id | FK patients null |
+| last_activity_at | datetime (za GDPR rok čuvanja) |
+| anonymized_at | datetime null |
+
+Blind indexi se spremaju u tablicu `blind_indexes` iz paketa (vidi `07-pacijenti.md`).
+
+## appointments (S)
+| Kolona | Tip | Napomena |
+|---|---|---|
+| patient_id, user_id, location_id, service_id | FK | |
+| starts_at, ends_at | datetime (UTC) | samo usluga |
+| blocked_from, blocked_until | datetime (UTC) | s bufferima; koristi se za preklapanja |
+| status | AppointmentStatus | `09-statusi.md` |
+| source | `online` \| `phone` \| `in_person` | |
+| created_by | FK users null | null = pacijent online |
+| custom_fields | text (E, Laravel `encrypted:array`) | `{field_id: {label, value}}` — label se kopira (snapshot) |
+| outside_policy | bool | admin unio izvan pravila/radnog vremena |
+| verification_token_hash, verification_expires_at | | samo za online |
+| manage_token_hash | char(64) | link za potvrdu/otkazivanje |
+| verified_at, patient_confirmed_at, arrived_at, completed_at, cancelled_at | datetime null | |
+| cancelled_by | `patient` \| `clinic` null | |
+| cancellation_reason | string null | |
+| followup_of_id | FK appointments null | kontrola nastala iz ovog termina |
+
+Indeksi: `(user_id, blocked_from)`, `(location_id, starts_at)`, `(patient_id, starts_at)`, `(status)`, unique `manage_token_hash`.
+
+## booking_fields (S)
+label, help_text, type (`checkbox`, `text`, `textarea`, `select`, `radio`, `date`), options (json), is_required, applies_to_all_services (bool), is_active, sort.
+Pivot `booking_field_service` kad `applies_to_all_services = 0`.
+
+## comments (S)
+commentable_type, commentable_id, user_id, body (E, Laravel `encrypted`).
+
+## Tagovi
+`spatie/laravel-tags` — tipovi `appointment` i `patient`.
+
+## email_templates
+| Kolona | Napomena |
+|---|---|
+| name | interni naziv |
+| event | MailEvent (`08-emailovi.md`) |
+| recipient | `patient` \| `staff` |
+| subject, body_markdown | s varijablama `{…}` |
+| is_active | |
+| offset_minutes | samo za `reminder`: koliko prije početka |
+| location_id, service_id | null = vrijedi za sve |
+
+## sent_reminders
+appointment_id, email_template_id — unique par (sprječava dvostruko slanje).
+
+## mail_logs
+appointment_id null, patient_id null, user_id null, email_template_id null, event, recipient_email (E), subject, status (`queued`, `sent`, `failed`), error (text null), sent_at.
+
+## settings (spatie/laravel-settings)
+`BookingSettings`: slot_step_minutes (15), min_booking_notice_hours (24), min_cancel_notice_hours (24), max_booking_days (60), verification_ttl_minutes (60), online_booking_enabled, online_booking_paused_from/_until, online_booking_message, daily_agenda_time ("06:30"), staff_assignment (`least_busy`).
+`ClinicSettings`: name, phone, email, website, privacy_policy_url, logo_path, retention_years (npr. 5).
+
+## activity_log
+`spatie/laravel-activitylog` na: Appointment, Patient, WorkSchedule, ScheduleException, Service, Location, User, EmailTemplate, settings. Za Patient i šifrirana polja bilježi se **samo naziv polja**, nikad vrijednost.

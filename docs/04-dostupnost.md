@@ -1,0 +1,67 @@
+# 04 — Dostupnost, pravila, iznimke, prekidači
+
+Sve u `App\Services\Availability`. Izračun u `Europe/Zagreb`, spremanje u UTC.
+
+## Pravila rezerviranja (`BookingPolicy`)
+```php
+$policy = BookingPolicy::for($service);
+$policy->slotStep();          // service->slot_step_minutes ?? settings
+$policy->minBookingNotice();  // sati
+$policy->minCancelNotice();   // sati
+$policy->maxBookingDays();
+```
+Vrijednost usluge ima prednost; `null` znači globalna postavka. Najava se računa u stvarnim satima.
+
+Pravila vrijede **samo za javni booking i link za otkazivanje**. Admin ih može zaobići; tada `outside_policy = 1` i UI prikazuje upozorenje.
+
+## Prekidač online bookinga (`OnlineBookingGate`)
+Razina je otvorena ako vrijedi `enabled && !(danas ∈ [paused_from, paused_until])`.
+Javni booking za kombinaciju (korisnik, lokacija) moguć je samo ako su otvorene **sve tri** razine: globalno, lokacija i korisnik.
+- Globalno zatvoreno: javna stranica prikazuje samo `online_booking_message`.
+- Lokacija zatvorena: lokacija se ne nudi (ili se prikazuje kao nedostupna s porukom).
+- Korisnik zatvoren: njegovi slotovi se ne nude javno.
+Postojeći termini, podsjetnici, linkovi za otkazivanje i interni unos rade uvijek.
+
+## Algoritam slobodnih termina
+Ulaz: `service`, `location`, raspon datuma, opcionalno `user`.
+
+Kandidati: korisnici koji su `is_active`, imaju uslugu (`service_user`), lokacija ima uslugu (`location_service`) i (za javni booking) prolaze `OnlineBookingGate`.
+
+Za svakog kandidata i svaki datum D u rasponu:
+1. **Osnova** = `work_schedules` za korisnika, lokaciju, `weekday(D)` i valjanost na D.
+2. **+** iznimke `extra_open` (korisnik + lokacija, D).
+3. **−** iznimke `closed` koje pokrivaju D, a odnose se na korisnika:
+   `(user_id IS NULL OR user_id = U) AND (location_id IS NULL OR location_id = L)`.
+   Vrijeme `null` znači cijeli dan.
+4. **−** zauzeto: termini korisnika **na svim lokacijama** sa statusom koji zauzima vrijeme (`09-statusi.md`), interval `[blocked_from, blocked_until)`. Za `pending_verification` samo ako `verification_expires_at > now`.
+5. **Slotovi:** kandidati početka S poravnati na sat (`minute % step == 0`, računato od ponoći). Slot je valjan ako cijeli interval `[S − buffer_before, S + duration + buffer_after)` stane u slobodni interval.
+6. **Filtar pravila (javno):** `S ≥ now + minBookingNotice` i `D ≤ today + maxBookingDays`.
+
+Izlaz: `Collection<Slot{start: CarbonImmutable, userIds: int[]}>`.
+
+Za kalendar na javnoj stranici postoji `availableDays(service, location, month)`, cache 60 s (ključ uključuje verziju koja se povećava na svakoj promjeni termina, rasporeda ili iznimke).
+
+`IntervalSet` je mala klasa s metodama `add`, `subtract`, `intersect`, `fits(start, end)` nad poluotvorenim intervalima. Pokriti testovima.
+
+## Dodjela korisnika (javni booking)
+Pacijent ne bira korisnika (vidi otvoreno pitanje u `13-odluke.md`). Kad je više korisnika slobodno za isti slot, `staff_assignment = least_busy` bira onoga s najmanje termina taj dan; kod izjednačenja najmanji broj termina u tjednu, zatim najmanji `id`.
+
+## Kreiranje bez dvostrukih rezervacija
+`CreateAppointment`:
+1. `DB::transaction`.
+2. `User::whereKey($userId)->lockForUpdate()->first()` — serijalizira upise za tog korisnika.
+3. Ponovna provjera: `AvailabilityService::isSlotFree($user, $location, $service, $start, enforcePolicy: $isPublic)`.
+4. Insert termina s izračunatim `blocked_from/until`.
+5. Ako provjera padne: javno → `SlotTakenException` (UI nudi druge termine); admin → potrebna potvrda `force` i `outside_policy = 1`.
+
+`MoveAppointment` radi isto, uz isključenje samog termina iz zauzetosti.
+
+## Blagdani
+`php artisan holidays:sync {year}`:
+- Yasumi provider `Croatia`, lokalizacija `hr_HR`.
+- Za svaki blagdan upsert `schedule_exceptions` (`user_id = null`, `location_id = null`, `type = closed`, `source = holiday`, `reason = naziv`).
+- Idempotentno (ključ: `source + date_from`). Ne dira ručne iznimke. Ako je blagdan ručno obrisan, ne vraća ga (pamti se u `deleted_at`).
+- Scheduler pokreće sync za sljedeću godinu 1. studenog. Popis treba ručno provjeriti (vidi `odrzavanje/06-periodicni-zadaci.md`).
+
+## Dijagnostika
+`php artisan booking:diagnose --service= --location= --date= [--user=]` ispisuje za svaki korak algoritma što je oduzeto i zašto (prekidač, nema rasporeda, iznimka, zauzeto, pravilo najave). Ovo je prvi alat kod prijave "nema termina".

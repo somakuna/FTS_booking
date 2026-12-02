@@ -1,0 +1,50 @@
+# 11 — Obavezni testovi (Pest)
+
+Vrijeme u testovima uvijek fiksirati (`$this->travelTo(...)`). Koristiti factoryje za sve modele.
+
+## IntervalSet
+- add/subtract/intersect, rubni slučajevi (dodir intervala, prazan skup), `fits`.
+
+## AvailabilityService
+- Osnovni raspored daje očekivane slotove (korak 15/30, poravnanje na sat).
+- Usluga s bufferima: blokirani interval mora stati.
+- Korisnik na dvije lokacije isti dan: slotovi samo na pravoj lokaciji; termin na lokaciji A blokira istog korisnika na B.
+- Iznimke: blagdan (svi), lokacija zatvorena, korisnik na godišnjem, djelomični dan, `extra_open` subotom.
+- Valjanost rasporeda (`valid_from/until`).
+- Pravila: min. najava, max. horizont, override po usluzi.
+- `pending_verification` blokira dok ne istekne, `cancelled`/`expired` ne blokiraju.
+- Prijelaz na ljetno/zimsko računanje vremena (zadnja nedjelja ožujka/listopada).
+- Prekidači: globalni, lokacija, korisnik, pauza s datumima i automatsko ukidanje.
+
+## CreateAppointment / MoveAppointment
+- Dvije istovremene rezervacije istog slota → jedna uspije (test s dva procesa ili simulacijom locka).
+- Admin `force` izvan rasporeda postavlja `outside_policy`.
+- Dodjela `least_busy`.
+
+## Statusi
+- Svi dozvoljeni prijelazi uspijevaju, svi ostali bacaju iznimku.
+- Otkazivanje preko linka nakon roka je odbijeno.
+- `no_show` prije `starts_at` je odbijen.
+
+## Javni booking
+- Cijeli flow do `booked` preko verifikacijskog linka.
+- Istekli link → poruka, status `expired`.
+- Postojeći pacijent (email + DOB) se veže, podaci se ne prepisuju.
+- Odgovor je jednak za postojećeg i novog pacijenta.
+- Rate limit i Turnstile (mock).
+
+## Pacijenti
+- Normalizacija: "Kovačić" → "kovacic"; "Đurđević" → "durdevic" (đ → d, ne "dj"; pretraga "djurdjevic" ga namjerno ne nalazi).
+- Pretraga: "mar" nalazi Marka i Mariju; "marko horvat" = "horvat marko"; telefon u različitim formatima; email; DOB.
+- Lažni pogoci blind indexa se filtriraju.
+- Duplikati i spajanje.
+- Anonimizacija briše PII i blind indexe.
+- Activity log ne sadrži PII.
+
+## Mailovi
+- TemplateResolver specifičnost.
+- TemplateRenderer escapea vrijednosti, ne izvršava Blade (`{{ 1+1 }}` ostaje tekst).
+- Podsjetnik se šalje točno jednom; ne šalje se za otkazane; ne šalje se ako je termin kreiran nakon offseta.
+
+## Blagdani
+- `holidays:sync 2027` je idempotentan i ne vraća ručno obrisan blagdan.

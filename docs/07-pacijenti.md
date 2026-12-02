@@ -1,0 +1,55 @@
+# 07 — Pacijenti: šifriranje, pretraga, duplikati, GDPR
+
+## Zašto ne Laravelov `encrypted` cast
+Koristi nasumični IV pa ista vrijednost daje različit zapis — `WHERE`/`LIKE` ne rade. Zato se koristi **CipherSweet** (`spatie/laravel-ciphersweet`) s blind indexima. Blind indexi su u tablici `blind_indexes` iz paketa.
+
+## Normalizacija (prije indeksa)
+- `NameNormalizer`: trim, više razmaka u jedan, mala slova (`mb_strtolower`), uklanjanje dijakritika (č, ć → c; š → s; ž → z; **đ → d**; ostalo preko `Normalizer::FORM_D` + uklanjanje combining znakova).
+- `PhoneNormalizer`: samo znamenke; `00385…` i `+385…` → `385…`; vodeća `0` → `385` (pretpostavka HR broja).
+- Email: trim + mala slova.
+- Datum rođenja: `Y-m-d`.
+Izvorne vrijednosti (s dijakriticima) se šifrirane čuvaju za prikaz.
+
+## Konfiguracija
+```php
+public static function configureCipherSweet(EncryptedRow $row): void
+{
+    $row->addField('first_name')
+        ->addBlindIndex('first_name', new BlindIndex('first_name_idx', [new NormalizeName], 16))
+        ->addBlindIndex('first_name', new BlindIndex('first_name_prefix_idx', [new NormalizeName, new Prefix3], 12))
+        ->addField('last_name')
+        ->addBlindIndex('last_name', new BlindIndex('last_name_idx', [new NormalizeName], 16))
+        ->addBlindIndex('last_name', new BlindIndex('last_name_prefix_idx', [new NormalizeName, new Prefix3], 12))
+        ->addField('email')
+        ->addBlindIndex('email', new BlindIndex('email_idx', [new NormalizeEmail], 32))
+        ->addField('phone')
+        ->addBlindIndex('phone', new BlindIndex('phone_idx', [new NormalizePhone], 32))
+        ->addField('date_of_birth')
+        ->addBlindIndex('date_of_birth', new BlindIndex('dob_idx', [], 32));
+}
+```
+`NormalizeName`, `Prefix3`, `NormalizeEmail`, `NormalizePhone` implementiraju CipherSweetov `TransformationInterface`. Kratki indeksi (12–16 bita) namjerno daju lažne pogotke — to smanjuje curenje informacija; lažni pogoci se filtriraju nakon dešifriranja.
+
+## Pretraga (`PatientSearch::search(string $q, int $limit = 50)`)
+1. Prepoznaj vrstu upita:
+   - sadrži `@` → email, točno (`email_idx`);
+   - nakon `PhoneNormalizer` ≥ 6 znamenki i bez slova → telefon, točno (`phone_idx`);
+   - format `d.m.yyyy` / `yyyy-mm-dd` → datum rođenja (`dob_idx`);
+   - inače → imena.
+2. **Imena:** razbij na tokene; svaki token mora imati ≥ 3 znaka (kraći se ignoriraju; ako nijedan nema 3, vrati prazno s porukom).
+   Za svaki token: kandidati = `first_name_prefix_idx = H(token)` ILI `last_name_prefix_idx = H(token)`. Presjek kandidata po svim tokenima.
+3. Dešifriraj kandidate, normaliziraj i zadrži samo one gdje **svaki** token prefiksira ime ili prezime ("marko horvat" = "horvat marko").
+4. Sortiraj u PHP-u (prezime, ime), primijeni limit. Isključi `merged_into_id IS NOT NULL` i anonimizirane.
+
+Filament: tablica Pacijenti koristi vlastiti query (`whereKey($ids)`) umjesto `->searchable()`; isto za globalnu pretragu (`getGlobalSearchResults`) i autocomplete u formi termina.
+
+## Duplikati (`DuplicateFinder`)
+Par je mogući duplikat ako dijeli: `phone_idx`, ili `email_idx`, ili (`first_name_idx` + `last_name_idx` + `dob_idx`). Stranica "Mogući duplikati" prikazuje parove nakon dešifriranja i provjere; par se može označiti "nije duplikat" (tablica `patient_not_duplicates`).
+
+## Spajanje (`MergePatients`)
+Odabiru se glavni zapis i vrijednost svakog polja. Termini, komentari i tagovi prelaze na glavni zapis; drugi dobiva `merged_into_id` i soft delete. Bilježi se u activity log (bez PII).
+
+## GDPR
+- **Izvoz podataka** (pravo na pristup): JSON/PDF s podacima pacijenta, terminima i odgovorima iz dodatnih polja. Interni komentari prema odluci klijenta (otvoreno pitanje).
+- **Rok čuvanja:** `patients:purge-expired` (mjesečno) anonimizira pacijente kojima je `last_activity_at` stariji od `retention_years`: šifrirana polja → `null`, blind indexi se brišu, `custom_fields` i komentari se brišu, termini ostaju radi statistike.
+- **Brisanje na zahtjev:** ista anonimizacija, ručno iz admina, uz potvrdu.

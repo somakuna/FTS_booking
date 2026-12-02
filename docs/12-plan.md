@@ -1,0 +1,58 @@
+# 12 — Plan rada
+
+Označi `[x]` kad je stavka gotova i testirana. Redoslijed je bitan.
+
+## Faza 0 — Postavljanje
+- [x] Laravel projekt, Pest, Pint, `lang/hr`, timezone `Europe/Zagreb`, DB u UTC
+- [ ] Filament panel `/admin`, login, hrvatski prijevodi
+- [ ] Paketi iz `02-stack.md`, CipherSweet ključ
+- [ ] CI (testovi + Pint) na push
+
+## Faza 1 — Osnovni podaci
+- [ ] Migracije i modeli: users, locations, services (+ pivoti), work_schedules, schedule_exceptions
+- [ ] Settings klase (`BookingSettings`, `ClinicSettings`)
+- [ ] Filament: Lokacije, Usluge, Osoblje, Raspored (s validacijom preklapanja), Iznimke, Opće postavke
+- [ ] `holidays:sync` + gumb u adminu
+- [ ] Activity log na svim modelima
+
+## Faza 2 — Dostupnost
+- [ ] `IntervalSet` + testovi
+- [ ] `BookingPolicy`, `OnlineBookingGate` + testovi
+- [ ] `AvailabilityService` (slotovi, `availableDays`, `isSlotFree`) + testovi
+- [ ] `booking:diagnose`
+
+## Faza 3 — Pacijenti i termini
+- [ ] patients s CipherSweetom, transformacije, `PatientSearch`, `DuplicateFinder` + testovi
+- [ ] appointments, `AppointmentStatus`, `transitionTo` + testovi
+- [ ] `CreateAppointment`, `MoveAppointment`, `CancelAppointment` + testovi
+- [ ] booking_fields + snapshot u `custom_fields`
+- [ ] comments, tagovi
+
+## Faza 4 — Admin pregledi
+- [ ] Ručni unos termina (autocomplete, slotovi, ručno vrijeme)
+- [ ] Kalendar po resursima, mjesečni, Moj kalendar (drag & drop)
+- [ ] Agenda + ispis
+- [ ] Termini (tablica, akcije, export CSV)
+- [ ] Pacijenti (pretraga, detalji, spajanje, duplikati, GDPR izvoz/anonimizacija)
+- [ ] Moj dan (dashboard)
+
+## Faza 5 — Javni booking
+- [ ] BookingWizard (koraci 1–6), Turnstile, rate limit, honeypot
+- [ ] Verifikacija, `booking:expire-pending`
+- [ ] Stranica upravljanja terminom (potvrda / otkazivanje)
+- [ ] Prikaz prekidača i poruka
+
+## Faza 6 — Emailovi
+- [ ] email_templates, seeder zadanih predložaka
+- [ ] `TemplateResolver`, `TemplateRenderer` + testovi
+- [ ] `AppointmentMailer`, mail_logs, `.ics`
+- [ ] `booking:send-reminders`, `booking:daily-agenda`
+- [ ] Admin editor s pregledom i testnim slanjem
+
+## Faza 7 — Produkcija
+- [ ] Deploy na Plesk (`odrzavanje/01-deploy-plesk.md`)
+- [ ] Cron i queue, mail DNS (SPF/DKIM/DMARC)
+- [ ] Backup + prvi testni restore
+- [ ] `patients:purge-expired`, `patients:reindex`, `app:reencrypt`
+- [ ] Ključevi pohranjeni izvan servera
+- [ ] Prolaz kroz `10-sigurnost-gdpr.md`
