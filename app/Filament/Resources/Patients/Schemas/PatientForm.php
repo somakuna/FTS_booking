@@ -41,16 +41,19 @@ class PatientForm
         return [
             Grid::make(2)->schema([
                 TextInput::make('first_name')
+                    ->tip('Ime pacijenta. Primjer: Marko.')
                     ->label('Ime')
                     ->required()
                     ->maxLength(100)
                     ->live(onBlur: true),
                 TextInput::make('last_name')
+                    ->tip('Prezime; za dva prezimena upiši oba. Primjer: Horvat Kovačić.')
                     ->label('Prezime')
                     ->required()
                     ->maxLength(100)
                     ->live(onBlur: true),
                 TextInput::make('date_of_birth')
+                    ->tip('Datum rođenja kao dd.mm.gggg. Pomaže razlikovati pacijente istog imena. Primjer: 04.05.1980.')
                     ->label('Datum rođenja')
                     ->placeholder('dd.mm.gggg.')
                     ->formatStateUsing(fn (?string $state) => ($date = Patient::parseDate((string) $state))
@@ -63,11 +66,13 @@ class PatientForm
                     })
                     ->live(onBlur: true),
                 TextInput::make('phone')
+                    ->tip('Broj u bilo kojem obliku; pretraga ga nalazi i bez razmaka. Primjer: 091 234 5678.')
                     ->label('Telefon')
                     ->tel()
                     ->maxLength(50)
                     ->live(onBlur: true),
                 TextInput::make('email')
+                    ->tip('Za potvrde i podsjetnike. Primjer: marko.horvat@gmail.com.')
                     ->label('Email')
                     ->email()
                     ->maxLength(255)

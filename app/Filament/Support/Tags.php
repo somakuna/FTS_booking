@@ -30,6 +30,7 @@ final class Tags
         $input = TagsInput::make('tags')
             ->label('Tagovi')
             ->placeholder('Novi tag')
+            ->tip('Slobodne oznake: upiši novu ili odaberi postojeću i potvrdi Enterom. Boja taga se postavlja u Postavke → Tagovi. Primjer: Hitno, Polifarmacija.')
             ->suggestions(fn () => Tag::getWithType($type)->pluck('name')->all());
 
         if (! $relationship) {

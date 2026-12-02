@@ -103,9 +103,11 @@ class AppointmentsTable
                 ->label('Razdoblje')
                 ->schema([
                     DatePicker::make('from')
+                        ->tip('Prvi dan; zadano je danas. Primjer: obriši za sve prošle termine.')
                         ->label('Od')
                         ->default(fn () => CarbonImmutable::now(config('booking.timezone'))->toDateString()),
-                    DatePicker::make('until')->label('Do'),
+                    DatePicker::make('until')->label('Do')
+                        ->tip('Zadnji dan, uključivo; prazno = bez kraja. Primjer: 31.03.2027.'),
                 ])
                 ->columns(2)
                 ->columnSpanFull()

@@ -35,6 +35,7 @@ Javna stranica = booking; osoblje radi u `/admin`.
 9. Nema permisija: svaki aktivni korisnik može sve. Brisanje = soft delete.
 10. Svaka funkcionalnost ima Pest test; `php artisan test` mora proći prije commita.
 11. Kad mijenjaš shemu ili ponašanje, ažuriraj **pripadnu** docs datoteku (kratko) i označi stavku u `docs/12-plan.md`.
+12. Svako polje u adminu ima tooltip `->tip('Opis. Primjer: …')`; datumi se prikazuju kao `dd.mm.yyyy.` (`01.03.2027.`), vrijeme 24-satno (`H:i`). Popisi eager loadaju relacije (izvan produkcije lazy loading baca grešku).
 
 ## Naredbe
 ```bash

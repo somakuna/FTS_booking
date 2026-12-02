@@ -15,6 +15,7 @@ use App\Models\Location;
 use App\Models\Tag;
 use App\Models\User;
 use App\Services\Availability\AvailabilityService;
+use App\Support\LocalDateTime;
 use Carbon\CarbonImmutable;
 use Filament\Actions\Action;
 use Filament\Actions\ActionGroup;
@@ -108,10 +109,12 @@ final class AppointmentActions
             ->modalCancelActionLabel('Odustani')
             ->schema([
                 Textarea::make('reason')
+                    ->tip('Kratko objašnjenje za pacijenta, ide u mail o otkazivanju. Primjer: Bolest djelatnika, javit ćemo vam novi termin.')
                     ->label('Razlog')
                     ->helperText('Vidljiv pacijentu u mailu o otkazivanju.')
                     ->maxLength(255),
                 Toggle::make('notify_patient')
+                    ->tip('Pacijent dobiva mail o promjeni. Primjer: isključi ako ste već razgovarali telefonom.')
                     ->label('Obavijesti pacijenta')
                     ->default(fn (Appointment $record) => filled($record->patient?->email))
                     ->disabled(fn (Appointment $record) => blank($record->patient?->email)),
@@ -141,7 +144,8 @@ final class AppointmentActions
             ->modalSubmitActionLabel('Vrati')
             ->schema(fn (Appointment $record) => self::slotIsFree($record, $record->starts_at, $record->user_id, $record->location_id) ? [] : [
                 Callout::make('Vrijeme je u međuvremenu zauzeto ili izvan rasporeda.')->warning(),
-                Checkbox::make('force')->label('Svjesno vraćam izvan rasporeda')->accepted(),
+                Checkbox::make('force')->label('Svjesno vraćam izvan rasporeda')->accepted()
+                    ->tip('Potvrda da se termin vraća iako je vrijeme u međuvremenu zauzeto ili izvan rasporeda.'),
             ])
             ->action(function (Appointment $record, array $data) {
                 self::run(fn () => $record->transitionTo(AppointmentStatus::Booked, Actor::Clinic, [
@@ -180,9 +184,12 @@ final class AppointmentActions
             })
             ->schema([
                 Grid::make(2)->schema([
-                    DatePicker::make('date')->label('Datum')->required()->live(),
-                    TimePicker::make('time')->label('Početak')->required()->live(onBlur: true),
+                    DatePicker::make('date')->label('Datum')->required()->live()
+                        ->tip('Novi dan termina. Primjer: 02.03.2027.'),
+                    TimePicker::make('time')->label('Početak')->required()->live(onBlur: true)
+                        ->tip('Novi početak, 24-satno. Primjer: 10:30.'),
                     Select::make('user_id')
+                        ->tip('Djelatnik nakon premještanja. Primjer: Ivo umjesto Ane.')
                         ->label('Djelatnik')
                         ->options(fn (Appointment $record) => User::query()->where('is_active', true)
                             ->whereHas('services', fn (Builder $q) => $q->whereKey($record->service_id))
@@ -190,6 +197,7 @@ final class AppointmentActions
                         ->required()
                         ->live(),
                     Select::make('location_id')
+                        ->tip('Lokacija nakon premještanja. Primjer: Centar.')
                         ->label('Lokacija')
                         ->options(fn (Appointment $record) => Location::query()
                             ->whereHas('services', fn (Builder $q) => $q->whereKey($record->service_id))
@@ -202,10 +210,12 @@ final class AppointmentActions
                     ->description('Novo vrijeme je izvan radnog vremena djelatnika ili se preklapa s drugim terminom.')
                     ->visible(fn (Get $get, Appointment $record) => ! self::formSlotIsFree($get, $record)),
                 Checkbox::make('force')
+                    ->tip('Potvrda da termin namjerno ide izvan rasporeda ili preko drugog termina.')
                     ->label('Svjesno premještam izvan rasporeda')
                     ->accepted()
                     ->visible(fn (Get $get, Appointment $record) => ! self::formSlotIsFree($get, $record)),
                 Toggle::make('notify_patient')
+                    ->tip('Pacijent dobiva mail o promjeni. Primjer: isključi ako ste već razgovarali telefonom.')
                     ->label('Obavijesti pacijenta')
                     ->disabled(fn (Appointment $record) => blank($record->patient?->email)),
             ])
@@ -260,6 +270,7 @@ final class AppointmentActions
             ->icon(Heroicon::OutlinedArrowPath)
             ->schema([
                 Select::make('status')
+                    ->tip('Status koji se postavlja svim odabranim terminima; nedozvoljeni se preskaču. Primjer: Završen za cijelo jutro.')
                     ->label('Novi status')
                     ->options(collect($targets)->mapWithKeys(fn (AppointmentStatus $s) => [$s->value => $s->getLabel()]))
                     ->required(),
@@ -341,7 +352,7 @@ final class AppointmentActions
 
     private static function localStart(string $date, string $time): CarbonImmutable
     {
-        return CarbonImmutable::createFromFormat('Y-m-d H:i', $date.' '.substr($time, 0, 5), config('booking.timezone'));
+        return LocalDateTime::combine($date, $time);
     }
 
     private static function formSlotIsFree(Get $get, Appointment $record): bool

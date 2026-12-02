@@ -57,7 +57,11 @@ Par je mogući duplikat ako dijeli: `phone_idx`, ili `email_idx`, ili (`first_na
 ## Spajanje (`MergePatients`)
 Odabiru se glavni zapis i vrijednost svakog polja. Termini, komentari i tagovi prelaze na glavni zapis; drugi dobiva `merged_into_id` i soft delete. Bilježi se u activity log (bez PII).
 
+Implementacija: `App\Actions\Patients\MergePatients($primary, $duplicate, $choices)` — `$choices` po PII polju `primary`/`duplicate`; prazna vrijednost glavnog zapisa puni se iz duplikata. Privola: najranija, zadnja aktivnost: najnovija. Parovi "nije duplikat" s duplikatom se brišu. Na stranici "Mogući duplikati" gumb "Spoji" otvara akciju na pacijentu (`?action=merge&actionArguments[duplicate]=ID`).
+
 ## GDPR
+Implementacija: izvoz `App\Services\Patients\PatientExport` (JSON, `pacijent-{id}.json`, bez komentara, bilježi se u activity log); brisanje `App\Actions\Patients\AnonymizePatient` (PII → null, blind indexi obrisani, `custom_fields` i `cancellation_reason` termina na null, komentari pacijenta i njegovih termina trajno obrisani, tagovi skinuti). Akcija u adminu traži upis "ANONIMIZIRAJ". Anonimizirani pacijent se ne može uređivati ni spajati.
+
 - **Izvoz podataka** (pravo na pristup): JSON/PDF s podacima pacijenta, terminima i odgovorima iz dodatnih polja. Interni komentari prema odluci klijenta (otvoreno pitanje).
 - **Rok čuvanja:** `patients:purge-expired` (mjesečno) anonimizira pacijente kojima je `last_activity_at` stariji od `retention_years`: šifrirana polja → `null`, blind indexi se brišu, `custom_fields` i komentari se brišu, termini ostaju radi statistike.
 - **Brisanje na zahtjev:** ista anonimizacija, ručno iz admina, uz potvrdu.

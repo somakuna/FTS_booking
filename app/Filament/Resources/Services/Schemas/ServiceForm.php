@@ -29,21 +29,25 @@ class ServiceForm
                     ->columns(2)
                     ->schema([
                         TextInput::make('name')
+                            ->tip('Naziv usluge na javnoj stranici i u mailovima. Primjer: Prvi pregled terapije.')
                             ->label('Naziv')
                             ->required()
                             ->maxLength(255),
                         TextInput::make('slug')
+                            ->tip('Dio adrese javne stranice; prazno = automatski iz naziva. Primjer: prvi-pregled.')
                             ->label('Oznaka u URL-u')
                             ->helperText('Ostavite prazno za automatsku oznaku iz naziva.')
                             ->alphaDash()
                             ->maxLength(255)
                             ->unique(ignoreRecord: true),
                         Textarea::make('description')
+                            ->tip('Kratak opis za pacijente pri odabiru usluge. Primjer: Pregled svih lijekova koje uzimate, oko 45 minuta.')
                             ->label('Opis')
                             ->helperText('Vidljivo pacijentima na javnoj stranici.')
                             ->rows(3)
                             ->columnSpanFull(),
                         Textarea::make('patient_instructions')
+                            ->tip('Upute koje pacijent dobiva mailom uz potvrdu i podsjetnik. Primjer: Donesite sve lijekove u originalnim kutijama.')
                             ->label('Upute pacijentu')
                             ->helperText('Šalju se u mailovima (varijabla {upute_usluge}).')
                             ->rows(3)
@@ -53,6 +57,7 @@ class ServiceForm
                     ->columns(4)
                     ->schema([
                         TextInput::make('duration_minutes')
+                            ->tip('Koliko traje sam pregled, u minutama. Primjer: 45.')
                             ->label('Trajanje')
                             ->suffix('min')
                             ->required()
@@ -61,6 +66,7 @@ class ServiceForm
                             ->maxValue(480)
                             ->default(30),
                         TextInput::make('buffer_before_minutes')
+                            ->tip('Slobodno vrijeme prije termina (priprema); pacijent ga ne vidi. Primjer: 5.')
                             ->label('Pauza prije')
                             ->suffix('min')
                             ->required()
@@ -69,6 +75,7 @@ class ServiceForm
                             ->maxValue(240)
                             ->default(0),
                         TextInput::make('buffer_after_minutes')
+                            ->tip('Slobodno vrijeme nakon termina (bilješke, čišćenje). Primjer: 10.')
                             ->label('Pauza poslije')
                             ->suffix('min')
                             ->required()
@@ -77,6 +84,7 @@ class ServiceForm
                             ->maxValue(240)
                             ->default(0),
                         TextInput::make('followup_after_days')
+                            ->tip('Za koliko dana se predlaže kontrola. Primjer: 30 = kontrola za mjesec dana.')
                             ->label('Kontrola nakon')
                             ->suffix('dana')
                             ->helperText('Prijedlog datuma za "Zakaži kontrolu".')
@@ -89,10 +97,12 @@ class ServiceForm
                     ->columns(4)
                     ->schema([
                         Select::make('slot_step_minutes')
+                            ->tip('Svakih koliko minuta može početi termin; prazno = opća postavka. Primjer: 15 nudi 08:00, 08:15, 08:30…')
                             ->label('Korak termina')
                             ->options(self::SLOT_STEPS)
                             ->placeholder("Globalno ({$global->slot_step_minutes} min)"),
                         TextInput::make('min_booking_notice_hours')
+                            ->tip('Najmanje sati između online rezervacije i termina; prazno = opća postavka. Primjer: 24 = najkasnije dan prije.')
                             ->label('Najava za rezervaciju')
                             ->suffix('h')
                             ->placeholder((string) $global->min_booking_notice_hours)
@@ -100,6 +110,7 @@ class ServiceForm
                             ->minValue(0)
                             ->maxValue(8760),
                         TextInput::make('min_cancel_notice_hours')
+                            ->tip('Do koliko sati prije termina pacijent može sam otkazati; prazno = opća postavka. Primjer: 24.')
                             ->label('Najava za otkazivanje')
                             ->suffix('h')
                             ->placeholder((string) $global->min_cancel_notice_hours)
@@ -107,6 +118,7 @@ class ServiceForm
                             ->minValue(0)
                             ->maxValue(8760),
                         TextInput::make('max_booking_days')
+                            ->tip('Koliko dana unaprijed se nude termini; prazno = opća postavka. Primjer: 60.')
                             ->label('Najviše unaprijed')
                             ->suffix('dana')
                             ->placeholder((string) $global->max_booking_days)
@@ -118,10 +130,12 @@ class ServiceForm
                     ->columns(2)
                     ->schema([
                         CheckboxList::make('locations')
+                            ->tip('Lokacije na kojima se usluga obavlja. Primjer: samo Centar.')
                             ->label('Lokacije')
                             ->relationship('locations', 'name', fn (Builder $query) => $query->orderBy('sort'))
                             ->bulkToggleable(),
                         CheckboxList::make('users')
+                            ->tip('Tko obavlja uslugu; samo njima se nude termini. Primjer: Ana i Ivo.')
                             ->label('Osoblje')
                             ->relationship('users', 'name', fn (Builder $query) => $query->where('is_active', true)->orderBy('name'))
                             ->bulkToggleable(),
@@ -130,15 +144,18 @@ class ServiceForm
                     ->columns(3)
                     ->schema([
                         ColorPicker::make('color')
+                            ->tip('Boja usluge u kalendaru kad se boja po usluzi. Primjer: plava za prvi pregled.')
                             ->label('Boja')
                             ->required()
                             ->default('#0891b2'),
                         TextInput::make('sort')
+                            ->tip('Redoslijed na javnoj stranici, manji broj ide prvi. Primjer: 0.')
                             ->label('Redoslijed')
                             ->integer()
                             ->minValue(0)
                             ->default(0),
                         Toggle::make('is_active')
+                            ->tip('Neaktivna usluga se ne nudi za nove termine; stari ostaju. Primjer: usluga koja se privremeno ne radi.')
                             ->label('Aktivna')
                             ->default(true)
                             ->inline(false),

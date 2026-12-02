@@ -29,12 +29,12 @@ Označi `[x]` kad je stavka gotova i testirana. Redoslijed je bitan.
 - [x] comments, tagovi (s bojom)
 
 ## Faza 4 — Admin pregledi
-- [ ] Ručni unos termina (autocomplete, slotovi, ručno vrijeme)
-- [ ] Kalendar po resursima, mjesečni, Moj kalendar (drag & drop)
-- [ ] Agenda + ispis
-- [ ] Termini (tablica, akcije, export CSV)
-- [ ] Pacijenti (pretraga, detalji, spajanje, duplikati, GDPR izvoz/anonimizacija)
-- [ ] Moj dan (dashboard)
+- [x] Ručni unos termina (autocomplete, slotovi, ručno vrijeme)
+- [x] Kalendar po resursima, mjesečni, Moj kalendar (drag & drop)
+- [x] Agenda + ispis
+- [x] Termini (tablica, akcije, export CSV)
+- [x] Pacijenti (pretraga, detalji, spajanje, duplikati, GDPR izvoz/anonimizacija)
+- [x] Moj dan (dashboard)
 
 ## Faza 5 — Javni booking
 - [ ] BookingWizard (koraci 1–6), Turnstile, rate limit, honeypot

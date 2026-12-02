@@ -13,6 +13,11 @@
 | 8 | Online verifikacija linkom (ne OTP), samo otkazivanje (ne pomak) | MVP opseg |
 | 9 | Pravila rezerviranja globalno + override po usluzi; prekidač na 3 razine | zahtjev klijenta |
 | 10 | Dokumentacija u MD datotekama, ne MCP | manje tokena; vidi `README.md` |
+| 11 | Admin ima vlastitu Filament temu (Vite, `resources/css/filament/admin/theme.css`) | stilovi kalendara (`guava/calendar`) traže Tailwind build; isti build treba i javni booking |
+| 12 | `Model::preventLazyLoading()` izvan produkcije | N+1 upit u testovima baca grešku, pa svaki popis mora eager loadati |
+| 13 | Svako polje ima tooltip (`->tip('Opis. Primjer: …')`), vrijeme je uvijek 24-satno | zahtjev klijenta: osoblje se mora snaći bez obuke; test `TooltipsAndExtrasTest` pada za polje bez tooltipa |
+| 14 | GDPR izvoz je JSON, bez internih komentara | dovoljno za pravo na pristup; komentari ovise o otvorenom pitanju 3 |
+| 15 | Tagovi se ne brišu, samo preimenuju i boje | pravilo "brisanje = soft delete", a spatie tags nema soft delete |
 
 Nove odluke dodaj na kraj tablice.
 
@@ -25,3 +30,12 @@ Nove odluke dodaj na kraj tablice.
 6. SMTP provider i domena slanja.
 7. Domena aplikacije, logo, tekst privole i URL politike privatnosti.
 8. Zadani tekstovi mailova (seeder ima nacrt; klijent odobrava).
+9. **Push obavijesti osoblju** (spominjanje u internom komentaru, nova online rezervacija) — tema za razradu prije implementacije; vidi prijedlog ispod.
+10. "Sutra — nisu potvrdili dolazak" na "Moj dan" prikazuje termine **svih** djelatnika (netko ih zove). Treba li samo vlastite?
+
+### Prijedlog: obavijesti osoblju (za razradu, nije implementirano)
+- **Kanali:** (a) Filament database notifications — zvonce u adminu, bez vanjskih servisa; (b) Web Push (VAPID, service worker) — obavijest i kad admin nije otvoren, radi u Chromeu/Edgeu/Firefoxu i na Androidu, na iPhoneu samo ako je admin dodan na početni zaslon (PWA); (c) postojeći mailovi (`notify_*` postavke korisnika).
+- **Događaji:** nova online rezervacija (nakon verifikacije), otkazivanje od pacijenta, spominjanje `@ime` u internom komentaru.
+- **Privatnost:** tekst push obavijesti ide preko Googleovih/Mozillinih/Appleovih servera — bez imena pacijenta i bez sadržaja komentara (npr. "Nova rezervacija: 03.03. 09:30, Centar"; "Ana vas je spomenula u komentaru"), detalji tek nakon prijave.
+- **Paketi:** (a) ne traži ništa novo; (b) traži `laravel-notification-channels/webpush` (upis ovdje prije uvođenja).
+- **Prijedlog redoslijeda:** prvo (a) uz Fazu 6, (b) kasnije ako se zvonce pokaže nedovoljnim.

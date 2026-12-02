@@ -67,8 +67,8 @@ final class AppointmentFilters
         $clean = [];
 
         foreach (['from', 'until'] as $key) {
-            if (is_string($filters[$key] ?? null) && preg_match('/^\d{4}-\d{2}-\d{2}$/', $filters[$key])) {
-                $clean[$key] = $filters[$key];
+            if (is_string($filters[$key] ?? null) && preg_match('/^\d{4}-\d{2}-\d{2}($|[ T])/', $filters[$key])) {
+                $clean[$key] = LocalDateTime::date($filters[$key]);
             }
         }
 
@@ -80,7 +80,10 @@ final class AppointmentFilters
             }
         }
 
-        $statuses = array_values(array_filter((array) ($filters['statuses'] ?? []), fn ($s) => is_string($s) && AppointmentStatus::tryFrom($s)));
+        $statuses = array_values(array_filter(
+            array_map(fn ($s) => $s instanceof AppointmentStatus ? $s->value : $s, (array) ($filters['statuses'] ?? [])),
+            fn ($s) => is_string($s) && AppointmentStatus::tryFrom($s),
+        ));
 
         if ($statuses !== []) {
             $clean['statuses'] = $statuses;

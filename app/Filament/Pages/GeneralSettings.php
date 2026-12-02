@@ -68,11 +68,13 @@ class GeneralSettings extends Page
                             ->columns(3)
                             ->schema([
                                 Select::make('slot_step_minutes')
+                                    ->tip('Svakih koliko minuta može početi termin. Primjer: 15 nudi 08:00, 08:15, 08:30…')
                                     ->label('Korak termina')
                                     ->options(ServiceForm::SLOT_STEPS)
                                     ->selectablePlaceholder(false)
                                     ->required(),
                                 TextInput::make('min_booking_notice_hours')
+                                    ->tip('Najmanje sati između online rezervacije i termina. Primjer: 24 = najkasnije dan prije.')
                                     ->label('Najava za rezervaciju')
                                     ->suffix('h')
                                     ->required()
@@ -80,6 +82,7 @@ class GeneralSettings extends Page
                                     ->minValue(0)
                                     ->maxValue(8760),
                                 TextInput::make('min_cancel_notice_hours')
+                                    ->tip('Do koliko sati prije termina pacijent može sam otkazati. Primjer: 24.')
                                     ->label('Najava za otkazivanje')
                                     ->suffix('h')
                                     ->required()
@@ -87,6 +90,7 @@ class GeneralSettings extends Page
                                     ->minValue(0)
                                     ->maxValue(8760),
                                 TextInput::make('max_booking_days')
+                                    ->tip('Koliko dana unaprijed pacijenti vide slobodne termine. Primjer: 60 = otprilike dva mjeseca.')
                                     ->label('Najviše unaprijed')
                                     ->suffix('dana')
                                     ->required()
@@ -94,6 +98,7 @@ class GeneralSettings extends Page
                                     ->minValue(1)
                                     ->maxValue(730),
                                 TextInput::make('verification_ttl_minutes')
+                                    ->tip('Koliko pacijent ima vremena kliknuti link u mailu; nakon toga se termin oslobađa. Primjer: 60.')
                                     ->label('Rok za potvrdu online rezervacije')
                                     ->suffix('min')
                                     ->required()
@@ -101,11 +106,13 @@ class GeneralSettings extends Page
                                     ->minValue(5)
                                     ->maxValue(1440),
                                 Select::make('staff_assignment')
+                                    ->tip('Kako se bira djelatnik kad ih je više slobodno u istom terminu. Primjer: najmanje zauzet taj dan.')
                                     ->label('Dodjela osoblja')
                                     ->options(['least_busy' => 'Najmanje zauzet'])
                                     ->selectablePlaceholder(false)
                                     ->required(),
                                 TimePicker::make('daily_agenda_time')
+                                    ->tip('Kada se šalje jutarnji mail s rasporedom, 24-satno. Primjer: 06:30.')
                                     ->label('Slanje dnevnog rasporeda')
                                     ->required(),
                             ]),
@@ -116,33 +123,40 @@ class GeneralSettings extends Page
                     ->columns(2)
                     ->schema([
                         TextInput::make('name')
+                            ->tip('Naziv ustanove u mailovima i na javnoj stranici. Primjer: Farmakoterapijsko savjetovalište.')
                             ->label('Naziv')
                             ->required()
                             ->maxLength(255)
                             ->columnSpanFull(),
                         TextInput::make('phone')
+                            ->tip('Glavni telefon ustanove. Primjer: 01 234 5678.')
                             ->label('Telefon')
                             ->tel()
                             ->maxLength(50),
                         TextInput::make('email')
+                            ->tip('Glavni email ustanove, ujedno adresa za odgovore na mailove. Primjer: info@ustanova.hr.')
                             ->label('Email')
                             ->email()
                             ->maxLength(255),
                         TextInput::make('website')
+                            ->tip('Web stranica ustanove. Primjer: https://www.ustanova.hr.')
                             ->label('Web stranica')
                             ->url()
                             ->maxLength(2048),
                         TextInput::make('privacy_policy_url')
+                            ->tip('Poveznica na politiku privatnosti, prikazuje se uz privolu. Primjer: https://www.ustanova.hr/privatnost.')
                             ->label('Politika privatnosti (URL)')
                             ->url()
                             ->maxLength(2048),
                         FileUpload::make('logo_path')
+                            ->tip('Logo u mailovima i na javnoj stranici. Primjer: PNG širine oko 400 px.')
                             ->label('Logo')
                             ->image()
                             ->disk('public')
                             ->directory('branding')
                             ->maxSize(1024),
                         TextInput::make('retention_years')
+                            ->tip('Nakon koliko godina bez aktivnosti se podaci pacijenta anonimiziraju. Primjer: 5.')
                             ->label('Rok čuvanja podataka pacijenata')
                             ->helperText('Godine od zadnje aktivnosti, nakon toga se podaci anonimiziraju.')
                             ->suffix('god.')

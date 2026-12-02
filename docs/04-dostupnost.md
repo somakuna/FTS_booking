@@ -69,6 +69,7 @@ Implementacija:
 - Online: kandidati se poredaju preko `StaffAssigner` (`least_busy`) i pokušavaju redom, svaki u svojoj transakciji s lockom. Ako je prvoga u međuvremenu netko zauzeo, dobiva ga sljedeći slobodni. Tek kad nitko nije slobodan, baca se `SlotTakenException`.
 - Admin: `user` je obavezan, pravila se ne primjenjuju, a `force` u zauzeti ili neradni slot postavlja `outside_policy = 1`.
 - `MoveAppointment` premješta samo `booked` i `patient_confirmed`.
+- Eventi za mailove (Faza 6): `AppointmentCreated` (nosi plain manage token; `notifyPatient` samo za ručni unos s "Pošalji potvrdu") i `AppointmentMoved` (`previousStart`, `notifyPatient`).
 
 ## Blagdani
 `php artisan holidays:sync {year?} {--next-year}` (bez argumenta: tekuća godina). Logika je u `App\Actions\Schedules\SyncHolidays`; isto poziva gumb "Uvezi blagdane za godinu" u adminu. Uvoze se samo službeni blagdani (`Holiday::TYPE_OFFICIAL`).

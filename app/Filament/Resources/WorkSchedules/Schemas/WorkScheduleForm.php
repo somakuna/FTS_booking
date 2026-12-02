@@ -25,33 +25,40 @@ class WorkScheduleForm
                     ->columns(2)
                     ->schema([
                         Select::make('user_id')
+                            ->tip('Čiji je ovo raspored. Primjer: Ana.')
                             ->label('Korisnik')
                             ->relationship('user', 'name', fn (Builder $query) => $query->where('is_active', true))
                             ->searchable()
                             ->preload()
                             ->required(),
                         Select::make('location_id')
+                            ->tip('Gdje djelatnik radi u to vrijeme. Primjer: Centar.')
                             ->label('Lokacija')
                             ->relationship('location', 'name', fn (Builder $query) => $query->orderBy('sort'))
                             ->preload()
                             ->required(),
                         Select::make('weekday')
+                            ->tip('Dan u tjednu na koji raspored vrijedi; za više dana dodaj više unosa. Primjer: ponedjeljak.')
                             ->label('Dan u tjednu')
                             ->options(Weekday::class)
                             ->required()
                             ->columnSpanFull(),
                         TimePicker::make('starts_at')
+                            ->tip('Početak radnog vremena, 24-satno. Primjer: 08:00.')
                             ->label('Od')
                             ->required(),
                         TimePicker::make('ends_at')
+                            ->tip('Kraj radnog vremena; zadnji termin mora završiti do tada. Primjer: 14:00.')
                             ->label('Do')
                             ->required()
                             ->after('starts_at')
                             ->rule(self::noOverlapRule()),
                         DatePicker::make('valid_from')
+                            ->tip('Od kojeg datuma raspored vrijedi; prazno = odmah. Primjer: 01.01.2027. za novi raspored u novoj godini.')
                             ->label('Vrijedi od')
                             ->helperText('Prazno = bez ograničenja.'),
                         DatePicker::make('valid_until')
+                            ->tip('Do kojeg datuma vrijedi, uključivo; prazno = dok se ne promijeni. Primjer: 30.06.2027. za ljetni raspored.')
                             ->label('Vrijedi do (uključivo)')
                             ->helperText('Prazno = bez ograničenja.')
                             ->afterOrEqual('valid_from'),

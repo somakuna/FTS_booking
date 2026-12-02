@@ -4,9 +4,11 @@ namespace App\Providers;
 
 use Carbon\CarbonImmutable;
 use Filament\Forms\Components\DatePicker;
+use Filament\Forms\Components\Field;
 use Filament\Forms\Components\TimePicker;
 use Filament\Schemas\Schema;
 use Filament\Support\Facades\FilamentTimezone;
+use Filament\Support\Icons\Heroicon;
 use Filament\Tables\Table;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\Date;
@@ -15,6 +17,14 @@ use Illuminate\Validation\Rules\Password;
 
 class AppServiceProvider extends ServiceProvider
 {
+    /** Light grey (slate-400) in every shade: the "?" should not catch the eye. */
+    private const TIP_COLOR = [
+        50 => 'oklch(0.704 0.04 256.788)', 100 => 'oklch(0.704 0.04 256.788)', 200 => 'oklch(0.704 0.04 256.788)',
+        300 => 'oklch(0.704 0.04 256.788)', 400 => 'oklch(0.704 0.04 256.788)', 500 => 'oklch(0.704 0.04 256.788)',
+        600 => 'oklch(0.704 0.04 256.788)', 700 => 'oklch(0.704 0.04 256.788)', 800 => 'oklch(0.704 0.04 256.788)',
+        900 => 'oklch(0.704 0.04 256.788)', 950 => 'oklch(0.704 0.04 256.788)',
+    ];
+
     /**
      * Register any application services.
      */
@@ -48,7 +58,9 @@ class AppServiceProvider extends ServiceProvider
     {
         FilamentTimezone::set(config('booking.timezone'));
 
+        // State is a plain calendar date "Y-m-d" (the default would be "Y-m-d H:i:s").
         DatePicker::configureUsing(fn (DatePicker $picker) => $picker
+            ->format('Y-m-d')
             ->native(false)
             ->displayFormat('d.m.Y.')
             ->firstDayOfWeek(1));
@@ -60,6 +72,16 @@ class AppServiceProvider extends ServiceProvider
             ->displayFormat('H:i')
             ->seconds(false)
             ->timezone(config('app.timezone')));
+
+        // Every option explains itself (description + example), see CLAUDE.md:
+        // ->tip('Što radi. Primjer: …')
+        $tipColor = self::TIP_COLOR;
+
+        Field::macro('tip', function (string $text) use ($tipColor): Field {
+            /** @var Field $this */
+            return $this->hintIcon(Heroicon::OutlinedQuestionMarkCircle, tooltip: $text)
+                ->hintColor($tipColor);
+        });
 
         foreach ([Table::class, Schema::class] as $component) {
             $component::configureUsing(fn (Table|Schema $c) => $c

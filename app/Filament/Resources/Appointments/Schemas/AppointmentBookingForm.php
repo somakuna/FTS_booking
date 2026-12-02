@@ -18,6 +18,7 @@ use App\Models\User;
 use App\Services\Availability\AvailabilityService;
 use App\Services\Availability\Slot;
 use App\Services\Patients\PatientSearch;
+use App\Support\LocalDateTime;
 use Carbon\CarbonImmutable;
 use Filament\Forms\Components\Checkbox;
 use Filament\Forms\Components\DatePicker;
@@ -60,18 +61,21 @@ class AppointmentBookingForm
             Section::make('Termin')->schema([
                 Grid::make(3)->schema([
                     Select::make('location_id')
+                        ->tip('Gdje će termin biti; nude se samo usluge te lokacije. Primjer: Centar.')
                         ->label('Lokacija')
                         ->options(fn () => Location::query()->active()->orderBy('sort')->pluck('name', 'id'))
                         ->required()
                         ->live()
                         ->afterStateUpdated(fn (Set $set) => $set('slot', null)),
                     Select::make('service_id')
+                        ->tip('Vrsta posjete; određuje trajanje. Primjer: Prvi pregled (45 min).')
                         ->label('Usluga')
                         ->options(fn (Get $get) => self::serviceOptions($get('location_id')))
                         ->required()
                         ->live()
                         ->afterStateUpdated(fn (Set $set) => $set('slot', null)),
                     Select::make('user_id')
+                        ->tip('Djelatnik koji obavlja uslugu; slobodni termini su iz njegovog rasporeda. Primjer: Ana.')
                         ->label('Djelatnik')
                         ->options(fn (Get $get) => self::userOptions($get('service_id')))
                         ->required()
@@ -80,23 +84,27 @@ class AppointmentBookingForm
                 ]),
                 Grid::make(3)->schema([
                     DatePicker::make('date')
+                        ->tip('Dan termina. Primjer: 01.03.2027.')
                         ->label('Datum')
                         ->required()
                         ->default(fn () => CarbonImmutable::now(config('booking.timezone'))->toDateString())
                         ->live()
                         ->afterStateUpdated(fn (Set $set) => $set('slot', null)),
                     Toggle::make('manual_time')
+                        ->tip('Uključi za bilo koje vrijeme, i izvan rasporeda (tada se traži potvrda). Primjer: pacijent može samo u 15:10.')
                         ->label('Ručno vrijeme')
                         ->helperText('Bilo koji početak, i izvan rasporeda.')
                         ->inline(false)
                         ->live(),
                     TimePicker::make('time')
+                        ->tip('Početak termina, 24-satno. Primjer: 15:10.')
                         ->label('Početak')
                         ->required()
                         ->visible(fn (Get $get) => (bool) $get('manual_time'))
                         ->live(onBlur: true),
                 ]),
                 ToggleButtons::make('slot')
+                    ->tip('Slobodni počeci prema rasporedu i zauzetosti. Primjer: klik na 09:30.')
                     ->label('Slobodni termini')
                     ->options(fn (Get $get) => self::slotOptions($get))
                     ->inline()
@@ -109,10 +117,12 @@ class AppointmentBookingForm
                     ->description('Odabrano vrijeme je izvan radnog vremena djelatnika ili se preklapa s drugim terminom.')
                     ->visible(fn (Get $get) => self::needsForce($get)),
                 Checkbox::make('force')
+                    ->tip('Potvrda da termin namjerno ide izvan rasporeda ili preko drugog termina; termin se označi kao izvan pravila.')
                     ->label('Svjesno unosim izvan rasporeda')
                     ->accepted()
                     ->visible(fn (Get $get) => self::needsForce($get)),
                 ToggleButtons::make('source')
+                    ->tip('Kako se pacijent naručio. Primjer: Telefon.')
                     ->label('Izvor')
                     ->options([
                         AppointmentSource::Phone->value => AppointmentSource::Phone->getLabel(),
@@ -129,6 +139,7 @@ class AppointmentBookingForm
             Section::make('Ostalo')->schema([
                 Tags::input(Tag::TYPE_APPOINTMENT),
                 Toggle::make('notify_patient')
+                    ->tip('Pacijent dobiva mail s potvrdom i linkom za otkazivanje. Primjer: isključi ako je termin dogovoren uživo i ne treba mail.')
                     ->label('Pošalji potvrdu pacijentu')
                     ->helperText(fn (Get $get) => self::patientHasEmail($get('patient_id')) ? null : 'Pacijent nema email.')
                     ->disabled(fn (Get $get) => ! self::patientHasEmail($get('patient_id'))),
@@ -150,7 +161,7 @@ class AppointmentBookingForm
     {
         $manual = (bool) ($data['manual_time'] ?? false);
         $time = $manual ? substr((string) $data['time'], 0, 5) : (string) $data['slot'];
-        $start = CarbonImmutable::createFromFormat('Y-m-d H:i', $data['date'].' '.$time, config('booking.timezone'));
+        $start = LocalDateTime::combine($data['date'], $time);
 
         try {
             $created = app(CreateAppointment::class)(
@@ -232,6 +243,7 @@ class AppointmentBookingForm
     private static function patientSelect(): Select
     {
         return Select::make('patient_id')
+            ->tip('Upiši barem 3 slova imena ili prezimena, telefon, email ili datum rođenja. Novog pacijenta dodaj gumbom +. Primjer: horv mar.')
             ->label('Pacijent')
             ->required()
             ->searchable()
@@ -299,7 +311,7 @@ class AppointmentBookingForm
             return [];
         }
 
-        return self::slotsFor((int) $get('location_id'), (int) $get('service_id'), (int) $get('user_id'), (string) $get('date'));
+        return self::slotsFor((int) $get('location_id'), (int) $get('service_id'), (int) $get('user_id'), LocalDateTime::date((string) $get('date')));
     }
 
     /**
@@ -336,7 +348,7 @@ class AppointmentBookingForm
             return false;
         }
 
-        $start = CarbonImmutable::createFromFormat('Y-m-d H:i', $get('date').' '.substr((string) $get('time'), 0, 5), config('booking.timezone'));
+        $start = LocalDateTime::combine((string) $get('date'), (string) $get('time'));
 
         return ! self::isFree((int) $get('location_id'), (int) $get('service_id'), (int) $get('user_id'), $start->getTimestamp());
     }

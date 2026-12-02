@@ -1,0 +1,278 @@
+<?php
+
+namespace App\Filament\Widgets;
+
+use App\Enums\AppointmentStatus;
+use App\Filament\Actions\AppointmentActions;
+use App\Filament\Resources\Appointments\AppointmentResource;
+use App\Models\Appointment;
+use App\Models\Location;
+use App\Models\Service;
+use App\Models\Tag;
+use App\Models\User;
+use App\Support\AppointmentFilters;
+use Carbon\CarbonImmutable;
+use Filament\Actions\Action;
+use Filament\Forms\Components\Field;
+use Filament\Forms\Components\Select;
+use Filament\Forms\Components\ToggleButtons;
+use Filament\Support\Icons\Heroicon;
+use Guava\Calendar\Enums\CalendarViewType;
+use Guava\Calendar\Filament\CalendarWidget;
+use Guava\Calendar\ValueObjects\CalendarEvent;
+use Guava\Calendar\ValueObjects\CalendarResource;
+use Guava\Calendar\ValueObjects\DateClickInfo;
+use Guava\Calendar\ValueObjects\EventDropInfo;
+use Guava\Calendar\ValueObjects\FetchInfo;
+use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Model;
+use Illuminate\Support\Collection;
+
+/**
+ * Calendar by resources (column = staff member) for day/week, plus month
+ * (docs/06-admin.md → Kalendar). Times are shown in Europe/Zagreb whatever
+ * the browser's zone. Click on an event opens it; click on an empty spot
+ * opens "Novi termin" prefilled; drag & drop asks for confirmation and
+ * goes through MoveAppointment.
+ */
+class AppointmentsCalendar extends CalendarWidget
+{
+    protected CalendarViewType $calendarView = CalendarViewType::ResourceTimeGridDay;
+
+    protected bool $useFilamentTimezone = true;
+
+    protected bool $eventDragEnabled = true;
+
+    protected bool $dateClickEnabled = true;
+
+    protected ?string $locale = 'hr';
+
+    protected string|\Illuminate\Support\HtmlString|bool|null $heading = null;
+
+    /** @var array<string, mixed> AppointmentFilters keys (without dates). */
+    public array $filters = [];
+
+    /** user | service */
+    public string $colorBy = 'user';
+
+    /**
+     * @return array<string, mixed>
+     */
+    public function getOptions(): array
+    {
+        $time = ['hour' => '2-digit', 'minute' => '2-digit', 'hour12' => false];
+
+        return [
+            'headerToolbar' => [
+                'start' => 'prev,next today',
+                'center' => 'title',
+                'end' => $this->viewButtons(),
+            ],
+            'buttonText' => [
+                'today' => 'Danas',
+                'dayGridMonth' => 'Mjesec',
+                'timeGridDay' => 'Dan',
+                'timeGridWeek' => 'Tjedan',
+                'resourceTimeGridDay' => 'Dan',
+                'resourceTimeGridWeek' => 'Tjedan',
+            ],
+            'allDaySlot' => false,
+            'nowIndicator' => true,
+            'slotMinTime' => '07:00',
+            'slotMaxTime' => '21:00',
+            'slotDuration' => '00:15',
+            'slotLabelInterval' => '01:00',
+            'scrollTime' => '07:30',
+            'eventTimeFormat' => $time,
+            'slotLabelFormat' => $time,
+            // Numeric dates (dd.mm.yyyy); the month view shows "ožujak 2027".
+            'titleFormat' => ['day' => '2-digit', 'month' => '2-digit', 'year' => 'numeric'],
+            'dayHeaderFormat' => ['weekday' => 'short', 'day' => '2-digit', 'month' => '2-digit'],
+            'views' => [
+                'dayGridMonth' => [
+                    'titleFormat' => ['month' => 'long', 'year' => 'numeric'],
+                    'dayHeaderFormat' => ['weekday' => 'short'],
+                ],
+            ],
+            'datesAboveResources' => true,
+        ];
+    }
+
+    protected function viewButtons(): string
+    {
+        return 'resourceTimeGridDay,resourceTimeGridWeek,dayGridMonth';
+    }
+
+    /**
+     * @return Collection<int, CalendarResource>
+     */
+    protected function getResources(): Collection
+    {
+        return $this->staffQuery()->get()
+            ->map(fn (User $user) => CalendarResource::make($user->id)
+                ->title($user->name)
+                ->eventBackgroundColor($user->color ?? '#0891b2'));
+    }
+
+    /**
+     * @return Builder<User>
+     */
+    protected function staffQuery(): Builder
+    {
+        return User::query()
+            ->where('is_active', true)
+            ->whereHas('services')
+            ->when(filled($this->filters['user_ids'] ?? null), fn (Builder $q) => $q->whereKey($this->filters['user_ids']))
+            ->orderBy('name');
+    }
+
+    /**
+     * @return Builder<Appointment>
+     */
+    public function eventsQuery(CarbonImmutable $from, CarbonImmutable $until): Builder
+    {
+        $query = Appointment::query()
+            ->with(['patient', 'service', 'user'])
+            ->where('starts_at', '<', $until->utc()->format('Y-m-d H:i:s'))
+            ->where('ends_at', '>', $from->utc()->format('Y-m-d H:i:s'))
+            ->orderBy('starts_at');
+
+        return AppointmentFilters::apply($query, $this->activeFilters());
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    protected function activeFilters(): array
+    {
+        return AppointmentFilters::clean($this->filters);
+    }
+
+    /**
+     * @return Collection<int, CalendarEvent>
+     */
+    protected function getEvents(FetchInfo $info): Collection
+    {
+        return $this->eventsQuery($info->start, $info->end)->get()
+            ->map(fn (Appointment $a) => $this->toEvent($a));
+    }
+
+    protected function toEvent(Appointment $a): CalendarEvent
+    {
+        $movable = in_array($a->status, [AppointmentStatus::Booked, AppointmentStatus::PatientConfirmed], true);
+        $faded = in_array($a->status, [AppointmentStatus::Cancelled, AppointmentStatus::Expired, AppointmentStatus::NoShow], true);
+        $color = ($this->colorBy === 'service' ? $a->service?->color : $a->user?->color) ?? '#0891b2';
+        $patient = $a->patient;
+        $name = $patient?->isAnonymized() || ! $patient
+            ? 'Pacijent'
+            : trim($patient->last_name.' '.mb_substr((string) $patient->first_name, 0, 1).'.');
+
+        return CalendarEvent::make($a)
+            ->title($name.' · '.$a->service?->name.($a->status === AppointmentStatus::PendingVerification ? ' (čeka potvrdu)' : ''))
+            ->start($a->starts_at)
+            ->end($a->ends_at)
+            ->resourceId($a->user_id)
+            ->backgroundColor($color)
+            ->textColor('#ffffff')
+            ->startEditable($movable)
+            ->durationEditable(false)
+            ->styles([
+                'opacity: 0.5' => $faded,
+                'text-decoration: line-through' => $a->status === AppointmentStatus::Cancelled,
+                'outline: 2px dashed #f59e0b' => $a->outside_policy,
+            ])
+            ->extendedProp('status', $a->status->value)
+            ->url(AppointmentResource::getUrl('view', ['record' => $a]), '_self');
+    }
+
+    /**
+     * Empty spot → "Novi termin" with the time and the column's user.
+     */
+    protected function onDateClick(DateClickInfo $info): void
+    {
+        $this->redirect(AppointmentResource::getUrl('create', array_filter([
+            'start' => $info->date->toIso8601String(),
+            'user' => $info->resource?->getId() ?? $this->defaultUserId(),
+        ])));
+    }
+
+    protected function defaultUserId(): ?int
+    {
+        return null;
+    }
+
+    /**
+     * The drop is reverted at once; the move modal (prefilled with the new
+     * time and column) does the real move and refreshes the calendar.
+     */
+    protected function onEventDrop(EventDropInfo $info, Model $event): bool
+    {
+        $newUser = $this->getRawCalendarContextData('newResource.id');
+
+        $this->mountAction('moveAppointment', [
+            'appointment' => $event->getKey(),
+            'start' => $info->event->getStart()->toIso8601String(),
+            'user_id' => $newUser !== null ? (int) $newUser : null,
+        ]);
+
+        return false;
+    }
+
+    public function moveAppointmentAction(): Action
+    {
+        return AppointmentActions::move()
+            ->name('moveAppointment')
+            ->record(fn (array $arguments) => Appointment::query()->with(['patient', 'service'])->find($arguments['appointment'] ?? null))
+            ->after(fn () => $this->refreshRecords());
+    }
+
+    public function getHeaderActions(): array
+    {
+        return [
+            Action::make('filters')
+                ->label('Filteri')
+                ->icon(Heroicon::OutlinedFunnel)
+                ->color('gray')
+                ->badge(fn () => count(AppointmentFilters::clean($this->filters)) ?: null)
+                ->fillForm(fn () => [...$this->filters, 'color_by' => $this->colorBy])
+                ->schema($this->filterSchema())
+                ->action(function (array $data) {
+                    $this->colorBy = $data['color_by'] ?? 'user';
+                    unset($data['color_by']);
+                    $this->filters = AppointmentFilters::clean($data);
+                    $this->refreshResources();
+                    $this->refreshRecords();
+                }),
+        ];
+    }
+
+    /**
+     * @return list<Field>
+     */
+    protected function filterSchema(): array
+    {
+
+        return [
+            Select::make('location_ids')->label('Lokacija')->multiple()
+                ->options(fn () => Location::query()->orderBy('sort')->pluck('name', 'id'))
+                ->tip('Prikaži samo termine na odabranim lokacijama. Primjer: samo "Centar".'),
+            Select::make('user_ids')->label('Djelatnik')->multiple()
+                ->options(fn () => User::query()->where('is_active', true)->orderBy('name')->pluck('name', 'id'))
+                ->tip('Stupci kalendara samo za odabrane djelatnike. Primjer: Ana i Ivo.'),
+            Select::make('service_ids')->label('Usluga')->multiple()
+                ->options(fn () => Service::query()->orderBy('sort')->pluck('name', 'id'))
+                ->tip('Samo termini odabranih usluga. Primjer: samo "Prvi pregled".'),
+            Select::make('statuses')->label('Status')->multiple()
+                ->options(AppointmentStatus::class)
+                ->placeholder('Svi osim otkazanih i isteklih')
+                ->tip('Prazno = svi osim otkazanih i isteklih. Primjer: odaberi "Otkazan" da vidiš otkazane.'),
+            Select::make('tag_ids')->label('Tag')->multiple()
+                ->options(fn () => Tag::getWithType(Tag::TYPE_APPOINTMENT)->mapWithKeys(fn (Tag $t) => [$t->id => $t->name]))
+                ->tip('Samo termini s barem jednim od odabranih tagova. Primjer: "Hitno".'),
+            ToggleButtons::make('color_by')->label('Boja termina')->inline()
+                ->options(['user' => 'Djelatnik', 'service' => 'Usluga'])
+                ->default('user')
+                ->tip('Bojaj termine po boji djelatnika ili usluge (boje se postavljaju u Postavkama).'),
+        ];
+    }
+}

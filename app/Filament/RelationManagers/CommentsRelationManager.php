@@ -35,6 +35,7 @@ class CommentsRelationManager extends RelationManager
     {
         return $schema->columns(1)->components([
             Textarea::make('body')
+                ->tip('Interna bilješka, vidi je samo osoblje; šifrirana je. Primjer: Pacijent preferira jutarnje termine.')
                 ->label('Komentar')
                 ->required()
                 ->rows(4)

@@ -59,6 +59,7 @@ final class PatientActions
             ->fillForm(fn (array $arguments) => ['duplicate_id' => $arguments['duplicate'] ?? null])
             ->schema([
                 Select::make('duplicate_id')
+                    ->tip('Zapis koji se briše; njegovi termini, komentari i tagovi prelaze na ovog pacijenta. Primjer: isti pacijent upisan dvaput s drugim telefonom.')
                     ->label('Drugi zapis (bit će obrisan)')
                     ->required()
                     ->searchable()
@@ -71,6 +72,7 @@ final class PatientActions
                     ->live(),
                 ...collect(self::FIELD_LABELS)->map(fn (string $label, string $field) => Radio::make("choices.{$field}")
                     ->label($label)
+                    ->tip('Zapisi se razlikuju u ovom podatku; odaberi koju vrijednost zadržati. Primjer: noviji broj telefona.')
                     ->options(fn (Get $get, Patient $record) => self::fieldOptions($record, self::duplicate($get), $field))
                     ->default('primary')
                     ->visible(fn (Get $get, Patient $record) => count(self::fieldOptions($record, self::duplicate($get), $field)) > 1))
@@ -109,6 +111,7 @@ final class PatientActions
             ->schema([
                 Callout::make('Brisanje na zahtjev pacijenta (GDPR).')->danger(),
                 TextInput::make('confirm')
+                    ->tip('Upiši ANONIMIZIRAJ velikim slovima da potvrdiš trajno brisanje osobnih podataka.')
                     ->label('Za potvrdu upiši ANONIMIZIRAJ')
                     ->required()
                     ->in(['ANONIMIZIRAJ'])

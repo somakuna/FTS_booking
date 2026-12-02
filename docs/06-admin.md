@@ -28,6 +28,19 @@ Pristup: `User::canAccessPanel()` → `is_active`. MFA opcionalna (korisnik je u
 - Usluge: dodjela lokacija i osoblja (CheckboxList); prazna pravila prikazuju globalnu vrijednost kao placeholder.
 - Formati: datumi `d.m.Y.`, datum i vrijeme u `Europe/Zagreb` (`FilamentTimezone`). Polja lokalnog vremena (`TimePicker`) i datuma se ne pretvaraju između zona (`AppServiceProvider::configureFilament`).
 
+### Implementirano (Faza 4)
+- URL-ovi (grupa "Rad"): `/admin` (Moj dan), `/kalendar`, `/moj-kalendar`, `/agenda` (+ `/agenda/print`), `/termini` (`/termini/novi`, `/termini/{id}`), `/pacijenti` (`/novi`, `/duplikati`, `/{id}`, `/{id}/uredi`). U "Postavke": `/dodatna-polja`, `/tagovi`.
+- Akcije na terminu su na jednom mjestu: `App\Filament\Actions\AppointmentActions` (tablica, detalji, kalendar, Moj dan). Termin nema formu za uređivanje.
+- Ručni unos: `AppointmentBookingForm` (forma + `save()` → `CreateAppointment`). Query parametri `?patient=`, `?followup=`, `?start=`, `?user=` nose samo id-eve i vrijeme.
+- Kalendar: `App\Filament\Widgets\AppointmentsCalendar` (vrijeme uvijek u Europe/Zagreb), `MyCalendar` za "Moj kalendar". Klik na termin otvara detalje, klik na prazno "Novi termin", drag & drop otvara potvrdu premještanja (s "obavijesti pacijenta" i kućicom za izvan rasporeda). Pomicati se mogu samo `booked` i `patient_confirmed`. Filteri i "boja po djelatniku/usluzi" su u gumbu "Filteri".
+- Zajednički filteri (kalendar, agenda, ispis): `App\Support\AppointmentFilters` (prazan status = svi osim otkazanih i isteklih).
+- Termini: pretraga po pacijentu kroz `PatientSearch`, zadano od danas. Grupne akcije: promjena statusa (nedozvoljeni se preskaču) i tag. CSV (`;`, UTF-8 BOM, zaštita od formula) — izvoz se bilježi u activity log (samo broj redaka).
+- Pacijenti: tablica i globalna pretraga (Ctrl+K) kroz `PatientSearch`; sortiranje po imenu nije moguće (šifrirano), zadano najnoviji. Forma odmah prikazuje moguće duplikate.
+- Moj dan: moji današnji termini (Došao / Završen / Nije došao), sutrašnji nepotvrđeni (svi djelatnici, "Potvrdio dolazak"), brojke.
+- Komentari: `App\Filament\RelationManagers\CommentsRelationManager` na terminu i pacijentu.
+- Svako polje ima tooltip `->tip('Opis. Primjer: …')` (svijetlo sivi upitnik); vrijeme je 24-satno.
+- Napomena za kod: Filament closure parametre ubacuje po imenu — u `modifyQueryUsing`/`queries` parametar mora biti `$query`.
+
 ## Ručni unos termina
 Forma:
 1. **Pacijent** — autocomplete preko `PatientSearch` (ime, prezime, telefon, email, datum rođenja); ili "Novi pacijent" inline. Pri kreiranju novog odmah se prikazuju mogući duplikati.
