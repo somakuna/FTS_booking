@@ -123,6 +123,7 @@ appointment_id null, patient_id null, user_id null, email_template_id null, even
 ## settings (spatie/laravel-settings)
 `BookingSettings`: slot_step_minutes (15), min_booking_notice_hours (24), min_cancel_notice_hours (24), max_booking_days (60), verification_ttl_minutes (60), online_booking_enabled, online_booking_paused_from/_until, online_booking_message, daily_agenda_time ("06:30"), staff_assignment (`least_busy`).
 `ClinicSettings`: name, phone, email, website, privacy_policy_url, logo_path, retention_years (npr. 5).
+Grupe `booking` i `clinic`; zadane vrijednosti u `database/settings/` (pokreće ih `php artisan migrate`). Datumi pauze su stringovi `Y-m-d`. Promjene se bilježe u activity log (`log_name = settings`) preko `App\Listeners\LogSettingsChanges`.
 
 ## activity_log
 `spatie/laravel-activitylog` na: Appointment, Patient, WorkSchedule, ScheduleException, Service, Location, User, EmailTemplate, settings. Za Patient i šifrirana polja bilježi se **samo naziv polja**, nikad vrijednost.
