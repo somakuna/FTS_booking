@@ -16,10 +16,10 @@ Označi `[x]` kad je stavka gotova i testirana. Redoslijed je bitan.
 - [x] Activity log na svim modelima (trait `LogsChanges`; novi modeli ga moraju koristiti)
 
 ## Faza 2 — Dostupnost
-- [ ] `IntervalSet` + testovi
-- [ ] `BookingPolicy`, `OnlineBookingGate` + testovi
-- [ ] `AvailabilityService` (slotovi, `availableDays`, `isSlotFree`) + testovi
-- [ ] `booking:diagnose`
+- [x] `IntervalSet` + testovi
+- [x] `BookingPolicy`, `OnlineBookingGate` + testovi
+- [x] `AvailabilityService` (slotovi, `availableDays`, `isSlotFree`) + testovi (uz migracije `appointments` i `patients`, enum `AppointmentStatus`)
+- [x] `booking:diagnose`
 
 ## Faza 3 — Pacijenti i termini
 - [ ] patients s CipherSweetom, transformacije, `PatientSearch`, `DuplicateFinder` + testovi

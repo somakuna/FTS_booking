@@ -21,7 +21,7 @@ class ScheduleExceptionFactory extends Factory
         return [
             'type' => ExceptionType::Closed,
             'date_from' => $date,
-            'date_until' => $date,
+            'date_until' => fn (array $attributes) => $attributes['date_from'],
             'reason' => 'Godišnji odmor',
             'source' => ExceptionSource::Manual,
         ];

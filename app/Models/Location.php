@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Models\Concerns\BumpsAvailabilityVersion;
 use App\Models\Concerns\HasOnlineBookingSwitch;
 use App\Models\Concerns\LogsChanges;
 use Database\Factories\LocationFactory;
@@ -30,7 +31,7 @@ use Illuminate\Support\Str;
 class Location extends Model
 {
     /** @use HasFactory<LocationFactory> */
-    use HasFactory, HasOnlineBookingSwitch, LogsChanges, SoftDeletes;
+    use BumpsAvailabilityVersion, HasFactory, HasOnlineBookingSwitch, LogsChanges, SoftDeletes;
 
     /** DB defaults, mirrored so new models know them. */
     protected $attributes = [

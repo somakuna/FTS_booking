@@ -6,6 +6,7 @@ use App\Casts\LocalDate;
 use App\Casts\LocalTime;
 use App\Enums\ExceptionSource;
 use App\Enums\ExceptionType;
+use App\Models\Concerns\BumpsAvailabilityVersion;
 use App\Models\Concerns\LogsChanges;
 use Carbon\CarbonImmutable;
 use Database\Factories\ScheduleExceptionFactory;
@@ -44,7 +45,7 @@ use InvalidArgumentException;
 class ScheduleException extends Model
 {
     /** @use HasFactory<ScheduleExceptionFactory> */
-    use HasFactory, LogsChanges, SoftDeletes;
+    use BumpsAvailabilityVersion, HasFactory, LogsChanges, SoftDeletes;
 
     protected $attributes = [
         'source' => 'manual',

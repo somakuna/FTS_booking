@@ -92,6 +92,8 @@ Blind indexi se spremaju u tablicu `blind_indexes` iz paketa (vidi `07-pacijenti
 | followup_of_id | FK appointments null | kontrola nastala iz ovog termina |
 
 Indeksi: `(user_id, blocked_from)`, `(location_id, starts_at)`, `(patient_id, starts_at)`, `(status)`, unique `manage_token_hash`.
+Datumi s vremenom idu kroz cast `App\Casts\UtcDateTime`: uvijek se pretvaraju u UTC prije spremanja, jer Laravelov `datetime` bi zapisao lokalno vrijeme. U activity logu `custom_fields` i `cancellation_reason` su `[redacted]`, a hashevi tokena se ne bilježe.
+Tablice `appointments` i `patients` su kreirane u Fazi 2 (trebaju za zauzetost). Model `Patient` je zasad bez PII-ja; CipherSweet dolazi u Fazi 3.
 
 ## booking_fields (S)
 label, help_text, type (`checkbox`, `text`, `textarea`, `select`, `radio`, `date`), options (json), is_required, applies_to_all_services (bool), is_active, sort.

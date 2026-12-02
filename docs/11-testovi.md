@@ -48,3 +48,9 @@ Vrijeme u testovima uvijek fiksirati (`$this->travelTo(...)`). Koristiti factory
 
 ## Blagdani
 - `holidays:sync 2027` je idempotentan i ne vraća ručno obrisan blagdan.
+
+## Pokretanje na MariaDB-u
+Zadano se testovi vrte na SQLiteu (`phpunit.xml`). Prije većih promjena upita ih pokreni i na MariaDB-u (env ima prednost pred `phpunit.xml`):
+```bash
+DB_CONNECTION=mysql DB_DATABASE=fts_booking_test DB_USERNAME=root DB_PASSWORD= php vendor/bin/pest
+```

@@ -5,6 +5,7 @@ namespace App\Models;
 use App\Casts\LocalDate;
 use App\Casts\LocalTime;
 use App\Enums\Weekday;
+use App\Models\Concerns\BumpsAvailabilityVersion;
 use App\Models\Concerns\LogsChanges;
 use Carbon\CarbonImmutable;
 use Database\Factories\WorkScheduleFactory;
@@ -28,7 +29,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 class WorkSchedule extends Model
 {
     /** @use HasFactory<WorkScheduleFactory> */
-    use HasFactory, LogsChanges;
+    use BumpsAvailabilityVersion, HasFactory, LogsChanges;
 
     protected function casts(): array
     {

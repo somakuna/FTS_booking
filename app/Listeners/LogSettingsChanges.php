@@ -2,6 +2,7 @@
 
 namespace App\Listeners;
 
+use App\Services\Availability\AvailabilityService;
 use Spatie\LaravelSettings\Events\SavingSettings;
 
 /**
@@ -24,6 +25,9 @@ class LogSettingsChanges
         if ($changed === []) {
             return;
         }
+
+        // Rules and switches change availability.
+        AvailabilityService::bumpVersion();
 
         activity('settings')
             ->event('updated')

@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Models\Concerns\BumpsAvailabilityVersion;
 use App\Models\Concerns\HasOnlineBookingSwitch;
 use App\Models\Concerns\LogsChanges;
 use Database\Factories\UserFactory;
@@ -33,7 +34,7 @@ use SensitiveParameter;
 class User extends Authenticatable implements FilamentUser, HasAppAuthentication, HasAppAuthenticationRecovery
 {
     /** @use HasFactory<UserFactory> */
-    use HasFactory, HasOnlineBookingSwitch, LogsChanges, Notifiable, SoftDeletes;
+    use BumpsAvailabilityVersion, HasFactory, HasOnlineBookingSwitch, LogsChanges, Notifiable, SoftDeletes;
 
     /** DB defaults, mirrored so new models know them. */
     protected $attributes = [
