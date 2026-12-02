@@ -2,6 +2,7 @@
 
 use App\Models\User;
 use Filament\Auth\Pages\Login;
+use Filament\Support\Colors\Color;
 use Livewire\Livewire;
 
 it('redirects guests to the login page', function () {
@@ -56,4 +57,12 @@ it('stores the MFA secret encrypted', function () {
 
     expect($raw)->not->toBe('JBSWY3DPEHPK3PXP')
         ->and($user->fresh()->getAppAuthenticationSecret())->toBe('JBSWY3DPEHPK3PXP');
+});
+
+it('offers light and dark theme with a cyan primary colour', function () {
+    $panel = Filament\Facades\Filament::getPanel('admin');
+
+    expect($panel->hasDarkMode())->toBeTrue()
+        ->and($panel->hasDarkModeForced())->toBeFalse()
+        ->and($panel->getColors()['primary'])->toBe(Color::Cyan);
 });
