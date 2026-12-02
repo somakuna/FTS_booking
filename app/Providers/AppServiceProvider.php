@@ -8,6 +8,7 @@ use Filament\Forms\Components\TimePicker;
 use Filament\Schemas\Schema;
 use Filament\Support\Facades\FilamentTimezone;
 use Filament\Tables\Table;
+use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\Date;
 use Illuminate\Support\ServiceProvider;
 use Illuminate\Validation\Rules\Password;
@@ -29,6 +30,10 @@ class AppServiceProvider extends ServiceProvider
     {
         Date::use(CarbonImmutable::class);
 
+        // N+1 guard: outside production a lazy-loaded relation on a model
+        // from a collection throws, so every list eager loads what it shows.
+        Model::preventLazyLoading(! $this->app->isProduction());
+
         // docs/10-sigurnost-gdpr.md: strong staff passwords.
         Password::defaults(fn () => Password::min(12)->uncompromised());
 
@@ -49,7 +54,10 @@ class AppServiceProvider extends ServiceProvider
             ->firstDayOfWeek(1));
 
         // Work schedule times are wall-clock times: no timezone conversion.
+        // Always 24-hour: the native input follows the browser locale (AM/PM).
         TimePicker::configureUsing(fn (TimePicker $picker) => $picker
+            ->native(false)
+            ->displayFormat('H:i')
             ->seconds(false)
             ->timezone(config('app.timezone')));
 

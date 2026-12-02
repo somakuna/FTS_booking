@@ -1,0 +1,372 @@
+<?php
+
+namespace App\Filament\Actions;
+
+use App\Actions\Appointments\CancelAppointment;
+use App\Actions\Appointments\MoveAppointment;
+use App\Enums\Actor;
+use App\Enums\AppointmentStatus;
+use App\Exceptions\InvalidStatusTransition;
+use App\Exceptions\SlotTakenException;
+use App\Filament\Resources\Appointments\AppointmentResource;
+use App\Filament\Support\Tags;
+use App\Models\Appointment;
+use App\Models\Location;
+use App\Models\Tag;
+use App\Models\User;
+use App\Services\Availability\AvailabilityService;
+use Carbon\CarbonImmutable;
+use Filament\Actions\Action;
+use Filament\Actions\ActionGroup;
+use Filament\Actions\BulkAction;
+use Filament\Forms\Components\Checkbox;
+use Filament\Forms\Components\DatePicker;
+use Filament\Forms\Components\Select;
+use Filament\Forms\Components\Textarea;
+use Filament\Forms\Components\TimePicker;
+use Filament\Forms\Components\Toggle;
+use Filament\Notifications\Notification;
+use Filament\Schemas\Components\Callout;
+use Filament\Schemas\Components\Grid;
+use Filament\Schemas\Components\Utilities\Get;
+use Filament\Support\Exceptions\Halt;
+use Filament\Support\Icons\Heroicon;
+use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Collection;
+
+/**
+ * Actions on an appointment, shared by the table, the detail page, the
+ * calendar and "Moj dan" (docs/06-admin.md → Akcije na terminu). Only
+ * actions allowed for the current status are visible (docs/09-statusi.md).
+ */
+final class AppointmentActions
+{
+    /**
+     * Everything for one appointment, for record action groups.
+     *
+     * @return list<Action>
+     */
+    public static function all(): array
+    {
+        return [
+            self::confirm(),
+            self::arrived(),
+            self::completed(),
+            self::noShow(),
+            self::move(),
+            self::cancel(),
+            self::restore(),
+            self::followup(),
+            self::tags(),
+        ];
+    }
+
+    public static function group(): ActionGroup
+    {
+        return ActionGroup::make(self::all())
+            ->label('Akcije')
+            ->icon(Heroicon::OutlinedEllipsisVertical);
+    }
+
+    /** Quick buttons for today's list. */
+    public static function quick(): array
+    {
+        return [self::arrived(), self::completed(), self::noShow()];
+    }
+
+    public static function confirm(): Action
+    {
+        return self::status('confirm', AppointmentStatus::PatientConfirmed, 'Potvrdio dolazak', Heroicon::OutlinedHandThumbUp, 'primary');
+    }
+
+    public static function arrived(): Action
+    {
+        return self::status('arrived', AppointmentStatus::Arrived, 'Došao', Heroicon::OutlinedUserPlus, 'success');
+    }
+
+    public static function completed(): Action
+    {
+        return self::status('completed', AppointmentStatus::Completed, 'Završen', Heroicon::OutlinedCheckCircle, 'success');
+    }
+
+    public static function noShow(): Action
+    {
+        return self::status('noShow', AppointmentStatus::NoShow, 'Nije došao', Heroicon::OutlinedUserMinus, 'danger')
+            ->requiresConfirmation()
+            ->modalHeading('Pacijent nije došao?');
+    }
+
+    public static function cancel(): Action
+    {
+        return Action::make('cancel')
+            ->label('Otkaži')
+            ->icon(Heroicon::OutlinedXCircle)
+            ->color('danger')
+            ->visible(fn (Appointment $record) => $record->status->canTransitionTo(AppointmentStatus::Cancelled, Actor::Clinic))
+            ->modalHeading('Otkaži termin')
+            ->modalSubmitActionLabel('Otkaži termin')
+            ->modalCancelActionLabel('Odustani')
+            ->schema([
+                Textarea::make('reason')
+                    ->label('Razlog')
+                    ->helperText('Vidljiv pacijentu u mailu o otkazivanju.')
+                    ->maxLength(255),
+                Toggle::make('notify_patient')
+                    ->label('Obavijesti pacijenta')
+                    ->default(fn (Appointment $record) => filled($record->patient?->email))
+                    ->disabled(fn (Appointment $record) => blank($record->patient?->email)),
+            ])
+            ->action(function (Appointment $record, array $data) {
+                self::run(fn () => app(CancelAppointment::class)(
+                    $record,
+                    Actor::Clinic,
+                    $data['reason'] ?? null,
+                    (bool) ($data['notify_patient'] ?? false),
+                ), 'Termin je otkazan.');
+            });
+    }
+
+    /**
+     * Back from cancelled to booked; a slot taken meanwhile needs the
+     * checkbox (outside_policy).
+     */
+    public static function restore(): Action
+    {
+        return Action::make('restore')
+            ->label('Vrati termin')
+            ->icon(Heroicon::OutlinedArrowUturnLeft)
+            ->color('gray')
+            ->visible(fn (Appointment $record) => $record->status->canTransitionTo(AppointmentStatus::Booked, Actor::Clinic))
+            ->modalHeading('Vrati otkazani termin')
+            ->modalSubmitActionLabel('Vrati')
+            ->schema(fn (Appointment $record) => self::slotIsFree($record, $record->starts_at, $record->user_id, $record->location_id) ? [] : [
+                Callout::make('Vrijeme je u međuvremenu zauzeto ili izvan rasporeda.')->warning(),
+                Checkbox::make('force')->label('Svjesno vraćam izvan rasporeda')->accepted(),
+            ])
+            ->action(function (Appointment $record, array $data) {
+                self::run(fn () => $record->transitionTo(AppointmentStatus::Booked, Actor::Clinic, [
+                    'force' => (bool) ($data['force'] ?? false),
+                ]), 'Termin je vraćen.');
+            });
+    }
+
+    /**
+     * New date/time (and optionally user/location). Arguments `start`
+     * (ISO, any timezone) and `user_id` prefill it — the calendar uses them
+     * after drag & drop.
+     */
+    public static function move(): Action
+    {
+        return Action::make('move')
+            ->label('Premjesti')
+            ->icon(Heroicon::OutlinedArrowsRightLeft)
+            ->color('warning')
+            ->visible(fn (Appointment $record) => in_array($record->status, [AppointmentStatus::Booked, AppointmentStatus::PatientConfirmed], true))
+            ->modalHeading('Premjesti termin')
+            ->modalSubmitActionLabel('Premjesti')
+            ->fillForm(function (Appointment $record, array $arguments) {
+                $start = isset($arguments['start'])
+                    ? CarbonImmutable::parse($arguments['start'])
+                    : $record->starts_at;
+                $local = $start->setTimezone(config('booking.timezone'));
+
+                return [
+                    'date' => $local->toDateString(),
+                    'time' => $local->format('H:i'),
+                    'user_id' => $arguments['user_id'] ?? $record->user_id,
+                    'location_id' => $record->location_id,
+                    'notify_patient' => filled($record->patient?->email),
+                ];
+            })
+            ->schema([
+                Grid::make(2)->schema([
+                    DatePicker::make('date')->label('Datum')->required()->live(),
+                    TimePicker::make('time')->label('Početak')->required()->live(onBlur: true),
+                    Select::make('user_id')
+                        ->label('Djelatnik')
+                        ->options(fn (Appointment $record) => User::query()->where('is_active', true)
+                            ->whereHas('services', fn (Builder $q) => $q->whereKey($record->service_id))
+                            ->orderBy('name')->pluck('name', 'id'))
+                        ->required()
+                        ->live(),
+                    Select::make('location_id')
+                        ->label('Lokacija')
+                        ->options(fn (Appointment $record) => Location::query()
+                            ->whereHas('services', fn (Builder $q) => $q->whereKey($record->service_id))
+                            ->orderBy('sort')->pluck('name', 'id'))
+                        ->required()
+                        ->live(),
+                ]),
+                Callout::make('Izvan rasporeda')
+                    ->warning()
+                    ->description('Novo vrijeme je izvan radnog vremena djelatnika ili se preklapa s drugim terminom.')
+                    ->visible(fn (Get $get, Appointment $record) => ! self::formSlotIsFree($get, $record)),
+                Checkbox::make('force')
+                    ->label('Svjesno premještam izvan rasporeda')
+                    ->accepted()
+                    ->visible(fn (Get $get, Appointment $record) => ! self::formSlotIsFree($get, $record)),
+                Toggle::make('notify_patient')
+                    ->label('Obavijesti pacijenta')
+                    ->disabled(fn (Appointment $record) => blank($record->patient?->email)),
+            ])
+            ->action(function (Appointment $record, array $data) {
+                self::run(fn () => app(MoveAppointment::class)(
+                    $record,
+                    self::localStart($data['date'], $data['time']),
+                    User::query()->findOrFail($data['user_id']),
+                    Location::query()->findOrFail($data['location_id']),
+                    force: (bool) ($data['force'] ?? false),
+                    notifyPatient: (bool) ($data['notify_patient'] ?? false),
+                ), 'Termin je premješten.');
+            });
+    }
+
+    /** "Zakaži kontrolu": the booking form, prefilled from this appointment. */
+    public static function followup(): Action
+    {
+        return Action::make('followup')
+            ->label('Zakaži kontrolu')
+            ->icon(Heroicon::OutlinedCalendarDays)
+            ->color('gray')
+            ->url(fn (Appointment $record) => AppointmentResource::getUrl('create', ['followup' => $record->id]));
+    }
+
+    public static function tags(): Action
+    {
+        return Action::make('tags')
+            ->label('Tagovi')
+            ->icon(Heroicon::OutlinedTag)
+            ->color('gray')
+            ->modalHeading('Tagovi termina')
+            ->fillForm(fn (Appointment $record) => ['tags' => Tags::names($record, Tag::TYPE_APPOINTMENT)])
+            ->schema([Tags::input(Tag::TYPE_APPOINTMENT)])
+            ->action(function (Appointment $record, array $data) {
+                $record->syncTagsWithType($data['tags'] ?? [], Tag::TYPE_APPOINTMENT);
+
+                Notification::make()->success()->title('Tagovi su spremljeni.')->send();
+            });
+    }
+
+    /**
+     * Bulk status change; appointments where the change is not allowed are
+     * skipped and counted.
+     */
+    public static function bulkStatus(): BulkAction
+    {
+        $targets = [AppointmentStatus::PatientConfirmed, AppointmentStatus::Arrived, AppointmentStatus::Completed, AppointmentStatus::NoShow];
+
+        return BulkAction::make('bulkStatus')
+            ->label('Promijeni status')
+            ->icon(Heroicon::OutlinedArrowPath)
+            ->schema([
+                Select::make('status')
+                    ->label('Novi status')
+                    ->options(collect($targets)->mapWithKeys(fn (AppointmentStatus $s) => [$s->value => $s->getLabel()]))
+                    ->required(),
+            ])
+            ->action(function (Collection $records, array $data) {
+                $to = AppointmentStatus::from($data['status']);
+                $done = 0;
+
+                foreach ($records as $record) {
+                    try {
+                        $record->transitionTo($to, Actor::Clinic);
+                        $done++;
+                    } catch (InvalidStatusTransition) {
+                        // not allowed for this one (status or time) — skipped
+                    }
+                }
+
+                $skipped = $records->count() - $done;
+
+                Notification::make()
+                    ->title("Promijenjeno: {$done}".($skipped ? ", preskočeno: {$skipped}" : ''))
+                    ->body($skipped ? 'Preskočeni su termini kojima taj status nije dozvoljen.' : null)
+                    ->status($skipped ? 'warning' : 'success')
+                    ->send();
+            })
+            ->deselectRecordsAfterCompletion();
+    }
+
+    public static function bulkTag(): BulkAction
+    {
+        return BulkAction::make('bulkTag')
+            ->label('Dodaj tag')
+            ->icon(Heroicon::OutlinedTag)
+            ->schema([Tags::input(Tag::TYPE_APPOINTMENT)->required()])
+            ->action(function (Collection $records, array $data) {
+                $records->each(fn (Appointment $a) => $a->attachTags($data['tags'], Tag::TYPE_APPOINTMENT));
+
+                Notification::make()->success()->title('Tag je dodan.')->send();
+            })
+            ->deselectRecordsAfterCompletion();
+    }
+
+    private static function status(string $name, AppointmentStatus $to, string $label, Heroicon $icon, string $color): Action
+    {
+        return Action::make($name)
+            ->label($label)
+            ->icon($icon)
+            ->color($color)
+            ->visible(fn (Appointment $record) => $record->status->canTransitionTo($to, Actor::Clinic)
+                && ($to !== AppointmentStatus::NoShow || $record->starts_at->isPast()))
+            ->action(fn (Appointment $record) => self::run(
+                fn () => $record->transitionTo($to, Actor::Clinic),
+                "Status: {$to->getLabel()}.",
+            ));
+    }
+
+    /**
+     * Runs a domain action and turns domain errors into notifications.
+     *
+     * @throws Halt
+     */
+    private static function run(callable $callback, string $success): void
+    {
+        try {
+            $callback();
+        } catch (SlotTakenException) {
+            Notification::make()->danger()->title('Vrijeme je zauzeto ili izvan rasporeda.')
+                ->body('Označi kućicu za unos izvan rasporeda ako ga ipak želiš.')->send();
+
+            throw new Halt;
+        } catch (InvalidStatusTransition) {
+            Notification::make()->danger()->title('Ta promjena nije moguća za trenutni status termina.')->send();
+
+            throw new Halt;
+        }
+
+        Notification::make()->success()->title($success)->send();
+    }
+
+    private static function localStart(string $date, string $time): CarbonImmutable
+    {
+        return CarbonImmutable::createFromFormat('Y-m-d H:i', $date.' '.substr($time, 0, 5), config('booking.timezone'));
+    }
+
+    private static function formSlotIsFree(Get $get, Appointment $record): bool
+    {
+        if (blank($get('date')) || blank($get('time')) || blank($get('user_id')) || blank($get('location_id'))) {
+            return true;
+        }
+
+        return self::slotIsFree($record, self::localStart($get('date'), $get('time')), (int) $get('user_id'), (int) $get('location_id'));
+    }
+
+    private static function slotIsFree(Appointment $record, CarbonImmutable $start, int $userId, int $locationId): bool
+    {
+        return once(function () use ($record, $start, $userId, $locationId) {
+            $user = User::query()->find($userId);
+            $location = Location::query()->find($locationId);
+
+            return $user && $location && app(AvailabilityService::class)->isSlotFree(
+                $user,
+                $location,
+                $record->service,
+                $start,
+                enforcePolicy: false,
+                ignoreAppointmentId: $record->id,
+            );
+        });
+    }
+}

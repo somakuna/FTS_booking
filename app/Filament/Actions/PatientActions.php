@@ -1,0 +1,156 @@
+<?php
+
+namespace App\Filament\Actions;
+
+use App\Actions\Patients\AnonymizePatient;
+use App\Actions\Patients\MergePatients;
+use App\Filament\Resources\Appointments\AppointmentResource;
+use App\Filament\Resources\Patients\PatientResource;
+use App\Filament\Resources\Patients\Schemas\PatientForm;
+use App\Models\Patient;
+use App\Services\Patients\PatientExport;
+use App\Services\Patients\PatientSearch;
+use Filament\Actions\Action;
+use Filament\Forms\Components\Radio;
+use Filament\Forms\Components\Select;
+use Filament\Forms\Components\TextInput;
+use Filament\Notifications\Notification;
+use Filament\Schemas\Components\Callout;
+use Filament\Schemas\Components\Utilities\Get;
+use Filament\Support\Icons\Heroicon;
+
+/**
+ * Patient detail actions (docs/06-admin.md → Pacijenti).
+ */
+final class PatientActions
+{
+    private const FIELD_LABELS = [
+        'first_name' => 'Ime',
+        'last_name' => 'Prezime',
+        'date_of_birth' => 'Datum rođenja',
+        'phone' => 'Telefon',
+        'email' => 'Email',
+    ];
+
+    public static function newAppointment(): Action
+    {
+        return Action::make('newAppointment')
+            ->label('Novi termin')
+            ->icon(Heroicon::OutlinedCalendarDays)
+            ->visible(fn (Patient $record) => ! $record->isAnonymized())
+            ->url(fn (Patient $record) => AppointmentResource::getUrl('create', ['patient' => $record->id]));
+    }
+
+    /**
+     * "Spoji s…": this patient stays, the chosen one is merged into it.
+     * `?action=merge&actionArguments[duplicate]=ID` opens it prefilled
+     * (from "Mogući duplikati").
+     */
+    public static function merge(): Action
+    {
+        return Action::make('merge')
+            ->label('Spoji s…')
+            ->icon(Heroicon::OutlinedArrowsPointingIn)
+            ->color('gray')
+            ->visible(fn (Patient $record) => ! $record->isAnonymized())
+            ->modalHeading('Spoji pacijente')
+            ->modalDescription('Termini, komentari i tagovi drugog zapisa prelaze na ovaj. Drugi zapis se briše.')
+            ->modalSubmitActionLabel('Spoji')
+            ->fillForm(fn (array $arguments) => ['duplicate_id' => $arguments['duplicate'] ?? null])
+            ->schema([
+                Select::make('duplicate_id')
+                    ->label('Drugi zapis (bit će obrisan)')
+                    ->required()
+                    ->searchable()
+                    ->searchDebounce(400)
+                    ->getSearchResultsUsing(fn (string $search, Patient $record) => app(PatientSearch::class)->search($search, 20)
+                        ->reject(fn (Patient $p) => $p->is($record))
+                        ->mapWithKeys(fn (Patient $p) => [$p->id => PatientForm::label($p)])
+                        ->all())
+                    ->getOptionLabelUsing(fn ($value) => PatientForm::label(Patient::query()->find($value)))
+                    ->live(),
+                ...collect(self::FIELD_LABELS)->map(fn (string $label, string $field) => Radio::make("choices.{$field}")
+                    ->label($label)
+                    ->options(fn (Get $get, Patient $record) => self::fieldOptions($record, self::duplicate($get), $field))
+                    ->default('primary')
+                    ->visible(fn (Get $get, Patient $record) => count(self::fieldOptions($record, self::duplicate($get), $field)) > 1))
+                    ->values()
+                    ->all(),
+            ])
+            ->action(function (Patient $record, array $data) {
+                $duplicate = Patient::query()->findOrFail($data['duplicate_id']);
+
+                app(MergePatients::class)($record, $duplicate, $data['choices'] ?? [], auth()->user());
+
+                Notification::make()->success()->title('Pacijenti su spojeni.')->send();
+            });
+    }
+
+    public static function export(): Action
+    {
+        return Action::make('gdprExport')
+            ->label('Izvoz podataka (GDPR)')
+            ->icon(Heroicon::OutlinedArrowDownTray)
+            ->color('gray')
+            ->visible(fn (Patient $record) => ! $record->isAnonymized())
+            ->action(fn (Patient $record) => app(PatientExport::class)->download($record, auth()->user()));
+    }
+
+    public static function anonymize(): Action
+    {
+        return Action::make('anonymize')
+            ->label('Anonimiziraj')
+            ->icon(Heroicon::OutlinedTrash)
+            ->color('danger')
+            ->visible(fn (Patient $record) => ! $record->isAnonymized())
+            ->modalHeading('Anonimiziraj pacijenta')
+            ->modalDescription('Trajno briše ime, kontakt, datum rođenja, odgovore iz termina i komentare. Termini ostaju bez osobnih podataka, radi statistike. Ovo se ne može poništiti.')
+            ->modalSubmitActionLabel('Anonimiziraj')
+            ->schema([
+                Callout::make('Brisanje na zahtjev pacijenta (GDPR).')->danger(),
+                TextInput::make('confirm')
+                    ->label('Za potvrdu upiši ANONIMIZIRAJ')
+                    ->required()
+                    ->in(['ANONIMIZIRAJ'])
+                    ->validationMessages(['in' => 'Upiši ANONIMIZIRAJ velikim slovima.']),
+            ])
+            ->action(function (Patient $record) {
+                app(AnonymizePatient::class)($record, auth()->user());
+
+                Notification::make()->success()->title('Pacijent je anonimiziran.')->send();
+            })
+            ->successRedirectUrl(fn (Patient $record) => PatientResource::getUrl('view', ['record' => $record]));
+    }
+
+    private static function duplicate(Get $get): ?Patient
+    {
+        $id = $get('duplicate_id');
+
+        return filled($id) ? self::findPatient((int) $id) : null;
+    }
+
+    /** Memoized per request: decrypting is not free. */
+    private static function findPatient(int $id): ?Patient
+    {
+        return once(fn () => Patient::query()->find($id));
+    }
+
+    /**
+     * Distinct non-empty values of a field: 'primary' / 'duplicate' => value.
+     *
+     * @return array<string, string>
+     */
+    private static function fieldOptions(Patient $primary, ?Patient $duplicate, string $field): array
+    {
+        if (! $duplicate) {
+            return [];
+        }
+
+        $options = array_filter([
+            'primary' => (string) $primary->{$field},
+            'duplicate' => (string) $duplicate->{$field},
+        ], 'filled');
+
+        return count(array_unique($options)) > 1 ? $options : [];
+    }
+}

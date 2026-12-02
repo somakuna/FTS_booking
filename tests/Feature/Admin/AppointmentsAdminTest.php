@@ -1,0 +1,295 @@
+<?php
+
+use App\Enums\AppointmentSource;
+use App\Enums\AppointmentStatus;
+use App\Enums\FieldType;
+use App\Events\AppointmentCreated;
+use App\Events\AppointmentMoved;
+use App\Filament\Resources\Appointments\Pages\BookAppointment;
+use App\Filament\Resources\Appointments\Pages\ListAppointments;
+use App\Filament\Resources\Appointments\Pages\ViewAppointment;
+use App\Models\Appointment;
+use App\Models\BookingField;
+use App\Models\Location;
+use App\Models\Patient;
+use App\Models\Service;
+use App\Models\Tag;
+use App\Models\User;
+use App\Models\WorkSchedule;
+use App\Support\AppointmentCsv;
+use Carbon\CarbonImmutable;
+use Illuminate\Support\Facades\Event;
+use Livewire\Livewire;
+use Spatie\Activitylog\Models\Activity;
+
+beforeEach(function () {
+    $this->travelTo(CarbonImmutable::parse('2027-02-22 08:00', 'Europe/Zagreb'));
+    $this->admin = User::factory()->create();
+    $this->actingAs($this->admin);
+
+    $this->service = Service::factory()->create(['duration_minutes' => 30, 'followup_after_days' => 14]);
+    $this->location = Location::factory()->create();
+    $this->ana = User::factory()->create(['name' => 'Ana']);
+    $this->service->locations()->attach($this->location);
+    $this->service->users()->attach($this->ana);
+    // Mondays 08:00–12:00
+    WorkSchedule::factory()->create(['user_id' => $this->ana->id, 'location_id' => $this->location->id, 'starts_at' => '08:00', 'ends_at' => '12:00']);
+
+    $this->patient = Patient::factory()->create(['first_name' => 'Marko', 'last_name' => 'Horvat', 'email' => 'marko@example.com']);
+});
+
+function bookingForm(array $overrides = []): array
+{
+    return [
+        'patient_id' => test()->patient->id,
+        'location_id' => test()->location->id,
+        'service_id' => test()->service->id,
+        'user_id' => test()->ana->id,
+        'date' => '2027-03-01',
+        'source' => AppointmentSource::Phone->value,
+        ...$overrides,
+    ];
+}
+
+it('opens the appointment pages', function () {
+    $appointment = Appointment::factory()->create(['patient_id' => $this->patient->id]);
+
+    $this->get('/admin/termini')->assertOk();
+    $this->get('/admin/termini/novi')->assertOk();
+    $this->get("/admin/termini/{$appointment->id}")->assertOk()->assertSee('Horvat Marko');
+});
+
+describe('manual booking', function () {
+    it('offers free slots of the chosen user and books one', function () {
+        Event::fake([AppointmentCreated::class]);
+
+        Livewire::test(BookAppointment::class)
+            ->fillForm(bookingForm())
+            ->assertFormFieldExists('slot')
+            ->fillForm(['slot' => '09:30', 'notify_patient' => true])
+            ->call('create')
+            ->assertHasNoFormErrors();
+
+        $a = Appointment::sole();
+
+        expect($a->status)->toBe(AppointmentStatus::Booked)
+            ->and($a->starts_at->setTimezone('Europe/Zagreb')->format('Y-m-d H:i'))->toBe('2027-03-01 09:30')
+            ->and($a->user_id)->toBe($this->ana->id)
+            ->and($a->created_by)->toBe($this->admin->id)
+            ->and($a->source)->toBe(AppointmentSource::Phone)
+            ->and($a->outside_policy)->toBeFalse();
+
+        Event::assertDispatched(AppointmentCreated::class, fn ($e) => $e->notifyPatient && $e->manageToken !== '');
+    });
+
+    it('does not offer a taken slot', function () {
+        Appointment::factory()->at('2027-03-01 09:00', $this->service)->create(['user_id' => $this->ana->id, 'location_id' => $this->location->id]);
+
+        Livewire::test(BookAppointment::class)
+            ->fillForm(bookingForm(['slot' => '09:00']))
+            ->call('create')
+            ->assertHasFormErrors(['slot']);
+
+        expect(Appointment::count())->toBe(1);
+    });
+
+    it('requires the checkbox for a manual time outside the schedule', function () {
+        $form = bookingForm(['manual_time' => true, 'time' => '14:00']);
+
+        Livewire::test(BookAppointment::class)
+            ->fillForm($form)
+            ->call('create')
+            ->assertHasFormErrors(['force' => 'accepted']);
+
+        expect(Appointment::count())->toBe(0);
+
+        Livewire::test(BookAppointment::class)
+            ->fillForm([...$form, 'force' => true])
+            ->call('create')
+            ->assertHasNoFormErrors();
+
+        expect(Appointment::sole()->outside_policy)->toBeTrue();
+    });
+
+    it('books a manual time inside the schedule without the checkbox', function () {
+        Livewire::test(BookAppointment::class)
+            ->fillForm(bookingForm(['manual_time' => true, 'time' => '10:10']))
+            ->call('create')
+            ->assertHasNoFormErrors();
+
+        expect(Appointment::sole()->outside_policy)->toBeFalse();
+    });
+
+    it('stores answers to extra questions and tags', function () {
+        $field = BookingField::factory()->create(['label' => 'Lijekovi', 'type' => FieldType::Text]);
+
+        Livewire::test(BookAppointment::class)
+            ->fillForm(bookingForm(['slot' => '08:00', "answers.{$field->id}" => 'Aspirin', 'tags' => ['Prvi pregled']]))
+            ->call('create')
+            ->assertHasNoFormErrors();
+
+        $a = Appointment::sole();
+
+        expect($a->custom_fields)->toBe([(string) $field->id => ['label' => 'Lijekovi', 'value' => 'Aspirin']])
+            ->and($a->tagsWithType(Tag::TYPE_APPOINTMENT)->pluck('name')->all())->toBe(['Prvi pregled']);
+    });
+
+    it('creates a new patient from the form', function () {
+        Livewire::test(BookAppointment::class)
+            ->callFormComponentAction('patient_id', 'createOption', data: [
+                'first_name' => 'Iva',
+                'last_name' => 'Kovač',
+                'phone' => '091 111 2222',
+            ])
+            ->assertHasNoFormComponentActionErrors();
+
+        expect(Patient::query()->latest('id')->first()->full_name)->toBe('Kovač Iva');
+    });
+
+    it('prefills a follow-up from the previous appointment', function () {
+        $previous = Appointment::factory()->at('2027-03-01 09:00', $this->service)->create([
+            'patient_id' => $this->patient->id,
+            'user_id' => $this->ana->id,
+            'location_id' => $this->location->id,
+        ]);
+
+        Livewire::withQueryParams(['followup' => $previous->id])
+            ->test(BookAppointment::class)
+            ->assertSchemaStateSet([
+                'patient_id' => $this->patient->id,
+                'service_id' => $this->service->id,
+                'user_id' => $this->ana->id,
+                'followup_of_id' => $previous->id,
+                'date' => '2027-03-15',
+            ]);
+    });
+});
+
+describe('appointment actions', function () {
+    beforeEach(function () {
+        $this->appointment = Appointment::factory()->at('2027-03-01 09:00', $this->service)->create([
+            'patient_id' => $this->patient->id,
+            'user_id' => $this->ana->id,
+            'location_id' => $this->location->id,
+        ]);
+    });
+
+    it('shows only actions allowed for the status', function () {
+        Livewire::test(ViewAppointment::class, ['record' => $this->appointment->id])
+            ->assertActionVisible('confirm')
+            ->assertActionVisible('cancel')
+            ->assertActionVisible('move')
+            ->assertActionHidden('noShow') // not started yet
+            ->assertActionHidden('restore');
+    });
+
+    it('changes the status through transitionTo', function () {
+        Livewire::test(ViewAppointment::class, ['record' => $this->appointment->id])
+            ->callAction('confirm');
+
+        expect($this->appointment->fresh()->status)->toBe(AppointmentStatus::PatientConfirmed);
+    });
+
+    it('cancels with a reason', function () {
+        Livewire::test(ViewAppointment::class, ['record' => $this->appointment->id])
+            ->callAction('cancel', data: ['reason' => 'Bolest djelatnika', 'notify_patient' => true]);
+
+        $a = $this->appointment->fresh();
+
+        expect($a->status)->toBe(AppointmentStatus::Cancelled)
+            ->and($a->cancellation_reason)->toBe('Bolest djelatnika');
+    });
+
+    it('moves to a free time and asks for the checkbox outside the schedule', function () {
+        Event::fake([AppointmentMoved::class]);
+
+        Livewire::test(ViewAppointment::class, ['record' => $this->appointment->id])
+            ->callAction('move', data: ['date' => '2027-03-01', 'time' => '11:00', 'notify_patient' => true])
+            ->assertHasNoFormErrors();
+
+        expect($this->appointment->fresh()->starts_at->setTimezone('Europe/Zagreb')->format('H:i'))->toBe('11:00');
+        Event::assertDispatched(AppointmentMoved::class, fn ($e) => $e->notifyPatient);
+
+        Livewire::test(ViewAppointment::class, ['record' => $this->appointment->id])
+            ->callAction('move', data: ['date' => '2027-03-01', 'time' => '13:00'])
+            ->assertHasFormErrors(['force' => 'accepted']);
+
+        expect($this->appointment->fresh()->starts_at->setTimezone('Europe/Zagreb')->format('H:i'))->toBe('11:00');
+    });
+
+    it('takes the time from the calendar drop', function () {
+        Livewire::test(ViewAppointment::class, ['record' => $this->appointment->id])
+            ->mountAction('move', ['start' => '2027-03-01T10:30:00+01:00'])
+            ->assertSchemaStateSet(['date' => '2027-03-01', 'time' => '10:30'], 'mountedActionSchema0');
+    });
+
+    it('restores a cancelled appointment', function () {
+        $this->appointment->transitionTo(AppointmentStatus::Cancelled);
+
+        Livewire::test(ViewAppointment::class, ['record' => $this->appointment->id])
+            ->assertActionHidden('cancel')
+            ->callAction('restore');
+
+        expect($this->appointment->fresh()->status)->toBe(AppointmentStatus::Booked);
+    });
+
+    it('edits tags', function () {
+        Livewire::test(ViewAppointment::class, ['record' => $this->appointment->id])
+            ->callAction('tags', data: ['tags' => ['Hitno']]);
+
+        expect($this->appointment->tagsWithType(Tag::TYPE_APPOINTMENT)->pluck('name')->all())->toBe(['Hitno']);
+    });
+});
+
+describe('appointments table', function () {
+    it('searches by patient through PatientSearch', function () {
+        $mine = Appointment::factory()->create(['patient_id' => $this->patient->id]);
+        $other = Appointment::factory()->create(['patient_id' => Patient::factory()->create(['first_name' => 'Ivana', 'last_name' => 'Babić'])->id]);
+
+        Livewire::test(ListAppointments::class)
+            ->searchTable('horv')
+            ->assertCanSeeTableRecords([$mine])
+            ->assertCanNotSeeTableRecords([$other]);
+    });
+
+    it('hides past appointments by default', function () {
+        $past = Appointment::factory()->at('2027-02-01 09:00')->create();
+        $future = Appointment::factory()->at('2027-03-01 09:00')->create();
+
+        Livewire::test(ListAppointments::class)
+            ->assertCanSeeTableRecords([$future])
+            ->assertCanNotSeeTableRecords([$past]);
+    });
+
+    it('changes status in bulk and skips the ones not allowed', function () {
+        $booked = Appointment::factory()->at('2027-02-22 07:00')->create();
+        $cancelled = Appointment::factory()->at('2027-02-22 07:30')->status(AppointmentStatus::Cancelled)->create();
+
+        Livewire::test(ListAppointments::class)
+            ->filterTable('period', ['from' => '2027-02-22'])
+            ->filterTable('status', [AppointmentStatus::Booked->value, AppointmentStatus::Cancelled->value])
+            ->callTableBulkAction('bulkStatus', [$booked, $cancelled], data: ['status' => AppointmentStatus::Arrived->value]);
+
+        expect($booked->fresh()->status)->toBe(AppointmentStatus::Arrived)
+            ->and($cancelled->fresh()->status)->toBe(AppointmentStatus::Cancelled);
+    });
+
+    it('exports CSV without formulas and logs the export', function () {
+        Appointment::factory()->at('2027-03-01 09:00', $this->service)->create([
+            'patient_id' => Patient::factory()->create(['first_name' => '=HYPERLINK("x")', 'last_name' => 'Test', 'phone' => '+385 91 123'])->id,
+        ]);
+
+        $out = fopen('php://memory', 'w+');
+        AppointmentCsv::write($out, Appointment::query()->orderBy('starts_at'));
+        rewind($out);
+        $csv = stream_get_contents($out);
+
+        expect($csv)->toContain('Datum;Vrijeme;Pacijent')
+            ->toContain('01.03.2027.;09:00;"Test =HYPERLINK(""x"")"')
+            ->toContain("'+385 91 123");
+
+        Livewire::test(ListAppointments::class)->callAction('exportCsv')->assertFileDownloaded();
+
+        expect(Activity::query()->where('log_name', 'export')->sole()->properties['rows'])->toBe(1);
+    });
+});

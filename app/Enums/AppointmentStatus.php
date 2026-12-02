@@ -31,6 +31,16 @@ enum AppointmentStatus: string implements HasColor, HasLabel
     }
 
     /**
+     * Shown in calendars and the agenda unless the status filter says otherwise.
+     *
+     * @return list<self>
+     */
+    public static function shownByDefault(): array
+    {
+        return array_values(array_filter(self::cases(), fn (self $s) => ! in_array($s, [self::Cancelled, self::Expired], true)));
+    }
+
+    /**
      * Allowed transitions and who may trigger them (docs/09-statusi.md).
      *
      * @return array<string, list<Actor>> target status value => actors

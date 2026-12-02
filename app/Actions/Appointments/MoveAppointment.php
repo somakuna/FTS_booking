@@ -3,6 +3,7 @@
 namespace App\Actions\Appointments;
 
 use App\Enums\AppointmentStatus;
+use App\Events\AppointmentMoved;
 use App\Exceptions\InvalidStatusTransition;
 use App\Exceptions\SlotTakenException;
 use App\Models\Appointment;
@@ -34,6 +35,7 @@ final class MoveAppointment
         ?Location $location = null,
         bool $force = false,
         ?CarbonImmutable $now = null,
+        bool $notifyPatient = false,
     ): Appointment {
         if (! in_array($appointment->status, self::MOVABLE, true)) {
             throw new InvalidStatusTransition("Appointment in status {$appointment->status->value} cannot be moved.");
@@ -43,8 +45,9 @@ final class MoveAppointment
         $userId = $user?->id ?? $appointment->user_id;
         $location ??= $appointment->location;
         $service = $appointment->service;
+        $previousStart = $appointment->starts_at;
 
-        return DB::transaction(function () use ($appointment, $start, $userId, $location, $service, $force, $now) {
+        $moved = DB::transaction(function () use ($appointment, $start, $userId, $location, $service, $force, $now) {
             $locked = User::query()->whereKey($userId)->lockForUpdate()->firstOrFail();
 
             $free = $this->availability->isSlotFree(
@@ -81,5 +84,9 @@ final class MoveAppointment
 
             return $appointment;
         });
+
+        AppointmentMoved::dispatch($moved, $previousStart, $notifyPatient);
+
+        return $moved;
     }
 }

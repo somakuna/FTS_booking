@@ -1,0 +1,235 @@
+<?php
+
+use App\Actions\Patients\AnonymizePatient;
+use App\Actions\Patients\MergePatients;
+use App\Filament\Resources\Patients\Pages\CreatePatient;
+use App\Filament\Resources\Patients\Pages\EditPatient;
+use App\Filament\Resources\Patients\Pages\ListPatients;
+use App\Filament\Resources\Patients\Pages\PatientDuplicates;
+use App\Filament\Resources\Patients\Pages\ViewPatient;
+use App\Filament\Resources\Patients\PatientResource;
+use App\Filament\Resources\Patients\RelationManagers\AppointmentsRelationManager;
+use App\Models\Appointment;
+use App\Models\Comment;
+use App\Models\Patient;
+use App\Models\Tag;
+use App\Models\User;
+use App\Services\Patients\PatientExport;
+use App\Services\Patients\PatientSearch;
+use Illuminate\Support\Facades\DB;
+use Livewire\Livewire;
+use Spatie\Activitylog\Models\Activity;
+
+beforeEach(function () {
+    $this->admin = User::factory()->create();
+    $this->actingAs($this->admin);
+    $this->marko = Patient::factory()->create([
+        'first_name' => 'Marko', 'last_name' => 'Horvat', 'phone' => '091 234 5678',
+        'email' => 'marko@example.com', 'date_of_birth' => '1980-05-04',
+    ]);
+});
+
+it('opens the patient pages', function () {
+    $this->get('/admin/pacijenti')->assertOk()->assertSee('Horvat Marko');
+    $this->get('/admin/pacijenti/novi')->assertOk();
+    $this->get('/admin/pacijenti/duplikati')->assertOk();
+    $this->get("/admin/pacijenti/{$this->marko->id}")->assertOk()->assertSee('04.05.1980.');
+    $this->get("/admin/pacijenti/{$this->marko->id}/uredi")->assertOk();
+});
+
+it('searches the table through PatientSearch', function () {
+    $ivana = Patient::factory()->create(['first_name' => 'Ivana', 'last_name' => 'Babić']);
+
+    Livewire::test(ListPatients::class)
+        ->searchTable('babic')
+        ->assertCanSeeTableRecords([$ivana])
+        ->assertCanNotSeeTableRecords([$this->marko])
+        ->searchTable('0912345678')
+        ->assertCanSeeTableRecords([$this->marko])
+        ->assertCanNotSeeTableRecords([$ivana]);
+});
+
+it('finds patients in the global search', function () {
+    $results = PatientResource::getGlobalSearchResults('marko horvat');
+
+    expect($results)->toHaveCount(1)
+        ->and($results->first()->title)->toBe('Horvat Marko');
+});
+
+it('creates a patient with tags and shows possible duplicates while typing', function () {
+    Livewire::test(CreatePatient::class)
+        ->fillForm(['first_name' => 'Ivo', 'last_name' => 'Ivić', 'phone' => '+385 91 234 5678'])
+        ->assertSee('Postoji sličan pacijent')
+        ->assertSee('Horvat Marko')
+        ->fillForm(['date_of_birth' => '15.1.1990', 'tags' => ['Polifarmacija']])
+        ->call('create')
+        ->assertHasNoFormErrors();
+
+    $ivo = Patient::query()->latest('id')->first();
+
+    expect($ivo->date_of_birth)->toBe('1990-01-15')
+        ->and($ivo->tagsWithType(Tag::TYPE_PATIENT)->pluck('name')->all())->toBe(['Polifarmacija']);
+});
+
+it('rejects an invalid date of birth', function () {
+    Livewire::test(CreatePatient::class)
+        ->fillForm(['first_name' => 'Ivo', 'last_name' => 'Ivić', 'date_of_birth' => '31.2.1990'])
+        ->call('create')
+        ->assertHasFormErrors(['date_of_birth']);
+});
+
+it('edits a patient and shows the date in Croatian format', function () {
+    Livewire::test(EditPatient::class, ['record' => $this->marko->id])
+        ->assertSchemaStateSet(['date_of_birth' => '04.05.1980.'])
+        ->fillForm(['phone' => '098 765 432'])
+        ->call('save')
+        ->assertHasNoFormErrors();
+
+    expect($this->marko->fresh()->phone)->toBe('098 765 432')
+        ->and($this->marko->fresh()->date_of_birth)->toBe('1980-05-04');
+});
+
+describe('merge', function () {
+    beforeEach(function () {
+        $this->duplicate = Patient::factory()->create([
+            'first_name' => 'Marko', 'last_name' => 'Horvat', 'phone' => '0912345678',
+            'email' => 'novi@example.com', 'date_of_birth' => null,
+        ]);
+    });
+
+    it('moves appointments, comments and tags to the main record', function () {
+        $appointment = Appointment::factory()->create(['patient_id' => $this->duplicate->id]);
+        $comment = Comment::factory()->create(['commentable_id' => $this->duplicate->id]);
+        $this->duplicate->attachTag('Alergija', Tag::TYPE_PATIENT);
+
+        app(MergePatients::class)($this->marko, $this->duplicate, ['email' => 'duplicate'], $this->admin);
+
+        $marko = $this->marko->fresh();
+
+        expect($appointment->fresh()->patient_id)->toBe($marko->id)
+            ->and($comment->fresh()->commentable_id)->toBe($marko->id)
+            ->and($marko->tagsWithType(Tag::TYPE_PATIENT)->pluck('name')->all())->toBe(['Alergija'])
+            ->and($marko->email)->toBe('novi@example.com')       // chosen
+            ->and($marko->date_of_birth)->toBe('1980-05-04')     // kept, duplicate had none
+            ->and(Patient::withTrashed()->find($this->duplicate->id))
+            ->merged_into_id->toBe($marko->id)
+            ->deleted_at->not->toBeNull()
+            ->and(app(PatientSearch::class)->search('novi@example.com')->pluck('id')->all())->toBe([$marko->id]);
+
+        $log = Activity::query()->where('event', 'merged')->sole();
+        expect($log->properties->all())->toBe(['merged_patient_id' => $this->duplicate->id])
+            ->and(json_encode($log->toArray()))->not->toContain('Horvat');
+    });
+
+    it('is offered on the duplicates page and merges from the patient page', function () {
+        Livewire::test(PatientDuplicates::class)
+            ->assertSee('isti telefon')
+            ->assertSee('Horvat Marko');
+
+        Livewire::test(ViewPatient::class, ['record' => $this->marko->id])
+            ->callAction('merge', data: ['duplicate_id' => $this->duplicate->id, 'choices' => ['email' => 'primary']])
+            ->assertHasNoFormErrors();
+
+        expect(Patient::query()->find($this->duplicate->id))->toBeNull()
+            ->and($this->marko->fresh()->email)->toBe('marko@example.com');
+
+        Livewire::test(PatientDuplicates::class)->assertSee('Nema mogućih duplikata');
+    });
+
+    it('hides a pair marked as not a duplicate', function () {
+        Livewire::test(PatientDuplicates::class)
+            ->callTableAction('notDuplicate', "{$this->marko->id}-{$this->duplicate->id}");
+
+        expect(DB::table('patient_not_duplicates')->count())->toBe(1);
+
+        Livewire::test(PatientDuplicates::class)->assertSee('Nema mogućih duplikata');
+    });
+});
+
+describe('GDPR', function () {
+    it('exports the patient with appointments and answers, without comments', function () {
+        Appointment::factory()->at('2027-03-01 09:00')->create([
+            'patient_id' => $this->marko->id,
+            'custom_fields' => ['1' => ['label' => 'Lijekovi', 'value' => 'Aspirin']],
+        ]);
+        Comment::factory()->create(['commentable_id' => $this->marko->id, 'body' => 'Interna bilješka']);
+
+        $data = app(PatientExport::class)->toArray($this->marko);
+        $json = json_encode($data, JSON_UNESCAPED_UNICODE);
+
+        expect($data['pacijent']['prezime'])->toBe('Horvat')
+            ->and($data['termini'][0]['pocetak'])->toBe('2027-03-01 09:00')
+            ->and($data['termini'][0]['odgovori'])->toBe([['pitanje' => 'Lijekovi', 'odgovor' => 'Aspirin']])
+            ->and($json)->not->toContain('Interna bilješka');
+
+        Livewire::test(ViewPatient::class, ['record' => $this->marko->id])
+            ->callAction('gdprExport')
+            ->assertFileDownloaded("pacijent-{$this->marko->id}.json");
+
+        expect(Activity::query()->where('event', 'gdpr_export')->count())->toBe(1);
+    });
+
+    it('anonymizes: PII, blind indexes, answers and comments are gone, appointments stay', function () {
+        $appointment = Appointment::factory()->create([
+            'patient_id' => $this->marko->id,
+            'custom_fields' => ['1' => ['label' => 'Lijekovi', 'value' => 'Aspirin']],
+        ]);
+        Comment::factory()->create(['commentable_id' => $this->marko->id]);
+        Comment::factory()->create(['commentable_type' => (new Appointment)->getMorphClass(), 'commentable_id' => $appointment->id]);
+        $this->marko->attachTag('Alergija', Tag::TYPE_PATIENT);
+
+        Livewire::test(ViewPatient::class, ['record' => $this->marko->id])
+            ->callAction('anonymize', data: ['confirm' => 'krivo'])
+            ->assertHasFormErrors(['confirm']);
+
+        expect($this->marko->fresh()->isAnonymized())->toBeFalse();
+
+        Livewire::test(ViewPatient::class, ['record' => $this->marko->id])
+            ->callAction('anonymize', data: ['confirm' => 'ANONIMIZIRAJ'])
+            ->assertHasNoFormErrors();
+
+        $marko = $this->marko->fresh();
+
+        expect($marko->isAnonymized())->toBeTrue()
+            ->and($marko->only(Patient::PII))->each->toBeNull()
+            ->and($marko->full_name)->toBe("Anonimizirani pacijent #{$marko->id}")
+            ->and(DB::table('blind_indexes')->where('indexable_id', $marko->id)->where('indexable_type', $marko->getMorphClass())->count())->toBe(0)
+            ->and($appointment->fresh())->not->toBeNull()
+            ->and($appointment->fresh()->custom_fields)->toBeNull()
+            ->and(Comment::withTrashed()->count())->toBe(0)
+            ->and($marko->tags)->toBeEmpty()
+            ->and(app(PatientSearch::class)->search('horvat'))->toBeEmpty();
+
+        Livewire::test(ViewPatient::class, ['record' => $marko->id])
+            ->assertActionHidden('anonymize')
+            ->assertActionHidden('edit')
+            ->assertActionHidden('merge');
+    });
+
+    it('anonymizes only once', function () {
+        $action = app(AnonymizePatient::class);
+        $action($this->marko);
+        $first = $this->marko->fresh()->anonymized_at;
+
+        $this->travel(1)->day();
+        $action($this->marko->fresh());
+
+        expect($this->marko->fresh()->anonymized_at->eq($first))->toBeTrue();
+    });
+});
+
+it('shows the patient appointments in tabs', function () {
+    $this->travelTo('2027-02-22 08:00');
+    $upcoming = Appointment::factory()->at('2027-03-01 09:00')->create(['patient_id' => $this->marko->id]);
+    $past = Appointment::factory()->at('2027-02-01 09:00')->create(['patient_id' => $this->marko->id]);
+
+    Livewire::test(AppointmentsRelationManager::class, [
+        'ownerRecord' => $this->marko,
+        'pageClass' => ViewPatient::class,
+    ])
+        ->assertCanSeeTableRecords([$upcoming])
+        ->assertCanNotSeeTableRecords([$past])
+        ->set('activeTab', 'past')
+        ->assertCanSeeTableRecords([$past])
+        ->assertCanNotSeeTableRecords([$upcoming]);
+});

@@ -4,6 +4,7 @@ namespace App\Actions\Appointments;
 
 use App\Enums\AppointmentSource;
 use App\Enums\AppointmentStatus;
+use App\Events\AppointmentCreated;
 use App\Exceptions\SlotTakenException;
 use App\Models\Appointment;
 use App\Models\BookingField;
@@ -53,6 +54,7 @@ final class CreateAppointment
         array $answers = [],
         ?Appointment $followupOf = null,
         ?CarbonImmutable $now = null,
+        bool $notifyPatient = false,
     ): CreatedAppointment {
         $now ??= CarbonImmutable::now();
         $public = $source === AppointmentSource::Online;
@@ -114,6 +116,14 @@ final class CreateAppointment
             });
 
             if ($created) {
+                // Online bookings are confirmed by mail only after verification.
+                AppointmentCreated::dispatch(
+                    $created->appointment,
+                    $created->manageToken,
+                    $created->verificationToken,
+                    $notifyPatient && ! $public,
+                );
+
                 return $created;
             }
         }
