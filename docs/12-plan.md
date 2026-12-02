@@ -22,11 +22,11 @@ Označi `[x]` kad je stavka gotova i testirana. Redoslijed je bitan.
 - [x] `booking:diagnose`
 
 ## Faza 3 — Pacijenti i termini
-- [ ] patients s CipherSweetom, transformacije, `PatientSearch`, `DuplicateFinder` + testovi
-- [ ] appointments, `AppointmentStatus`, `transitionTo` + testovi
-- [ ] `CreateAppointment`, `MoveAppointment`, `CancelAppointment` + testovi
-- [ ] booking_fields + snapshot u `custom_fields`
-- [ ] comments, tagovi
+- [x] patients s CipherSweetom, transformacije, `PatientSearch`, `DuplicateFinder` + testovi
+- [x] appointments, `AppointmentStatus`, `transitionTo` + testovi
+- [x] `CreateAppointment`, `MoveAppointment`, `CancelAppointment` + testovi
+- [x] booking_fields + snapshot u `custom_fields`
+- [x] comments, tagovi (s bojom)
 
 ## Faza 4 — Admin pregledi
 - [ ] Ručni unos termina (autocomplete, slotovi, ručno vrijeme)

@@ -3,10 +3,17 @@
 namespace App\Models;
 
 use App\Casts\UtcDateTime;
+use App\Enums\Actor;
 use App\Enums\AppointmentSource;
 use App\Enums\AppointmentStatus;
+use App\Enums\CancelledBy;
+use App\Events\AppointmentStatusChanged;
+use App\Exceptions\InvalidStatusTransition;
+use App\Exceptions\SlotTakenException;
 use App\Models\Concerns\BumpsAvailabilityVersion;
 use App\Models\Concerns\LogsChanges;
+use App\Services\Availability\AvailabilityService;
+use App\Services\Availability\BookingPolicy;
 use Carbon\CarbonImmutable;
 use Database\Factories\AppointmentFactory;
 use DateTimeInterface;
@@ -14,25 +21,169 @@ use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Eloquent\Relations\MorphMany;
 use Illuminate\Database\Eloquent\SoftDeletes;
+use Illuminate\Support\Facades\DB;
+use LogicException;
+use Spatie\Tags\HasTags;
 
 /**
- * Faza 2: schema, casts and the "occupies time" scope used by
- * AvailabilityService. Creating/moving (CreateAppointment, MoveAppointment)
- * and transitionTo() come in Faza 3 — do not write status directly.
+ * Created/moved only via CreateAppointment / MoveAppointment (CLAUDE.md
+ * rule 4); status changes only via transitionTo() (rule 5) — a direct
+ * status update throws.
  *
  * @property CarbonImmutable $starts_at
  * @property CarbonImmutable $ends_at
  * @property CarbonImmutable $blocked_from
  * @property CarbonImmutable $blocked_until
  * @property AppointmentStatus $status
+ * @property ?CancelledBy $cancelled_by
  */
 class Appointment extends Model
 {
     /** @use HasFactory<AppointmentFactory> */
-    use BumpsAvailabilityVersion, HasFactory, LogsChanges, SoftDeletes;
+    use BumpsAvailabilityVersion, HasFactory, HasTags, LogsChanges, SoftDeletes;
 
     protected $guarded = ['id'];
+
+    /** Set only inside transitionTo() / resetStatusAfterMove(). */
+    private bool $statusChangeAllowed = false;
+
+    protected static function booted(): void
+    {
+        static::updating(function (Appointment $appointment) {
+            if ($appointment->isDirty('status') && ! $appointment->statusChangeAllowed) {
+                throw new LogicException('Change the appointment status only via transitionTo().');
+            }
+        });
+    }
+
+    /**
+     * The only way to change the status (docs/09-statusi.md).
+     *
+     * Context: `now` (CarbonImmutable), `reason` (cancel by clinic),
+     * `force` (restore a cancelled appointment into a taken slot),
+     * anything else is passed to the AppointmentStatusChanged event.
+     *
+     * @param  array<string, mixed>  $context
+     *
+     * @throws InvalidStatusTransition
+     * @throws SlotTakenException
+     */
+    public function transitionTo(AppointmentStatus $to, Actor $actor = Actor::Clinic, array $context = []): static
+    {
+        $from = $this->status;
+        $now = $context['now'] ?? CarbonImmutable::now();
+
+        if (! $from->canTransitionTo($to, $actor)) {
+            throw InvalidStatusTransition::make($from, $to, $actor);
+        }
+
+        DB::transaction(function () use ($from, $to, $actor, $context, $now) {
+            match ($to) {
+                AppointmentStatus::Booked => $from === AppointmentStatus::Cancelled
+                    ? $this->restoreFromCancelled((bool) ($context['force'] ?? false), $now)
+                    : $this->verified_at = $now,
+                AppointmentStatus::PatientConfirmed => $this->patient_confirmed_at = $now,
+                AppointmentStatus::Arrived => $this->markArrived($from, $now),
+                AppointmentStatus::Completed => $this->markCompleted($now),
+                AppointmentStatus::NoShow => $this->assertStarted($from, $actor, $now),
+                AppointmentStatus::Cancelled => $this->markCancelled($from, $actor, $context['reason'] ?? null, $now),
+                AppointmentStatus::Expired, AppointmentStatus::PendingVerification => null,
+            };
+
+            $this->status = $to;
+            $this->statusChangeAllowed = true;
+
+            try {
+                $this->save();
+            } finally {
+                $this->statusChangeAllowed = false;
+            }
+        });
+
+        AppointmentStatusChanged::dispatch($this, $from, $to, $actor, $context);
+
+        return $this;
+    }
+
+    /**
+     * MoveAppointment: a moved appointment needs a new confirmation
+     * (docs/09-statusi.md → Premještanje).
+     */
+    public function resetStatusAfterMove(): void
+    {
+        if ($this->status === AppointmentStatus::PatientConfirmed) {
+            $this->status = AppointmentStatus::Booked;
+            $this->patient_confirmed_at = null;
+            $this->statusChangeAllowed = true;
+        }
+    }
+
+    /** Called by MoveAppointment after saving. */
+    public function forgetStatusChangePermission(): void
+    {
+        $this->statusChangeAllowed = false;
+    }
+
+    private function markArrived(AppointmentStatus $from, CarbonImmutable $now): void
+    {
+        $this->arrived_at ??= $now;
+
+        if ($from === AppointmentStatus::Completed) {
+            $this->completed_at = null; // correction
+        }
+    }
+
+    private function markCompleted(CarbonImmutable $now): void
+    {
+        $this->arrived_at ??= $now;
+        $this->completed_at = $now;
+    }
+
+    private function assertStarted(AppointmentStatus $from, Actor $actor, CarbonImmutable $now): void
+    {
+        if ($now->lt($this->starts_at)) {
+            throw InvalidStatusTransition::make($from, AppointmentStatus::NoShow, $actor, 'The appointment has not started yet.');
+        }
+    }
+
+    private function markCancelled(AppointmentStatus $from, Actor $actor, ?string $reason, CarbonImmutable $now): void
+    {
+        if ($actor === Actor::Patient && ! BookingPolicy::for($this->service)->canCancel($this->starts_at, $now)) {
+            throw InvalidStatusTransition::make($from, AppointmentStatus::Cancelled, $actor, 'Cancellation deadline has passed.');
+        }
+
+        $this->cancelled_at = $now;
+        $this->cancelled_by = $actor === Actor::Patient ? CancelledBy::Patient : CancelledBy::Clinic;
+        $this->cancellation_reason = $reason;
+    }
+
+    private function restoreFromCancelled(bool $force, CarbonImmutable $now): void
+    {
+        $free = app(AvailabilityService::class)->isSlotFree(
+            $this->user,
+            $this->location,
+            $this->service,
+            $this->starts_at,
+            enforcePolicy: false,
+            ignoreAppointmentId: $this->id,
+            now: $now,
+        );
+
+        if (! $free && ! $force) {
+            throw new SlotTakenException;
+        }
+
+        if (! $free) {
+            $this->outside_policy = true;
+        }
+
+        $this->cancelled_at = null;
+        $this->cancelled_by = null;
+        $this->cancellation_reason = null;
+    }
 
     /** @var array<int, string> */
     protected array $activityRedacted = ['custom_fields', 'cancellation_reason'];
@@ -57,6 +208,7 @@ class Appointment extends Model
             'source' => AppointmentSource::class,
             'custom_fields' => 'encrypted:array',
             'outside_policy' => 'boolean',
+            'cancelled_by' => CancelledBy::class,
         ];
     }
 
@@ -90,6 +242,40 @@ class Appointment extends Model
     public function service(): BelongsTo
     {
         return $this->belongsTo(Service::class);
+    }
+
+    /**
+     * @return BelongsTo<User, $this>
+     */
+    public function creator(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'created_by');
+    }
+
+    /**
+     * The appointment this one is a follow-up of.
+     *
+     * @return BelongsTo<Appointment, $this>
+     */
+    public function followupOf(): BelongsTo
+    {
+        return $this->belongsTo(self::class, 'followup_of_id');
+    }
+
+    /**
+     * @return HasMany<Appointment, $this>
+     */
+    public function followups(): HasMany
+    {
+        return $this->hasMany(self::class, 'followup_of_id');
+    }
+
+    /**
+     * @return MorphMany<Comment, $this>
+     */
+    public function comments(): MorphMany
+    {
+        return $this->morphMany(Comment::class, 'commentable');
     }
 
     /**

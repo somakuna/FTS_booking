@@ -93,17 +93,21 @@ Blind indexi se spremaju u tablicu `blind_indexes` iz paketa (vidi `07-pacijenti
 
 Indeksi: `(user_id, blocked_from)`, `(location_id, starts_at)`, `(patient_id, starts_at)`, `(status)`, unique `manage_token_hash`.
 Datumi s vremenom idu kroz cast `App\Casts\UtcDateTime`: uvijek se pretvaraju u UTC prije spremanja, jer Laravelov `datetime` bi zapisao lokalno vrijeme. U activity logu `custom_fields` i `cancellation_reason` su `[redacted]`, a hashevi tokena se ne bilježe.
-Tablice `appointments` i `patients` su kreirane u Fazi 2 (trebaju za zauzetost). Model `Patient` je zasad bez PII-ja; CipherSweet dolazi u Fazi 3.
+Tablice `appointments` i `patients` su kreirane u Fazi 2 (trebaju za zauzetost). `cancelled_by` je enum `CancelledBy`.
+
+## patient_not_duplicates
+patient_id, other_patient_id (uvijek manji id prvi), created_by — unique par. Parovi označeni "nije duplikat".
 
 ## booking_fields (S)
 label, help_text, type (`checkbox`, `text`, `textarea`, `select`, `radio`, `date`), options (json), is_required, applies_to_all_services (bool), is_active, sort.
 Pivot `booking_field_service` kad `applies_to_all_services = 0`.
+`BookingField::snapshot($service, $answers)` gradi `custom_fields`: samo aktivna polja te usluge, bez praznih odgovora; neoznačena neobavezna kućica se ne sprema.
 
 ## comments (S)
-commentable_type, commentable_id, user_id, body (E, Laravel `encrypted`).
+commentable_type, commentable_id, user_id, body (E, Laravel `encrypted`). `user_id` se postavlja na prijavljenog korisnika; `isEditableBy($user)` vraća true samo za autora.
 
 ## Tagovi
-`spatie/laravel-tags` — tipovi `appointment` i `patient`.
+`spatie/laravel-tags` — tipovi `appointment` i `patient` (`App\Models\Tag::TYPE_*`). Tablica `tags` ima dodatnu kolonu `color` char(7) null.
 
 ## email_templates
 | Kolona | Napomena |

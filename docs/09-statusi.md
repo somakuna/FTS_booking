@@ -28,6 +28,10 @@
 | no_show, completed | arrived / completed | admin (ispravak) | | — |
 | cancelled | booked | admin (vraćanje, uz provjeru slota) | čisti `cancelled_*` | — |
 
-Implementacija: `Appointment::transitionTo(AppointmentStatus $to, array $context = [])` provjerava tablicu (`AppointmentStatus::canTransitionTo()`), postavlja timestampove, sprema, bilježi activity log i šalje evente (`AppointmentStatusChanged`) na koje su vezani mailovi. Nedozvoljen prijelaz baca `InvalidStatusTransition`.
+Implementacija: `Appointment::transitionTo(AppointmentStatus $to, Actor $actor = Actor::Clinic, array $context = [])` provjerava tablicu (`AppointmentStatus::canTransitionTo($to, $actor)`), postavlja timestampove, sprema, bilježi activity log i šalje evente (`AppointmentStatusChanged`) na koje su vezani mailovi. Nedozvoljen prijelaz baca `InvalidStatusTransition`.
+- `Actor`: `patient` (link), `clinic` (admin), `system` (zadaci). Tablica prijelaza je u `AppointmentStatus::transitions()`; za UI služi `nextFor($actor)`.
+- Context: `now`, `reason` (otkazivanje od strane ustanove), `force` (vraćanje otkazanog termina u zauzet slot postavlja `outside_policy`), `notify_patient` (ide u event).
+- Izravna promjena `status` (`update(['status' => …])`) baca `LogicException`. `MoveAppointment` koristi `resetStatusAfterMove()`.
+- Ispravak `completed → arrived` briše `completed_at`.
 
 `Premještanje` nije promjena statusa (`MoveAppointment`); briše `patient_confirmed_at` i vraća status na `booked`.

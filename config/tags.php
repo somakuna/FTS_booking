@@ -1,7 +1,7 @@
 <?php
 
+use App\Models\Tag;
 use Illuminate\Database\Eloquent\Relations\MorphPivot;
-use Spatie\Tags\Tag;
 
 return [
 

@@ -23,7 +23,10 @@
         <env name="BCRYPT_ROUNDS" value="4"/>
         <env name="BROADCAST_CONNECTION" value="null"/>
         <env name="CACHE_STORE" value="array"/>
-        <env name="CIPHERSWEET_PROVIDER" value="random"/>
+        <env name="CIPHERSWEET_PROVIDER" value="string" force="true"/>
+        <!-- Test-only key (never used outside tests). -->
+        <env name="CIPHERSWEET_KEY" value="3eb355b5698220264577409e02ce87c2d17362049a1fcb83e4a8723d86ee1a8f" force="true"/>
+        <env name="BLIND_INDEX_FAST" value="true" force="true"/>
         <env name="DB_CONNECTION" value="sqlite"/>
         <env name="DB_DATABASE" value=":memory:"/>
         <env name="DB_URL" value=""/>

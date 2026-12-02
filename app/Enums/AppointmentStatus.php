@@ -6,7 +6,7 @@ use Filament\Support\Contracts\HasColor;
 use Filament\Support\Contracts\HasLabel;
 
 /**
- * docs/09-statusi.md. Transitions are implemented in Faza 3 (transitionTo).
+ * docs/09-statusi.md. Change status only via Appointment::transitionTo().
  */
 enum AppointmentStatus: string implements HasColor, HasLabel
 {
@@ -28,6 +28,67 @@ enum AppointmentStatus: string implements HasColor, HasLabel
     public static function alwaysOccupying(): array
     {
         return [self::Booked, self::PatientConfirmed, self::Arrived, self::Completed, self::NoShow];
+    }
+
+    /**
+     * Allowed transitions and who may trigger them (docs/09-statusi.md).
+     *
+     * @return array<string, list<Actor>> target status value => actors
+     */
+    public function transitions(): array
+    {
+        $clinic = [Actor::Clinic];
+
+        return match ($this) {
+            self::PendingVerification => [
+                self::Booked->value => [Actor::Patient],
+                self::Expired->value => [Actor::System],
+                self::Cancelled->value => $clinic,
+            ],
+            self::Booked => [
+                self::PatientConfirmed->value => [Actor::Patient, Actor::Clinic],
+                self::Arrived->value => $clinic,
+                self::Completed->value => $clinic,
+                self::NoShow->value => $clinic,
+                self::Cancelled->value => [Actor::Patient, Actor::Clinic],
+            ],
+            self::PatientConfirmed => [
+                self::Arrived->value => $clinic,
+                self::Completed->value => $clinic,
+                self::NoShow->value => $clinic,
+                self::Cancelled->value => [Actor::Patient, Actor::Clinic],
+            ],
+            self::Arrived => [
+                self::Completed->value => $clinic,
+            ],
+            // Corrections by staff.
+            self::NoShow => [
+                self::Arrived->value => $clinic,
+                self::Completed->value => $clinic,
+            ],
+            self::Completed => [
+                self::Arrived->value => $clinic,
+            ],
+            self::Cancelled => [
+                self::Booked->value => $clinic,
+            ],
+            self::Expired => [],
+        };
+    }
+
+    public function canTransitionTo(self $to, Actor $actor = Actor::Clinic): bool
+    {
+        return in_array($actor, $this->transitions()[$to->value] ?? [], true);
+    }
+
+    /**
+     * Statuses staff can move to from here (for showing only allowed actions).
+     *
+     * @return list<self>
+     */
+    public function nextFor(Actor $actor = Actor::Clinic): array
+    {
+        return array_values(array_filter(self::cases(), fn (self $to) => $this->canTransitionTo($to, $actor)));
     }
 
     public function getLabel(): string

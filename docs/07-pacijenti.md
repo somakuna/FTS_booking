@@ -30,6 +30,14 @@ public static function configureCipherSweet(EncryptedRow $row): void
 ```
 `NormalizeName`, `Prefix3`, `NormalizeEmail`, `NormalizePhone` implementiraju CipherSweetov `TransformationInterface`. Kratki indeksi (12–16 bita) namjerno daju lažne pogotke — to smanjuje curenje informacija; lažni pogoci se filtriraju nakon dešifriranja.
 
+Implementacija:
+- Sva PII polja su `addOptionalTextField`, jer anonimizacija ih postavlja na `null`.
+- Datum rođenja se sprema kao `Y-m-d`; mutator prihvaća i `d.m.Y`.
+- Blind indexi koriste spori hash (Argon2id): u produkciji je to oko 0,4 s za spremanje pacijenta i oko 55 ms po tokenu pretrage. Testovi koriste brzi hash (`config('booking.fast_blind_index')`). Promjena tog prekidača na živom sustavu traži `patients:reindex`.
+- Prefiks indeks pokriva cijelo ime ("Horvat Kovačić" → "hor"), pa "kov" takvo prezime ne nalazi.
+- `CreateAppointment` ažurira `last_activity_at` običnim upitom, jer bi spremanje modela ponovno šifriralo i hashiralo sva polja.
+- Audit log za PII bilježi samo naziv polja (`[redacted]`).
+
 ## Pretraga (`PatientSearch::search(string $q, int $limit = 50)`)
 1. Prepoznaj vrstu upita:
    - sadrži `@` → email, točno (`email_idx`);

@@ -2,25 +2,80 @@
 
 namespace App\Models;
 
+use App\Models\Concerns\LogsChanges;
+use App\Services\CipherSweet\NormalizeEmail;
+use App\Services\CipherSweet\NormalizeName;
+use App\Services\CipherSweet\NormalizePhone;
+use App\Services\CipherSweet\Prefix3;
+use Carbon\CarbonImmutable;
 use Database\Factories\PatientFactory;
+use DateTimeInterface;
+use Illuminate\Database\Eloquent\Casts\Attribute;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Eloquent\Relations\MorphMany;
 use Illuminate\Database\Eloquent\SoftDeletes;
+use ParagonIE\CipherSweet\BlindIndex;
+use ParagonIE\CipherSweet\EncryptedRow;
+use Spatie\LaravelCipherSweet\Concerns\UsesCipherSweet;
+use Spatie\LaravelCipherSweet\Contracts\CipherSweetEncrypted;
+use Spatie\Tags\HasTags;
 
 /**
- * Patient. PII columns are CipherSweet-encrypted (docs/07-pacijenti.md).
+ * Patient. PII is CipherSweet-encrypted with blind indexes
+ * (docs/07-pacijenti.md). Never query PII columns directly
+ * (CLAUDE.md rule 6) — use App\Services\Patients\PatientSearch.
  *
- * Faza 2 stub: only the non-PII part exists so appointments can reference
- * patients. Encryption, search and the audit log come in Faza 3 — until then
- * nothing may write PII columns.
+ * @property ?string $first_name
+ * @property ?string $last_name
+ * @property ?string $email
+ * @property ?string $phone
+ * @property ?string $date_of_birth "Y-m-d"
  */
-class Patient extends Model
+class Patient extends Model implements CipherSweetEncrypted
 {
     /** @use HasFactory<PatientFactory> */
-    use HasFactory, SoftDeletes;
+    use HasFactory, HasTags, LogsChanges, SoftDeletes, UsesCipherSweet;
 
-    protected $guarded = ['id', 'first_name', 'last_name', 'email', 'phone', 'date_of_birth'];
+    public const PII = ['first_name', 'last_name', 'email', 'phone', 'date_of_birth'];
+
+    protected $fillable = [
+        'first_name',
+        'last_name',
+        'email',
+        'phone',
+        'date_of_birth',
+        'privacy_consent_at',
+        'last_activity_at',
+    ];
+
+    /** Audit log: names of changed PII fields only, never values. */
+    protected array $activityRedacted = self::PII;
+
+    public static function configureCipherSweet(EncryptedRow $encryptedRow): void
+    {
+        $encryptedRow
+            ->addOptionalTextField('first_name')
+            ->addBlindIndex('first_name', new BlindIndex('first_name_idx', [new NormalizeName], 16, self::fastHash()))
+            ->addBlindIndex('first_name', new BlindIndex('first_name_prefix_idx', [new NormalizeName, new Prefix3], 12, self::fastHash()))
+            ->addOptionalTextField('last_name')
+            ->addBlindIndex('last_name', new BlindIndex('last_name_idx', [new NormalizeName], 16, self::fastHash()))
+            ->addBlindIndex('last_name', new BlindIndex('last_name_prefix_idx', [new NormalizeName, new Prefix3], 12, self::fastHash()))
+            ->addOptionalTextField('email')
+            ->addBlindIndex('email', new BlindIndex('email_idx', [new NormalizeEmail], 32, self::fastHash()))
+            ->addOptionalTextField('phone')
+            ->addBlindIndex('phone', new BlindIndex('phone_idx', [new NormalizePhone], 32, self::fastHash()))
+            ->addOptionalTextField('date_of_birth')
+            ->addBlindIndex('date_of_birth', new BlindIndex('dob_idx', [], 32, self::fastHash()));
+    }
+
+    /** Slow (Argon2id) unless explicitly switched off — see config/booking.php. */
+    private static function fastHash(): bool
+    {
+        return (bool) config('booking.fast_blind_index');
+    }
 
     protected function casts(): array
     {
@@ -32,10 +87,94 @@ class Patient extends Model
     }
 
     /**
+     * Stored as "Y-m-d" so the blind index matches any input format.
+     */
+    protected function dateOfBirth(): Attribute
+    {
+        return Attribute::make(
+            set: fn (mixed $value) => match (true) {
+                $value === null || $value === '' => null,
+                $value instanceof DateTimeInterface => $value->format('Y-m-d'),
+                default => self::parseDate((string) $value),
+            },
+        );
+    }
+
+    protected function email(): Attribute
+    {
+        return Attribute::make(set: fn (?string $value) => blank($value) ? null : trim($value));
+    }
+
+    protected function firstName(): Attribute
+    {
+        return Attribute::make(set: fn (?string $value) => blank($value) ? null : trim(preg_replace('/\s+/u', ' ', $value)));
+    }
+
+    protected function lastName(): Attribute
+    {
+        return Attribute::make(set: fn (?string $value) => blank($value) ? null : trim(preg_replace('/\s+/u', ' ', $value)));
+    }
+
+    protected function phone(): Attribute
+    {
+        return Attribute::make(set: fn (?string $value) => blank($value) ? null : trim($value));
+    }
+
+    /** "Prezime Ime" for lists. */
+    protected function fullName(): Attribute
+    {
+        return Attribute::get(fn () => $this->isAnonymized()
+            ? 'Anonimizirani pacijent #'.$this->id
+            : trim(($this->last_name ?? '').' '.($this->first_name ?? '')));
+    }
+
+    public function isAnonymized(): bool
+    {
+        return $this->anonymized_at !== null;
+    }
+
+    public function dateOfBirthAsDate(): ?CarbonImmutable
+    {
+        return $this->date_of_birth ? CarbonImmutable::createFromFormat('!Y-m-d', $this->date_of_birth) : null;
+    }
+
+    /**
      * @return HasMany<Appointment, $this>
      */
     public function appointments(): HasMany
     {
         return $this->hasMany(Appointment::class);
+    }
+
+    /**
+     * @return MorphMany<Comment, $this>
+     */
+    public function comments(): MorphMany
+    {
+        return $this->morphMany(Comment::class, 'commentable');
+    }
+
+    /**
+     * @return BelongsTo<Patient, $this>
+     */
+    public function mergedInto(): BelongsTo
+    {
+        return $this->belongsTo(self::class, 'merged_into_id');
+    }
+
+    /** Accepts "d.m.Y", "d.m.Y." and "Y-m-d". */
+    public static function parseDate(string $value): ?string
+    {
+        $value = trim($value);
+
+        if (preg_match('/^(\d{4})-(\d{1,2})-(\d{1,2})$/', $value, $m)) {
+            [$y, $mo, $d] = [(int) $m[1], (int) $m[2], (int) $m[3]];
+        } elseif (preg_match('/^(\d{1,2})\.\s*(\d{1,2})\.\s*(\d{4})\.?$/', $value, $m)) {
+            [$d, $mo, $y] = [(int) $m[1], (int) $m[2], (int) $m[3]];
+        } else {
+            return null;
+        }
+
+        return checkdate($mo, $d, $y) ? sprintf('%04d-%02d-%02d', $y, $mo, $d) : null;
     }
 }
