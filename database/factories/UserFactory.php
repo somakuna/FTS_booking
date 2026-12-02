@@ -29,9 +29,20 @@ class UserFactory extends Factory
             'email' => fake()->unique()->safeEmail(),
             'email_verified_at' => now(),
             'password' => static::$password ??= Hash::make('password'),
+            'color' => fake()->hexColor(),
             'is_active' => true,
             'remember_token' => Str::random(10),
         ];
+    }
+
+    /**
+     * Online booking switched off for this user.
+     */
+    public function onlineBookingDisabled(): static
+    {
+        return $this->state(fn (array $attributes) => [
+            'online_booking_enabled' => false,
+        ]);
     }
 
     /**

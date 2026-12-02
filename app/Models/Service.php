@@ -1,0 +1,92 @@
+<?php
+
+namespace App\Models;
+
+use App\Models\Concerns\LogsChanges;
+use Database\Factories\ServiceFactory;
+use Illuminate\Database\Eloquent\Attributes\Fillable;
+use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Factories\HasFactory;
+use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsToMany;
+use Illuminate\Database\Eloquent\SoftDeletes;
+use Illuminate\Support\Str;
+
+#[Fillable([
+    'name',
+    'slug',
+    'description',
+    'duration_minutes',
+    'buffer_before_minutes',
+    'buffer_after_minutes',
+    'color',
+    'is_active',
+    'sort',
+    'followup_after_days',
+    'patient_instructions',
+    'slot_step_minutes',
+    'min_booking_notice_hours',
+    'min_cancel_notice_hours',
+    'max_booking_days',
+])]
+class Service extends Model
+{
+    /** @use HasFactory<ServiceFactory> */
+    use HasFactory, LogsChanges, SoftDeletes;
+
+    /** DB defaults, mirrored so new models know them. */
+    protected $attributes = [
+        'buffer_before_minutes' => 0,
+        'buffer_after_minutes' => 0,
+        'color' => '#0891b2',
+        'is_active' => true,
+        'sort' => 0,
+    ];
+
+    protected static function booted(): void
+    {
+        static::saving(function (Service $service) {
+            $service->slug = Str::slug($service->slug ?: $service->name);
+        });
+    }
+
+    protected function casts(): array
+    {
+        return [
+            'duration_minutes' => 'integer',
+            'buffer_before_minutes' => 'integer',
+            'buffer_after_minutes' => 'integer',
+            'is_active' => 'boolean',
+            'sort' => 'integer',
+            'followup_after_days' => 'integer',
+            'slot_step_minutes' => 'integer',
+            'min_booking_notice_hours' => 'integer',
+            'min_cancel_notice_hours' => 'integer',
+            'max_booking_days' => 'integer',
+        ];
+    }
+
+    /**
+     * @return BelongsToMany<User, $this>
+     */
+    public function users(): BelongsToMany
+    {
+        return $this->belongsToMany(User::class);
+    }
+
+    /**
+     * @return BelongsToMany<Location, $this>
+     */
+    public function locations(): BelongsToMany
+    {
+        return $this->belongsToMany(Location::class);
+    }
+
+    /**
+     * @param  Builder<Service>  $query
+     */
+    public function scopeActive(Builder $query): void
+    {
+        $query->where('is_active', true);
+    }
+}

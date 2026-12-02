@@ -1,6 +1,8 @@
 # 03 — Model podataka
 
 Sve tablice imaju `id` i `timestamps`. (S) = `softDeletes`. (E) = šifrirano. Enumi su `VARCHAR`.
+Lokalni datumi i vremena rasporeda (`date`, `time`) idu kroz castove `App\Casts\LocalDate` (`Y-m-d`, `CarbonImmutable` u `Europe/Zagreb`) i `LocalTime` (`H:i:s`).
+Kolone s DB defaultom imaju isti default i u modelu (`$attributes`), da audit log ne bilježi lažne promjene.
 
 ## users (S)
 | Kolona | Tip | Napomena |
@@ -44,7 +46,9 @@ Pivot: `service_user` (service_id, user_id), `location_service` (location_id, se
 
 Validacija: za istog korisnika i dan u tjednu intervali se ne smiju preklapati ni preko različitih lokacija (uz preklapanje perioda valjanosti).
 
-## schedule_exceptions
+## schedule_exceptions (S)
+Soft delete je potreban da ručno obrisani blagdan ostane obrisan (`holidays:sync` ga ne vraća).
+
 | Kolona | Tip | Napomena |
 |---|---|---|
 | user_id | FK null | null = svi korisnici |
@@ -122,3 +126,4 @@ appointment_id null, patient_id null, user_id null, email_template_id null, even
 
 ## activity_log
 `spatie/laravel-activitylog` na: Appointment, Patient, WorkSchedule, ScheduleException, Service, Location, User, EmailTemplate, settings. Za Patient i šifrirana polja bilježi se **samo naziv polja**, nikad vrijednost.
+Implementacija: trait `App\Models\Concerns\LogsChanges` (samo promijenjena polja, u koloni `attribute_changes`). Polja iz `$activityRedacted` bilježe se s vrijednošću `[redacted]`, a polja iz `$activityIgnored` se ne bilježe uopće. Za User su redacted `password` i MFA polja, a ignored `remember_token`.

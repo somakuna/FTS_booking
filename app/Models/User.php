@@ -2,6 +2,8 @@
 
 namespace App\Models;
 
+use App\Models\Concerns\HasOnlineBookingSwitch;
+use App\Models\Concerns\LogsChanges;
 use Database\Factories\UserFactory;
 use Filament\Auth\MultiFactor\App\Contracts\HasAppAuthentication;
 use Filament\Auth\MultiFactor\App\Contracts\HasAppAuthenticationRecovery;
@@ -10,16 +12,43 @@ use Filament\Panel;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Attributes\Hidden;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
+use Illuminate\Database\Eloquent\Relations\BelongsToMany;
+use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Eloquent\SoftDeletes;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
 use SensitiveParameter;
 
-#[Fillable(['name', 'email', 'password', 'is_active'])]
+#[Fillable([
+    'name',
+    'email',
+    'password',
+    'color',
+    'is_active',
+    'notify_new_booking',
+    'notify_cancellation',
+    'notify_daily_agenda',
+])]
 #[Hidden(['password', 'remember_token', 'app_authentication_secret', 'app_authentication_recovery_codes'])]
 class User extends Authenticatable implements FilamentUser, HasAppAuthentication, HasAppAuthenticationRecovery
 {
     /** @use HasFactory<UserFactory> */
-    use HasFactory, Notifiable;
+    use HasFactory, HasOnlineBookingSwitch, LogsChanges, Notifiable, SoftDeletes;
+
+    /** DB defaults, mirrored so new models know them. */
+    protected $attributes = [
+        'color' => '#0891b2',
+        'is_active' => true,
+        'notify_new_booking' => true,
+        'notify_cancellation' => true,
+        'notify_daily_agenda' => true,
+    ];
+
+    /** @var array<int, string> */
+    protected array $activityRedacted = ['password', 'app_authentication_secret', 'app_authentication_recovery_codes'];
+
+    /** @var array<int, string> */
+    protected array $activityIgnored = ['remember_token'];
 
     /**
      * Get the attributes that should be cast.
@@ -32,14 +61,33 @@ class User extends Authenticatable implements FilamentUser, HasAppAuthentication
             'email_verified_at' => 'datetime',
             'password' => 'hashed',
             'is_active' => 'boolean',
+            'notify_new_booking' => 'boolean',
+            'notify_cancellation' => 'boolean',
+            'notify_daily_agenda' => 'boolean',
             'app_authentication_secret' => 'encrypted',
             'app_authentication_recovery_codes' => 'encrypted:array',
         ];
     }
 
+    /**
+     * @return BelongsToMany<Service, $this>
+     */
+    public function services(): BelongsToMany
+    {
+        return $this->belongsToMany(Service::class);
+    }
+
+    /**
+     * @return HasMany<WorkSchedule, $this>
+     */
+    public function workSchedules(): HasMany
+    {
+        return $this->hasMany(WorkSchedule::class);
+    }
+
     public function canAccessPanel(Panel $panel): bool
     {
-        return $this->is_active;
+        return $this->is_active && ! $this->trashed();
     }
 
     public function getAppAuthenticationSecret(): ?string

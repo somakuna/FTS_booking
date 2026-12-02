@@ -6,10 +6,10 @@ Označi `[x]` kad je stavka gotova i testirana. Redoslijed je bitan.
 - [x] Laravel projekt, Pest, Pint, `lang/hr`, timezone `Europe/Zagreb`, DB u UTC
 - [x] Filament panel `/admin`, login, hrvatski prijevodi
 - [x] Paketi iz `02-stack.md`, CipherSweet ključ
-- [ ] CI (testovi + Pint) na push
+- [x] CI (testovi + Pint) na push
 
 ## Faza 1 — Osnovni podaci
-- [ ] Migracije i modeli: users, locations, services (+ pivoti), work_schedules, schedule_exceptions
+- [x] Migracije i modeli: users, locations, services (+ pivoti), work_schedules, schedule_exceptions
 - [ ] Settings klase (`BookingSettings`, `ClinicSettings`)
 - [ ] Filament: Lokacije, Usluge, Osoblje, Raspored (s validacijom preklapanja), Iznimke, Opće postavke
 - [ ] `holidays:sync` + gumb u adminu
