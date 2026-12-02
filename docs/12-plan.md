@@ -4,7 +4,7 @@ Označi `[x]` kad je stavka gotova i testirana. Redoslijed je bitan.
 
 ## Faza 0 — Postavljanje
 - [x] Laravel projekt, Pest, Pint, `lang/hr`, timezone `Europe/Zagreb`, DB u UTC
-- [ ] Filament panel `/admin`, login, hrvatski prijevodi
+- [x] Filament panel `/admin`, login, hrvatski prijevodi
 - [ ] Paketi iz `02-stack.md`, CipherSweet ključ
 - [ ] CI (testovi + Pint) na push
 

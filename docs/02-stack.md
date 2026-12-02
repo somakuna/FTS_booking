@@ -9,7 +9,9 @@
 - Queue driver: `database`. Cache/session: `database` ili `file` (Redis nije potreban).
 - Mail: SMTP transakcijskog servisa s EU podatkovnim centrom.
 
-**Odabrane verzije (početak, 2026-12):** Laravel 13, Pest 5, PHPUnit 13, PHP 8.4 (lokalno `D:\xampp\php84`).
+**Odabrane verzije (početak, 2026-12):** Laravel 13, Filament 5 (Livewire 4), Pest 5, PHPUnit 13, PHP 8.4 (lokalno `D:\xampp\php84`).
+Kalendar: `guava/calendar` ^3 (wrapper za vkurko/calendar, MIT; podržava Filament 5 / Laravel 13).
+Hrvatski prijevodi koji nedostaju u Filamentu su u `lang/vendor/<namespace>/hr` (spajaju se s Filamentovima); `FilamentTranslationsTest` pada ako nakon nadogradnje Filamenta neki string nema prijevod.
 `app.timezone` je uvijek `UTC`; zona rasporeda je u `config('booking.timezone')`. Zadana klasa datuma je `CarbonImmutable` (`AppServiceProvider`).
 
 ## Paketi

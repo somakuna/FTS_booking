@@ -1,0 +1,59 @@
+<?php
+
+use App\Models\User;
+use Filament\Auth\Pages\Login;
+use Livewire\Livewire;
+
+it('redirects guests to the login page', function () {
+    $this->get('/admin')->assertRedirect('/admin/login');
+});
+
+it('shows the login page in Croatian', function () {
+    $this->get('/admin/login')
+        ->assertOk()
+        ->assertSee('Prijavi se');
+});
+
+it('lets an active user into the panel', function () {
+    $this->actingAs(User::factory()->create())
+        ->get('/admin')
+        ->assertOk();
+});
+
+it('denies the panel to an inactive user', function () {
+    $this->actingAs(User::factory()->inactive()->create())
+        ->get('/admin')
+        ->assertForbidden();
+});
+
+it('logs in an active user', function () {
+    $user = User::factory()->create(['password' => 'tajna-lozinka-123']);
+
+    Livewire::test(Login::class)
+        ->fillForm(['email' => $user->email, 'password' => 'tajna-lozinka-123'])
+        ->call('authenticate')
+        ->assertHasNoFormErrors();
+
+    $this->assertAuthenticatedAs($user);
+});
+
+it('rejects login for an inactive user', function () {
+    $user = User::factory()->inactive()->create(['password' => 'tajna-lozinka-123']);
+
+    Livewire::test(Login::class)
+        ->fillForm(['email' => $user->email, 'password' => 'tajna-lozinka-123'])
+        ->call('authenticate')
+        ->assertHasFormErrors(['email']);
+
+    $this->assertGuest();
+});
+
+it('stores the MFA secret encrypted', function () {
+    $user = User::factory()->create();
+    $user->saveAppAuthenticationSecret('JBSWY3DPEHPK3PXP');
+
+    $raw = DB::table('users')->where('id', $user->id)->value('app_authentication_secret');
+
+    expect($raw)->not->toBe('JBSWY3DPEHPK3PXP')
+        ->and($user->fresh()->getAppAuthenticationSecret())->toBe('JBSWY3DPEHPK3PXP');
+});

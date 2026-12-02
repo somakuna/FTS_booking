@@ -12,7 +12,8 @@ Sve tablice imaju `id` i `timestamps`. (S) = `softDeletes`. (E) = šifrirano. En
 | online_booking_paused_from / _until | date null | pauza; nakon `_until` se sama ukida |
 | online_booking_message | text null | |
 | notify_new_booking, notify_cancellation, notify_daily_agenda | bool | postavke obavijesti |
-| app_authentication_secret | text null | opcionalna Filament MFA |
+| app_authentication_secret | text null (encrypted) | opcionalna Filament MFA |
+| app_authentication_recovery_codes | text null (encrypted) | kodovi za oporavak MFA |
 
 ## locations (S)
 name, slug (unique), address, map_url, phone, email null, arrival_instructions (text), what_to_bring (text), color, is_active, sort, + ista 4 `online_booking_*` polja kao kod `users`.
