@@ -1,0 +1,387 @@
+<?php
+
+use App\Actions\Appointments\BookOnline;
+use App\Enums\AppointmentSource;
+use App\Enums\AppointmentStatus;
+use App\Enums\FieldType;
+use App\Events\AppointmentCreated;
+use App\Events\AppointmentStatusChanged;
+use App\Livewire\Booking\BookingWizard;
+use App\Models\Appointment;
+use App\Models\BookingField;
+use App\Models\Comment;
+use App\Models\Location;
+use App\Models\Patient;
+use App\Models\Service;
+use App\Models\Tag;
+use App\Models\User;
+use App\Models\WorkSchedule;
+use App\Settings\BookingSettings;
+use App\Support\Token;
+use Carbon\CarbonImmutable;
+use Illuminate\Support\Facades\Event;
+use Illuminate\Support\Facades\RateLimiter;
+use Livewire\Livewire;
+use RyanChandler\LaravelCloudflareTurnstile\Facades\Turnstile;
+
+beforeEach(function () {
+    // Monday 22.02.2027. 08:00; rules: 24 h notice, 60 days ahead
+    $this->travelTo(CarbonImmutable::parse('2027-02-22 08:00', 'Europe/Zagreb'));
+    config(['services.turnstile.key' => 'site-key', 'services.turnstile.secret' => 'secret']);
+    Turnstile::fake();
+
+    $this->location = Location::factory()->create(['name' => 'Centar', 'phone' => '01 234 5678']);
+    $this->service = Service::factory()->create(['name' => 'Prvi pregled', 'duration_minutes' => 30]);
+    $this->ana = User::factory()->create();
+    $this->service->locations()->attach($this->location);
+    $this->service->users()->attach($this->ana);
+    // Mondays 08:00–10:00
+    WorkSchedule::factory()->create(['user_id' => $this->ana->id, 'location_id' => $this->location->id, 'starts_at' => '08:00', 'ends_at' => '10:00']);
+});
+
+function person(array $overrides = []): array
+{
+    return [
+        'first_name' => 'Marko',
+        'last_name' => 'Horvat',
+        'email' => 'marko@example.com',
+        'phone' => '091 234 5678',
+        'date_of_birth' => '04.05.1980.',
+        ...$overrides,
+    ];
+}
+
+/** Verifies by POST and returns the manage token from the redirect. */
+function verifyLink(string $verificationToken): string
+{
+    $location = test()->post('/potvrda/'.$verificationToken)->headers->get('Location');
+
+    return basename($location);
+}
+
+/** Wizard at step 5 for Monday 01.03.2027. 09:00. */
+function wizardAtDetails()
+{
+    return Livewire::test(BookingWizard::class)
+        ->call('chooseLocation', test()->location->id)
+        ->call('chooseService', test()->service->id)
+        ->call('nextMonth')
+        ->call('chooseDate', '2027-03-01')
+        ->call('chooseTime', '09:00')
+        ->assertSet('step', 5);
+}
+
+describe('wizard', function () {
+    it('shows the booking page', function () {
+        $this->get('/')->assertOk()->assertSee('Gdje želite doći?')->assertSee('Centar');
+    });
+
+    it('offers only days and times with free slots', function () {
+        $wizard = Livewire::test(BookingWizard::class)
+            ->call('chooseLocation', $this->location->id)
+            ->call('chooseService', $this->service->id)
+            ->assertSet('step', 3);
+
+        // February: today is too close (24 h notice); next Monday is free
+        expect($wizard->instance()->availableDays)->toBe([]);
+
+        $wizard->call('nextMonth');
+        expect($wizard->instance()->availableDays)->toContain('2027-03-01', '2027-03-08')
+            ->not->toContain('2027-03-02');
+
+        $wizard->call('chooseDate', '2027-03-01')
+            ->assertSet('step', 4)
+            ->assertSee('09:30');
+
+        expect($wizard->instance()->times)->toBe(['08:00', '08:15', '08:30', '08:45', '09:00', '09:15', '09:30']);
+    });
+
+    it('rejects a day without slots', function () {
+        Livewire::test(BookingWizard::class)
+            ->call('chooseLocation', $this->location->id)
+            ->call('chooseService', $this->service->id)
+            ->call('chooseDate', '2027-03-02')
+            ->assertStatus(404);
+    });
+
+    it('books: new patient, pending appointment, event with tokens', function () {
+        Event::fake([AppointmentCreated::class]);
+
+        wizardAtDetails()
+            ->set('person', person())
+            ->set('consent', true)
+            ->set('turnstile', Turnstile::dummy())
+            ->call('submit')
+            ->assertHasNoErrors()
+            ->assertSet('step', 6)
+            ->assertSee('Provjerite email');
+
+        $a = Appointment::sole();
+        $patient = Patient::sole();
+
+        expect($a->status)->toBe(AppointmentStatus::PendingVerification)
+            ->and($a->source)->toBe(AppointmentSource::Online)
+            ->and($a->starts_at->setTimezone('Europe/Zagreb')->format('Y-m-d H:i'))->toBe('2027-03-01 09:00')
+            ->and($a->patient_id)->toBe($patient->id)
+            ->and($patient->full_name)->toBe('Horvat Marko')
+            ->and($patient->date_of_birth)->toBe('1980-05-04')
+            ->and($patient->privacy_consent_at)->not->toBeNull();
+
+        Event::assertDispatched(AppointmentCreated::class, fn ($e) => $e->verificationToken !== null && ! $e->notifyPatient);
+    });
+
+    it('validates the form and the extra questions', function () {
+        $field = BookingField::factory()->create(['label' => 'Broj lijekova', 'type' => FieldType::Radio, 'options' => ['1–4', '5+'], 'is_required' => true]);
+
+        wizardAtDetails()
+            ->set('person', person(['date_of_birth' => '31.02.1980', 'phone' => '12', 'email' => 'nije-email']))
+            ->set('answers', [$field->id => 'nešto drugo'])
+            ->set('turnstile', Turnstile::dummy())
+            ->call('submit')
+            ->assertHasErrors(['person.date_of_birth', 'person.phone', 'person.email', 'consent', "answers.{$field->id}"])
+            ->assertSet('step', 5);
+
+        expect(Appointment::count())->toBe(0);
+    });
+
+    it('stores the answers', function () {
+        $field = BookingField::factory()->create(['label' => 'Broj lijekova', 'type' => FieldType::Radio, 'options' => ['1–4', '5+'], 'is_required' => true]);
+
+        wizardAtDetails()
+            ->set('person', person())
+            ->set('answers', [$field->id => '5+'])
+            ->set('consent', true)
+            ->set('turnstile', Turnstile::dummy())
+            ->call('submit')
+            ->assertHasNoErrors();
+
+        expect(Appointment::sole()->custom_fields)->toBe([(string) $field->id => ['label' => 'Broj lijekova', 'value' => '5+']]);
+    });
+
+    it('requires Turnstile', function () {
+        Turnstile::fake()->fail();
+
+        wizardAtDetails()
+            ->set('person', person())
+            ->set('consent', true)
+            ->set('turnstile', 'bad')
+            ->call('submit')
+            ->assertHasErrors(['turnstile']);
+
+        expect(Appointment::count())->toBe(0);
+    });
+
+    it('silently ignores bots that fill the honeypot', function () {
+        wizardAtDetails()
+            ->set('person', person())
+            ->set('consent', true)
+            ->set('website', 'http://spam.example')
+            ->call('submit')
+            ->assertSet('step', 6);
+
+        expect(Appointment::count())->toBe(0)->and(Patient::count())->toBe(0);
+    });
+
+    it('limits bookings per IP', function () {
+        foreach (range(1, BookingWizard::RATE_LIMIT) as $i) {
+            RateLimiter::hit('booking:127.0.0.1', 3600);
+        }
+
+        wizardAtDetails()
+            ->set('person', person())
+            ->set('consent', true)
+            ->set('turnstile', Turnstile::dummy())
+            ->call('submit')
+            ->assertHasErrors(['form']);
+
+        expect(Appointment::count())->toBe(0);
+    });
+
+    it('goes back to the times when the slot was taken meanwhile', function () {
+        $wizard = wizardAtDetails();
+
+        Appointment::factory()->at('2027-03-01 09:00', $this->service)->create(['user_id' => $this->ana->id, 'location_id' => $this->location->id]);
+
+        $wizard->set('person', person())
+            ->set('consent', true)
+            ->set('turnstile', Turnstile::dummy())
+            ->call('submit')
+            ->assertSet('step', 4)
+            ->assertSet('notice', __('booking.time.taken'))
+            ->assertDontSee('>09:00<', false);
+
+        expect(Patient::count())->toBe(1); // only the other appointment's patient: ours was rolled back
+    });
+
+    it('shows only the message when online booking is off', function () {
+        $settings = app(BookingSettings::class);
+        $settings->online_booking_enabled = false;
+        $settings->online_booking_message = 'Naručivanje samo telefonom.';
+        $settings->save();
+
+        $this->get('/')->assertOk()->assertSee('Naručivanje samo telefonom.')->assertDontSee('Gdje želite doći?');
+    });
+
+    it('lists a closed location with its message but does not open it', function () {
+        $this->location->update(['online_booking_enabled' => false, 'online_booking_message' => 'Zatvoreno zbog radova.']);
+
+        Livewire::test(BookingWizard::class)
+            ->assertSee('Zatvoreno zbog radova.')
+            ->call('chooseLocation', $this->location->id)
+            ->assertStatus(404);
+    });
+});
+
+describe('existing patients', function () {
+    it('uses the patient with the same email and date of birth, without changing their data', function () {
+        $existing = Patient::factory()->create(['first_name' => 'Marko', 'last_name' => 'Horvat', 'email' => 'marko@example.com', 'phone' => '098 111 222', 'date_of_birth' => '1980-05-04']);
+
+        $created = app(BookOnline::class)($this->service, $this->location, CarbonImmutable::parse('2027-03-01 09:00', 'Europe/Zagreb'), person(['first_name' => 'Netko']));
+
+        expect($created->appointment->patient_id)->toBe($existing->id)
+            ->and(Patient::count())->toBe(1)
+            ->and($existing->fresh()->first_name)->toBe('Marko')
+            ->and($existing->fresh()->phone)->toBe('098 111 222');
+
+        // different phone → comment for staff and a tag
+        $comment = Comment::sole();
+        expect($comment->body)->toContain('091 234 5678')
+            ->and($comment->user_id)->toBeNull()
+            ->and($created->appointment->tagsWithType(Tag::TYPE_APPOINTMENT)->pluck('name')->all())->toBe([BookOnline::CHECK_CONTACT_TAG]);
+    });
+
+    it('matches by phone and date of birth too, but not by name alone', function () {
+        $byPhone = Patient::factory()->create(['email' => 'stari@example.com', 'phone' => '+385 91 234 5678', 'date_of_birth' => '1980-05-04']);
+        Patient::factory()->create(['first_name' => 'Marko', 'last_name' => 'Horvat', 'email' => 'drugi@example.com', 'phone' => '099 000 000', 'date_of_birth' => '1980-05-04']);
+
+        $created = app(BookOnline::class)($this->service, $this->location, CarbonImmutable::parse('2027-03-01 09:00', 'Europe/Zagreb'), person());
+
+        expect($created->appointment->patient_id)->toBe($byPhone->id);
+    });
+
+    it('creates a new patient when the date of birth differs', function () {
+        Patient::factory()->create(['email' => 'marko@example.com', 'date_of_birth' => '1990-01-01']);
+
+        app(BookOnline::class)($this->service, $this->location, CarbonImmutable::parse('2027-03-01 09:00', 'Europe/Zagreb'), person());
+
+        expect(Patient::count())->toBe(2)->and(Comment::count())->toBe(0);
+    });
+
+    it('accepts at most two unconfirmed bookings per email, answering the same', function () {
+        foreach (['08:00', '08:30'] as $time) {
+            app(BookOnline::class)($this->service, $this->location, CarbonImmutable::parse("2027-03-01 {$time}", 'Europe/Zagreb'), person());
+        }
+
+        wizardAtDetails()
+            ->set('person', person())
+            ->set('consent', true)
+            ->set('turnstile', Turnstile::dummy())
+            ->call('submit')
+            ->assertHasNoErrors()
+            ->assertSet('step', 6);
+
+        expect(Appointment::count())->toBe(2);
+    });
+});
+
+describe('links', function () {
+    beforeEach(function () {
+        $this->created = app(BookOnline::class)($this->service, $this->location, CarbonImmutable::parse('2027-03-01 09:00', 'Europe/Zagreb'), person());
+        $this->appointment = $this->created->appointment;
+    });
+
+    it('shows the verification page without changing anything', function () {
+        $this->get('/potvrda/'.$this->created->verificationToken)
+            ->assertOk()
+            ->assertSee('Potvrđujem rezervaciju')
+            ->assertSee('01.03.2027.')
+            ->assertSee('09:00–09:30')
+            ->assertHeader('Referrer-Policy', 'no-referrer');
+
+        expect($this->appointment->fresh()->status)->toBe(AppointmentStatus::PendingVerification);
+    });
+
+    it('verifies with POST and leads to the manage page with a new manage token', function () {
+        Event::fake([AppointmentStatusChanged::class]);
+        $oldManageHash = $this->appointment->manage_token_hash;
+
+        $response = $this->post('/potvrda/'.$this->created->verificationToken);
+
+        $a = $this->appointment->fresh();
+        expect($a->status)->toBe(AppointmentStatus::Booked)
+            ->and($a->verified_at)->not->toBeNull()
+            ->and($a->manage_token_hash)->not->toBe($oldManageHash);
+
+        $manageToken = null;
+        Event::assertDispatched(AppointmentStatusChanged::class, function ($e) use (&$manageToken) {
+            $manageToken = $e->context['manage_token'] ?? null;
+
+            return $e->to === AppointmentStatus::Booked;
+        });
+
+        expect(Token::hash($manageToken))->toBe($a->manage_token_hash);
+        $response->assertRedirect(route('appointment.manage', $manageToken));
+
+        // second click
+        $this->get('/potvrda/'.$this->created->verificationToken)->assertSee('Rezervacija je već potvrđena.');
+    });
+
+    it('rejects an expired verification link', function () {
+        $this->travel(2)->hours();
+
+        $this->get('/potvrda/'.$this->created->verificationToken)->assertSee('Rezervacija je istekla.');
+        $this->post('/potvrda/'.$this->created->verificationToken)->assertSee('Rezervacija je istekla.');
+
+        expect($this->appointment->fresh()->status)->toBe(AppointmentStatus::PendingVerification);
+    });
+
+    it('answers 404 for unknown tokens', function () {
+        $this->get('/potvrda/'.str_repeat('a', 64))->assertNotFound();
+        $this->get('/termin/'.str_repeat('a', 64))->assertNotFound();
+        $this->get('/termin/nije-token')->assertNotFound();
+    });
+
+    it('lets the patient confirm and cancel on the manage page', function () {
+        $token = verifyLink($this->created->verificationToken);
+
+        $this->get("/termin/{$token}")->assertOk()->assertSee('Potvrđujem dolazak')->assertSee('Otkazujem termin');
+
+        $this->post("/termin/{$token}/potvrdi")->assertRedirect("/termin/{$token}");
+        expect($this->appointment->fresh()->status)->toBe(AppointmentStatus::PatientConfirmed);
+
+        $this->post("/termin/{$token}/otkazi")->assertRedirect("/termin/{$token}");
+        $a = $this->appointment->fresh();
+        expect($a->status)->toBe(AppointmentStatus::Cancelled)
+            ->and($a->cancelled_by->value)->toBe('patient');
+    });
+
+    it('does not cancel online after the deadline', function () {
+        $token = verifyLink($this->created->verificationToken);
+
+        $this->travelTo(CarbonImmutable::parse('2027-02-28 12:00', 'Europe/Zagreb')); // < 24 h before
+
+        $this->get("/termin/{$token}")->assertSee('nazovite 01 234 5678')->assertDontSee('Otkazujem termin');
+        $this->post("/termin/{$token}/otkazi");
+
+        expect($this->appointment->fresh()->status)->toBe(AppointmentStatus::Booked);
+    });
+
+    it('expires the link a day after the appointment', function () {
+        $token = verifyLink($this->created->verificationToken);
+
+        $this->travelTo(CarbonImmutable::parse('2027-03-02 10:00', 'Europe/Zagreb'));
+
+        $this->get("/termin/{$token}")->assertSee('Termin je prošao.');
+    });
+});
+
+it('expires unconfirmed bookings', function () {
+    $created = app(BookOnline::class)($this->service, $this->location, CarbonImmutable::parse('2027-03-01 09:00', 'Europe/Zagreb'), person());
+
+    $this->artisan('booking:expire-pending')->expectsOutput('Isteklo: 0');
+
+    $this->travel(61)->minutes();
+    $this->artisan('booking:expire-pending')->expectsOutput('Isteklo: 1');
+
+    expect($created->appointment->fresh()->status)->toBe(AppointmentStatus::Expired);
+});

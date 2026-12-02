@@ -20,7 +20,7 @@ Prije koraka 6 radi se ponovna provjera slota (`CreateAppointment`). Ako je slot
 
 ## Tokeni i linkovi
 - Token = `bin2hex(random_bytes(32))`; u bazi samo `hash('sha256', $token)`.
-- **Verifikacija:** `GET /potvrda/{token}` → ako vrijedi i nije istekao: status `booked`, `verified_at`, mail "Termin potvrđen" pacijentu, obavijest korisniku. Ako je istekao: poruka "Rezervacija je istekla, rezervirajte ponovno" + link na početnu.
+- **Verifikacija:** `GET /potvrda/{token}` prikazuje termin i gumb "Potvrđujem rezervaciju" → `POST /potvrda/{token}` → ako vrijedi i nije istekao: status `booked`, `verified_at`, mail "Termin potvrđen" pacijentu, obavijest korisniku. Ako je istekao: poruka "Rezervacija je istekla, rezervirajte ponovno" + link na početnu.
 - **Upravljanje:** `GET /termin/{token}` prikazuje datum, vrijeme, lokaciju (adresa, karta, upute), uslugu i status.
   - "Potvrđujem dolazak" → `patient_confirmed`.
   - "Otkazujem" → samo ako je `starts_at − now ≥ minCancelNotice`; inače poruka "Za otkazivanje nazovite {telefon_lokacije}".
@@ -32,6 +32,16 @@ Prije koraka 6 radi se ponovna provjera slota (`CreateAppointment`). Ako je slot
 - Rate limit: 5 rezervacija na sat po IP-u; najviše 2 aktivna `pending_verification` termina po email blind indexu.
 - `booking:expire-pending` svakih 5 minuta prebacuje istekle u `expired` i oslobađa slot.
 - Honeypot polje.
+
+## Implementacija (Faza 5)
+- `App\Livewire\Booking\BookingWizard` (`/`, layout `resources/views/layouts/public.blade.php`, Tailwind iz `resources/css/app.css`, svijetla/tamna tema prema sustavu). Svaki odabir (lokacija, usluga, dan, vrijeme) ponovno se provjerava na serveru; nedozvoljen → 404.
+- Rezervacija: `App\Actions\Appointments\BookOnline` (pacijent preko `OnlinePatientResolver` + `CreateAppointment` u jednoj transakciji, pa zauzet slot ne ostavlja novog pacijenta). Drugačiji kontakt postojećeg pacijenta → šifrirani komentar (bez autora) i tag `provjeri-kontakt`.
+- Isti odgovor ("Provjerite email") i za honeypot, i za prekoračen limit od 2 nepotvrđene rezervacije po emailu. Limit po IP-u (5/h) prikazuje poruku.
+- Turnstile je obavezan u produkciji; lokalno samo ako su ključevi postavljeni.
+- **Verifikacija ide preko gumba (POST)**, ne samim otvaranjem linka: skeneri linkova u mail klijentima otvaraju GET i inače bi sami potvrđivali (odluka 16). `App\Actions\Appointments\VerifyAppointment` izdaje **novi manage token** (u bazi su samo hashevi) i šalje ga u kontekstu eventa (`manage_token`) za mail `booked`; nakon potvrde preusmjerava na `/termin/{token}`.
+- Linkovi: `App\Http\Controllers\AppointmentLinkController`, `throttle:30,1`, token mora biti 64 hex znaka, odgovori imaju `Cache-Control: no-store` i `Referrer-Policy: no-referrer` (token je u URL-u).
+- `booking:expire-pending` (svakih 5 min) prebacuje istekle u `expired` (Actor::System).
+- Mailovi (link za potvrdu, `booked`) su Faza 6: šalju se iz eventa `AppointmentCreated` (`verificationToken`) i `AppointmentStatusChanged` (`manage_token`). Listeneri trebaju raditi nakon commita transakcije.
 
 ## Tekstovi
 Svi tekstovi javne stranice su u `lang/hr/booking.php`. Pravni tekst privole i link na politiku privatnosti daje klijent (`ClinicSettings.privacy_policy_url`).

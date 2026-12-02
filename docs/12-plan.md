@@ -37,10 +37,10 @@ Označi `[x]` kad je stavka gotova i testirana. Redoslijed je bitan.
 - [x] Moj dan (dashboard)
 
 ## Faza 5 — Javni booking
-- [ ] BookingWizard (koraci 1–6), Turnstile, rate limit, honeypot
-- [ ] Verifikacija, `booking:expire-pending`
-- [ ] Stranica upravljanja terminom (potvrda / otkazivanje)
-- [ ] Prikaz prekidača i poruka
+- [x] BookingWizard (koraci 1–6), Turnstile, rate limit, honeypot
+- [x] Verifikacija, `booking:expire-pending`
+- [x] Stranica upravljanja terminom (potvrda / otkazivanje)
+- [x] Prikaz prekidača i poruka
 
 ## Faza 6 — Emailovi
 - [ ] email_templates, seeder zadanih predložaka

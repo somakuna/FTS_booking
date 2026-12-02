@@ -52,7 +52,8 @@ app/
     CipherSweet/             NormalizeName, Prefix3 (transformacije)
   Settings/                  BookingSettings, ClinicSettings
   Filament/                  Resources, Pages, Widgets
-  Livewire/Booking/          BookingWizard, ManageAppointment
+  Livewire/Booking/          BookingWizard
+  Http/Controllers/          AppointmentLinkController (/potvrda, /termin), AgendaPrintController
   Console/Commands/          ExpirePending, SendReminders, DailyAgenda, HolidaysSync, PurgeExpiredPatients, Diagnose
 ```
 

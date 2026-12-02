@@ -1,0 +1,258 @@
+<div class="space-y-6">
+    @php($btn = 'inline-flex items-center justify-center rounded-lg px-4 py-2 text-sm font-medium focus:outline-none focus-visible:ring-2 focus-visible:ring-cyan-500 focus-visible:ring-offset-2 dark:focus-visible:ring-offset-slate-950')
+    @php($card = 'rounded-xl border border-slate-200 bg-white p-4 shadow-sm dark:border-slate-800 dark:bg-slate-900')
+    @php($input = 'mt-1 block w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm shadow-sm focus:border-cyan-600 focus:outline-none focus:ring-1 focus:ring-cyan-600 dark:border-slate-700 dark:bg-slate-950')
+
+    @if (! $this->isOpen())
+        <div class="{{ $card }}">
+            <h1 class="text-xl font-semibold">{{ __('booking.closed') }}</h1>
+            @if ($message = $this->closedMessage())
+                <p class="mt-2 whitespace-pre-line text-slate-600 dark:text-slate-300">{{ $message }}</p>
+            @endif
+            @if ($phone = $this->clinic()->phone)
+                <p class="mt-2 text-slate-600 dark:text-slate-300">{{ __('booking.call_us', ['phone' => $phone]) }}</p>
+            @endif
+        </div>
+    @else
+        {{-- Steps --}}
+        <ol class="flex flex-wrap gap-x-4 gap-y-1 text-sm" aria-label="Koraci">
+            @foreach (__('booking.steps') as $number => $label)
+                <li @class([
+                    'font-semibold text-cyan-800 dark:text-cyan-300' => $number === $step,
+                    'text-slate-500' => $number !== $step,
+                ]) @if ($number === $step) aria-current="step" @endif>{{ $number }}. {{ $label }}</li>
+            @endforeach
+        </ol>
+
+        @if ($step > 1 && $step < 6)
+            <button type="button" wire:click="back" class="text-sm text-cyan-700 hover:underline dark:text-cyan-300">← {{ __('booking.back') }}</button>
+        @endif
+
+        @if ($notice)
+            <div role="alert" class="rounded-lg border border-amber-300 bg-amber-50 p-3 text-sm text-amber-900 dark:border-amber-700 dark:bg-amber-950 dark:text-amber-200">{{ $notice }}</div>
+        @endif
+
+        {{-- 1. Location --}}
+        @if ($step === 1)
+            <h1 class="text-2xl font-semibold">{{ __('booking.location.heading') }}</h1>
+            <div class="grid gap-3 sm:grid-cols-2">
+                @forelse ($this->locations as $location)
+                    @if ($this->locationOpen($location))
+                        <button type="button" wire:click="chooseLocation({{ $location->id }})" class="{{ $card }} text-left transition hover:border-cyan-500 focus:outline-none focus-visible:ring-2 focus-visible:ring-cyan-500">
+                            <span class="block font-semibold">{{ $location->name }}</span>
+                            @if ($location->address)
+                                <span class="mt-1 block text-sm text-slate-600 dark:text-slate-300">{{ $location->address }}</span>
+                            @endif
+                        </button>
+                    @else
+                        <div class="{{ $card }} opacity-70" aria-disabled="true">
+                            <span class="block font-semibold">{{ $location->name }}</span>
+                            <span class="mt-1 block text-sm text-slate-600 dark:text-slate-300">{{ $location->online_booking_message ?: __('booking.location.unavailable') }}</span>
+                        </div>
+                    @endif
+                @empty
+                    <p class="text-slate-600 dark:text-slate-300">{{ __('booking.location.none') }}</p>
+                @endforelse
+            </div>
+        @endif
+
+        {{-- 2. Service --}}
+        @if ($step === 2)
+            <h1 class="text-2xl font-semibold">{{ __('booking.service.heading') }}</h1>
+            <p class="text-sm text-slate-600 dark:text-slate-300">{{ $this->location?->name }}</p>
+            <div class="grid gap-3">
+                @forelse ($this->services as $service)
+                    <button type="button" wire:click="chooseService({{ $service->id }})" class="{{ $card }} text-left transition hover:border-cyan-500 focus:outline-none focus-visible:ring-2 focus-visible:ring-cyan-500">
+                        <span class="flex items-baseline justify-between gap-4">
+                            <span class="font-semibold">{{ $service->name }}</span>
+                            <span class="shrink-0 text-sm text-slate-500">{{ __('booking.service.duration', ['minutes' => $service->duration_minutes]) }}</span>
+                        </span>
+                        @if ($service->description)
+                            <span class="mt-1 block whitespace-pre-line text-sm text-slate-600 dark:text-slate-300">{{ $service->description }}</span>
+                        @endif
+                    </button>
+                @empty
+                    <p class="text-slate-600 dark:text-slate-300">{{ __('booking.service.none') }}</p>
+                @endforelse
+            </div>
+        @endif
+
+        {{-- 3. Date --}}
+        @if ($step === 3)
+            <h1 class="text-2xl font-semibold">{{ __('booking.date.heading') }}</h1>
+            <p class="text-sm text-slate-600 dark:text-slate-300">{{ $this->service?->name }} · {{ $this->location?->name }}</p>
+            <div class="{{ $card }}">
+                <div class="mb-3 flex items-center justify-between">
+                    <button type="button" wire:click="previousMonth" @disabled(! $this->canGoBack()) class="{{ $btn }} text-slate-700 hover:bg-slate-100 disabled:opacity-30 dark:text-slate-200 dark:hover:bg-slate-800" aria-label="{{ __('booking.date.prev') }}">←</button>
+                    <span class="font-semibold">{{ $this->monthTitle() }}</span>
+                    <button type="button" wire:click="nextMonth" @disabled(! $this->canGoForward()) class="{{ $btn }} text-slate-700 hover:bg-slate-100 disabled:opacity-30 dark:text-slate-200 dark:hover:bg-slate-800" aria-label="{{ __('booking.date.next') }}">→</button>
+                </div>
+                <table class="w-full table-fixed text-center text-sm" wire:loading.class="opacity-50">
+                    <thead>
+                        <tr>
+                            @foreach (__('booking.date.weekdays') as $weekday)
+                                <th class="pb-2 font-medium text-slate-500">{{ $weekday }}</th>
+                            @endforeach
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @foreach ($this->weeks() as $week)
+                            <tr>
+                                @foreach ($week as $day)
+                                    <td class="p-0.5">
+                                        @if ($day['inMonth'] && $day['available'])
+                                            <button type="button" wire:click="chooseDate('{{ $day['date'] }}')" class="w-full rounded-lg bg-cyan-50 py-2 font-semibold text-cyan-800 hover:bg-cyan-600 hover:text-white focus:outline-none focus-visible:ring-2 focus-visible:ring-cyan-500 dark:bg-cyan-950 dark:text-cyan-200" aria-label="{{ \Carbon\CarbonImmutable::parse($day['date'])->format('d.m.Y.') }}">{{ $day['day'] }}</button>
+                                        @elseif ($day['inMonth'])
+                                            <span class="block py-2 text-slate-300 dark:text-slate-700">{{ $day['day'] }}</span>
+                                        @endif
+                                    </td>
+                                @endforeach
+                            </tr>
+                        @endforeach
+                    </tbody>
+                </table>
+                @if ($this->availableDays === [])
+                    <p class="mt-3 text-sm text-slate-600 dark:text-slate-300">{{ __('booking.date.none') }}</p>
+                @endif
+            </div>
+        @endif
+
+        {{-- 4. Time --}}
+        @if ($step === 4)
+            <h1 class="text-2xl font-semibold">{{ __('booking.time.heading') }}</h1>
+            <p class="text-sm text-slate-600 dark:text-slate-300">{{ $this->dayTitle() }} · {{ $this->service?->name }} · {{ $this->location?->name }}</p>
+            <div class="grid grid-cols-3 gap-2 sm:grid-cols-5">
+                @forelse ($this->times as $time)
+                    <button type="button" wire:click="chooseTime('{{ $time }}')" class="{{ $btn }} border border-cyan-200 bg-white text-cyan-800 hover:bg-cyan-600 hover:text-white dark:border-cyan-900 dark:bg-slate-900 dark:text-cyan-200">{{ $time }}</button>
+                @empty
+                    <p class="col-span-full text-slate-600 dark:text-slate-300">{{ __('booking.time.none') }}</p>
+                @endforelse
+            </div>
+        @endif
+
+        {{-- 5. Details --}}
+        @if ($step === 5)
+            <h1 class="text-2xl font-semibold">{{ __('booking.details.heading') }}</h1>
+            <p class="rounded-lg bg-cyan-50 p-3 text-sm text-cyan-900 dark:bg-cyan-950 dark:text-cyan-100">
+                {{ __('booking.details.summary', ['service' => $this->service?->name, 'location' => $this->location?->name, 'date' => $this->dateLabel(), 'time' => $time]) }}
+            </p>
+
+            <form wire:submit="submit" class="{{ $card }} space-y-4" novalidate>
+                @error('form') <p role="alert" class="text-sm text-red-600">{{ $message }}</p> @enderror
+
+                <div class="grid gap-4 sm:grid-cols-2">
+                    @foreach (['first_name' => 'given-name', 'last_name' => 'family-name'] as $name => $autocomplete)
+                        <label class="block text-sm font-medium">{{ __("booking.details.{$name}") }}
+                            <input type="text" wire:model="person.{{ $name }}" autocomplete="{{ $autocomplete }}" class="{{ $input }}" required>
+                            @error("person.{$name}") <span class="mt-1 block text-xs text-red-600">{{ $message }}</span> @enderror
+                        </label>
+                    @endforeach
+
+                    <label class="block text-sm font-medium">{{ __('booking.details.email') }}
+                        <input type="email" wire:model="person.email" autocomplete="email" class="{{ $input }}" required>
+                        <span class="mt-1 block text-xs font-normal text-slate-500">{{ __('booking.details.email_help') }}</span>
+                        @error('person.email') <span class="mt-1 block text-xs text-red-600">{{ $message }}</span> @enderror
+                    </label>
+
+                    <label class="block text-sm font-medium">{{ __('booking.details.phone') }}
+                        <input type="tel" wire:model="person.phone" autocomplete="tel" class="{{ $input }}" required>
+                        <span class="mt-1 block text-xs font-normal text-slate-500">{{ __('booking.details.phone_help') }}</span>
+                        @error('person.phone') <span class="mt-1 block text-xs text-red-600">{{ $message }}</span> @enderror
+                    </label>
+
+                    <label class="block text-sm font-medium">{{ __('booking.details.date_of_birth') }}
+                        <input type="text" inputmode="numeric" wire:model="person.date_of_birth" placeholder="{{ __('booking.details.date_of_birth_placeholder') }}" autocomplete="bday" class="{{ $input }}" required>
+                        @error('person.date_of_birth') <span class="mt-1 block text-xs text-red-600">{{ $message }}</span> @enderror
+                    </label>
+                </div>
+
+                @foreach ($this->fields as $field)
+                    @php($name = "answers.{$field->id}")
+                    <div class="text-sm">
+                        @switch($field->type)
+                            @case(\App\Enums\FieldType::Checkbox)
+                                <label class="flex items-start gap-2">
+                                    <input type="checkbox" wire:model="{{ $name }}" class="mt-0.5 rounded border-slate-300 text-cyan-600">
+                                    <span>{{ $field->label }}@if ($field->is_required) *@endif</span>
+                                </label>
+                                @break
+                            @case(\App\Enums\FieldType::Textarea)
+                                <label class="block font-medium">{{ $field->label }}@if ($field->is_required) *@endif
+                                    <textarea wire:model="{{ $name }}" rows="3" class="{{ $input }}"></textarea>
+                                </label>
+                                @break
+                            @case(\App\Enums\FieldType::Select)
+                                <label class="block font-medium">{{ $field->label }}@if ($field->is_required) *@endif
+                                    <select wire:model="{{ $name }}" class="{{ $input }}">
+                                        <option value="">—</option>
+                                        @foreach ($field->options ?? [] as $option)
+                                            <option value="{{ $option }}">{{ $option }}</option>
+                                        @endforeach
+                                    </select>
+                                </label>
+                                @break
+                            @case(\App\Enums\FieldType::Radio)
+                                <fieldset>
+                                    <legend class="font-medium">{{ $field->label }}@if ($field->is_required) *@endif</legend>
+                                    <div class="mt-1 flex flex-wrap gap-4">
+                                        @foreach ($field->options ?? [] as $option)
+                                            <label class="flex items-center gap-2"><input type="radio" wire:model="{{ $name }}" value="{{ $option }}" class="text-cyan-600"> {{ $option }}</label>
+                                        @endforeach
+                                    </div>
+                                </fieldset>
+                                @break
+                            @case(\App\Enums\FieldType::Date)
+                                <label class="block font-medium">{{ $field->label }}@if ($field->is_required) *@endif
+                                    <input type="date" wire:model="{{ $name }}" class="{{ $input }}">
+                                </label>
+                                @break
+                            @default
+                                <label class="block font-medium">{{ $field->label }}@if ($field->is_required) *@endif
+                                    <input type="text" wire:model="{{ $name }}" class="{{ $input }}">
+                                </label>
+                        @endswitch
+                        @if ($field->help_text)
+                            <span class="mt-1 block text-xs text-slate-500">{{ $field->help_text }}</span>
+                        @endif
+                        @error($name) <span class="mt-1 block text-xs text-red-600">{{ $message }}</span> @enderror
+                    </div>
+                @endforeach
+
+                {{-- Honeypot: hidden from people and screen readers. --}}
+                <div class="hidden" aria-hidden="true">
+                    <label>Web stranica <input type="text" wire:model="website" tabindex="-1" autocomplete="off"></label>
+                </div>
+
+                <label class="flex items-start gap-2 text-sm">
+                    <input type="checkbox" wire:model="consent" class="mt-0.5 rounded border-slate-300 text-cyan-600" required>
+                    <span>
+                        {{ __('booking.details.consent') }}
+                        @if ($privacy = $this->clinic()->privacy_policy_url)
+                            <a href="{{ $privacy }}" target="_blank" rel="noopener" class="text-cyan-700 underline dark:text-cyan-300">{{ __('booking.details.privacy_policy') }}</a>
+                        @endif
+                    </span>
+                </label>
+                @error('consent') <span class="block text-xs text-red-600">{{ $message }}</span> @enderror
+
+                @if ($this->turnstileEnabled())
+                    <x-turnstile wire:model="turnstile" data-language="hr" />
+                    @error('turnstile') <span class="block text-xs text-red-600">{{ $message }}</span> @enderror
+                @endif
+
+                <button type="submit" wire:loading.attr="disabled" class="{{ $btn }} w-full bg-cyan-700 text-white hover:bg-cyan-800 disabled:opacity-60 sm:w-auto">
+                    {{ __('booking.details.submit') }}
+                </button>
+            </form>
+        @endif
+
+        {{-- 6. Done --}}
+        @if ($step === 6)
+            <div class="{{ $card }}">
+                <h1 class="text-2xl font-semibold">{{ __('booking.done.heading') }}</h1>
+                <p class="mt-2">{{ __('booking.done.text') }}</p>
+                <p class="mt-2 text-sm text-slate-600 dark:text-slate-300">{{ __('booking.done.ttl', ['minutes' => $this->ttlMinutes()]) }}</p>
+                <button type="button" wire:click="restart" class="{{ $btn }} mt-4 border border-slate-300 hover:bg-slate-100 dark:border-slate-700 dark:hover:bg-slate-800">{{ __('booking.done.again') }}</button>
+            </div>
+        @endif
+    @endif
+</div>

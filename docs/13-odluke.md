@@ -18,6 +18,8 @@
 | 13 | Svako polje ima tooltip (`->tip('Opis. Primjer: …')`), vrijeme je uvijek 24-satno | zahtjev klijenta: osoblje se mora snaći bez obuke; test `TooltipsAndExtrasTest` pada za polje bez tooltipa |
 | 14 | GDPR izvoz je JSON, bez internih komentara | dovoljno za pravo na pristup; komentari ovise o otvorenom pitanju 3 |
 | 15 | Tagovi se ne brišu, samo preimenuju i boje | pravilo "brisanje = soft delete", a spatie tags nema soft delete |
+| 16 | Potvrda online rezervacije gumbom (POST na `/potvrda/{token}`), ne samim otvaranjem linka | Outlook Safe Links i slični skeneri otvaraju linkove iz maila i potvrdili bi svaku rezervaciju; dosljedno pravilu "akcije preko POST-a" |
+| 17 | Manage token se izdaje ponovno pri verifikaciji | u bazi su samo hashevi; prvi mail s linkom za upravljanje je `booked` |
 
 Nove odluke dodaj na kraj tablice.
 
