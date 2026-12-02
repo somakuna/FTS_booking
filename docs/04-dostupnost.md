@@ -57,7 +57,7 @@ Pacijent ne bira korisnika (vidi otvoreno pitanje u `13-odluke.md`). Kad je viš
 `MoveAppointment` radi isto, uz isključenje samog termina iz zauzetosti.
 
 ## Blagdani
-`php artisan holidays:sync {year}`:
+`php artisan holidays:sync {year?} {--next-year}` (bez argumenta: tekuća godina). Logika je u `App\Actions\Schedules\SyncHolidays`; isto poziva gumb "Uvezi blagdane za godinu" u adminu. Uvoze se samo službeni blagdani (`Holiday::TYPE_OFFICIAL`).
 - Yasumi provider `Croatia`, lokalizacija `hr_HR`.
 - Za svaki blagdan upsert `schedule_exceptions` (`user_id = null`, `location_id = null`, `type = closed`, `source = holiday`, `reason = naziv`).
 - Idempotentno (ključ: `source + date_from`). Ne dira ručne iznimke. Ako je blagdan ručno obrisan, ne vraća ga (pamti se u `deleted_at`).

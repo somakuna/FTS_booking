@@ -62,7 +62,7 @@ it('stores online booking pause dates as plain dates', function () {
     expect(DB::table('users')->where('id', $user->id)->value('online_booking_paused_until'))->toBe('2027-07-15')
         ->and($user->fresh()->online_booking_paused_from)->toBeInstanceOf(CarbonImmutable::class)
         ->and($user->fresh()->online_booking_paused_from->format('Y-m-d'))->toBe('2027-07-01')
-        ->and($user->fresh()->online_booking_paused_from->timezoneName)->toBe('Europe/Zagreb');
+        ->and($user->fresh()->online_booking_paused_from->format('H:i'))->toBe('00:00');
 });
 
 it('normalizes local times', function (string $input, string $expected) {

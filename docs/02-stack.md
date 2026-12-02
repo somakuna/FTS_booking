@@ -38,6 +38,7 @@ Ne dodavati nove pakete bez upisa u `docs/13-odluke.md`.
 ```
 app/
   Actions/Appointments/      CreateAppointment, MoveAppointment, CancelAppointment, MergePatients
+  Actions/Schedules/         SyncHolidays
   Enums/                     AppointmentStatus, AppointmentSource, ExceptionType, MailEvent, MailRecipient, FieldType
   Models/
   Services/

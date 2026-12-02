@@ -1,7 +1,7 @@
 # 03 — Model podataka
 
 Sve tablice imaju `id` i `timestamps`. (S) = `softDeletes`. (E) = šifrirano. Enumi su `VARCHAR`.
-Lokalni datumi i vremena rasporeda (`date`, `time`) idu kroz castove `App\Casts\LocalDate` (`Y-m-d`, `CarbonImmutable` u `Europe/Zagreb`) i `LocalTime` (`H:i:s`).
+Lokalni datumi i vremena rasporeda (`date`, `time`) idu kroz castove `App\Casts\LocalDate` (`Y-m-d`, `CarbonImmutable` u ponoć po UTC-u — kalendarski datum; s vremenom ga kombiniraj preko `format('Y-m-d')` u `Europe/Zagreb`) i `LocalTime` (`H:i:s`).
 Kolone s DB defaultom imaju isti default i u modelu (`$attributes`), da audit log ne bilježi lažne promjene.
 
 ## users (S)

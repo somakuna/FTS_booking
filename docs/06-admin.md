@@ -20,6 +20,14 @@ Pristup: `User::canAccessPanel()` → `is_active`. MFA opcionalna (korisnik je u
 - **Opće postavke**: pravila rezerviranja, globalni prekidač, podaci ustanove, rok čuvanja.
 - **Mail log**, **Audit log** (samo čitanje).
 
+### Implementirano (Faza 1)
+- URL-ovi: `/admin/lokacije`, `/usluge`, `/osoblje`, `/raspored`, `/iznimke`, `/opce-postavke`. Sve je u grupi navigacije "Postavke".
+- Zajednička sekcija za prekidač online naručivanja je `App\Filament\Schemas\OnlineBookingSection` (korisnik, lokacija, globalno).
+- Osoblje: nema akcije brisanja. Korisnik ne može sam sebe deaktivirati.
+- Raspored: tablica grupirana po korisniku; validacija preklapanja kroz `WorkSchedule::findOverlap()` (poruka navodi dan, vrijeme i lokaciju). Tjedna mreža je za kasnije.
+- Usluge: dodjela lokacija i osoblja (CheckboxList); prazna pravila prikazuju globalnu vrijednost kao placeholder.
+- Formati: datumi `d.m.Y.`, datum i vrijeme u `Europe/Zagreb` (`FilamentTimezone`). Polja lokalnog vremena (`TimePicker`) i datuma se ne pretvaraju između zona (`AppServiceProvider::configureFilament`).
+
 ## Ručni unos termina
 Forma:
 1. **Pacijent** — autocomplete preko `PatientSearch` (ime, prezime, telefon, email, datum rođenja); ili "Novi pacijent" inline. Pri kreiranju novog odmah se prikazuju mogući duplikati.

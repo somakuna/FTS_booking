@@ -8,7 +8,12 @@ use Illuminate\Contracts\Database\Eloquent\CastsAttributes;
 use Illuminate\Database\Eloquent\Model;
 
 /**
- * A calendar date without time ("Y-m-d"), interpreted in the booking timezone.
+ * A calendar date without time, stored as "Y-m-d".
+ *
+ * Returned as midnight in the app timezone (UTC) so Filament date pickers and
+ * date columns do not shift it by a day. It is a *local calendar date*: to get
+ * a moment in time, combine `->format('Y-m-d')` with a time in
+ * config('booking.timezone').
  *
  * Laravel's `date` cast stores "Y-m-d H:i:s", which breaks string comparisons
  * against DATE columns on SQLite; this cast always stores "Y-m-d".
@@ -23,7 +28,7 @@ class LocalDate implements CastsAttributes
             return null;
         }
 
-        return CarbonImmutable::createFromFormat('!Y-m-d', substr((string) $value, 0, 10), config('booking.timezone'));
+        return CarbonImmutable::createFromFormat('!Y-m-d', substr((string) $value, 0, 10), config('app.timezone'));
     }
 
     public function set(Model $model, string $key, mixed $value, array $attributes): ?string

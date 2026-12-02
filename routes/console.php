@@ -1,8 +1,8 @@
 <?php
 
-use Illuminate\Foundation\Inspiring;
-use Illuminate\Support\Facades\Artisan;
+use Illuminate\Support\Facades\Schedule;
 
-Artisan::command('inspire', function () {
-    $this->comment(Inspiring::quote());
-})->purpose('Display an inspiring quote');
+// docs/odrzavanje/02-cron-i-queue.md
+Schedule::command('holidays:sync --next-year')
+    ->yearlyOn(11, 1, '03:00')
+    ->timezone(config('booking.timezone'));

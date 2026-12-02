@@ -11,9 +11,9 @@ Označi `[x]` kad je stavka gotova i testirana. Redoslijed je bitan.
 ## Faza 1 — Osnovni podaci
 - [x] Migracije i modeli: users, locations, services (+ pivoti), work_schedules, schedule_exceptions
 - [x] Settings klase (`BookingSettings`, `ClinicSettings`)
-- [ ] Filament: Lokacije, Usluge, Osoblje, Raspored (s validacijom preklapanja), Iznimke, Opće postavke
-- [ ] `holidays:sync` + gumb u adminu
-- [ ] Activity log na svim modelima
+- [x] Filament: Lokacije, Usluge, Osoblje, Raspored (s validacijom preklapanja), Iznimke, Opće postavke
+- [x] `holidays:sync` + gumb u adminu
+- [x] Activity log na svim modelima (trait `LogsChanges`; novi modeli ga moraju koristiti)
 
 ## Faza 2 — Dostupnost
 - [ ] `IntervalSet` + testovi
