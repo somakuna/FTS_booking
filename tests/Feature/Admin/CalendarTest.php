@@ -64,8 +64,11 @@ it('marks the status in the corner (CSS class) and shows a legend', function () 
 
     expect($event['classNames'])->toBe('fts-status fts-status-booked');
 
-    $this->get('/admin/kalendar')->assertSee('fts-status-legend-mark fts-status-no_show', false)->assertSee('Nije došao');
-    $this->get('/admin/moj-kalendar')->assertSee('fts-status-legend-mark', false);
+    // Legend above the calendar (user request 03.12.2026.)
+    $this->get('/admin/kalendar')
+        ->assertSee('fts-status-legend-mark fts-status-no_show', false)->assertSee('Nije došao')
+        ->assertSeeInOrder(['fts-status-legend-mark', 'Widgets\AppointmentsCalendar'], false);
+    $this->get('/admin/moj-kalendar')->assertSeeInOrder(['fts-status-legend-mark', 'Widgets\MyCalendar'], false);
 });
 
 it('opens an appointment on click (event click enabled, url in the same tab)', function () {

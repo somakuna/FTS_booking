@@ -71,7 +71,7 @@ class LocationForm
                             ->tip('Boja lokacije u pregledima. Primjer: tirkizna za Centar, narančasta za Dubravu.')
                             ->label('Boja')
                             ->required()
-                            ->default('#0891b2'),
+                            ->default('#059669'),
                         TextInput::make('sort')
                             ->tip('Manji broj je ranije na popisima. Primjer: 0 za glavnu lokaciju, 10 za ostale.')
                             ->label('Redoslijed')

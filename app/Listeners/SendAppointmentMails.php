@@ -2,6 +2,7 @@
 
 namespace App\Listeners;
 
+use App\Actions\Appointments\NotifyStaffOfOnlineBooking;
 use App\Enums\Actor;
 use App\Enums\AppointmentStatus;
 use App\Enums\MailEvent;
@@ -12,12 +13,16 @@ use App\Services\Mail\AppointmentMailer;
 use Illuminate\Contracts\Events\ShouldHandleEventsAfterCommit;
 
 /**
- * Appointment events → mails (docs/08-emailovi.md → Događaji). Runs after
+ * Appointment events → mails (docs/08-emailovi.md → Događaji) and the staff
+ * bell for a verified online booking. Runs after
  * the transaction commits, so no mail goes out for a rolled-back booking.
  */
 class SendAppointmentMails implements ShouldHandleEventsAfterCommit
 {
-    public function __construct(private AppointmentMailer $mailer) {}
+    public function __construct(
+        private AppointmentMailer $mailer,
+        private NotifyStaffOfOnlineBooking $notifyStaff,
+    ) {}
 
     public function handleCreated(AppointmentCreated $event): void
     {
@@ -48,6 +53,7 @@ class SendAppointmentMails implements ShouldHandleEventsAfterCommit
             // Verified online booking
             $event->to === AppointmentStatus::Booked && $event->from === AppointmentStatus::PendingVerification => (function () use ($appointment, $staff) {
                 $this->mailer->toPatient(MailEvent::Booked, $appointment);
+                ($this->notifyStaff)($appointment);
 
                 if ($staff?->notify_new_booking) {
                     $this->mailer->toStaff(MailEvent::NewBookingStaff, $appointment, $staff);

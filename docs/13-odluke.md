@@ -26,6 +26,7 @@
 | 21 | Spominjanje osoblja u komentaru = Filament database notifications (zvonce), bez web pusha | zahtjev korisnika 03.12.2026.; bez novih paketa i vanjskih servisa; obavijest bez imena pacijenta i teksta komentara jer `notifications` nije šifrirana |
 | 22 | Online rezervacija ide djelatniku kod kojeg je pacijent već bio (ako je slobodan), inače najmanje zauzetom (`staff_assignment = previous_staff`) | zahtjev korisnika 03.12.2026.; kontinuitet skrbi; pacijent i dalje ne bira djelatnika |
 | 23 | `barryvdh/laravel-debugbar` kao dev paket; uključen samo kad je `APP_DEBUG=true` (`DEBUGBAR_ENABLED`), u testovima isključen, na produkciji se ne instalira (`composer install --no-dev`) | zahtjev korisnika 03.12.2026.; sprema podatke zahtjeva u `storage/debugbar` (može sadržavati dešifrirane podatke) pa ga lokalno koristiti samo s demo podacima |
+| 24 | Redovni backup radi Plesk (inkrementalno, udaljeno spremište, `.env` isključen); `spatie/laravel-backup` ostaje samo za ručni backup baze | zahtjev korisnika 03.12.2026.; jedan sustav backupa umjesto dva; ključevi ne smiju biti u istom backupu kao baza |
 
 Nove odluke dodaj na kraj tablice.
 

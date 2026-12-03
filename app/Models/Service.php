@@ -39,7 +39,7 @@ class Service extends Model
     protected $attributes = [
         'buffer_before_minutes' => 0,
         'buffer_after_minutes' => 0,
-        'color' => '#0891b2',
+        'color' => '#059669',
         'is_active' => true,
         'sort' => 0,
     ];

@@ -37,7 +37,7 @@ class AdminPanelProvider extends PanelProvider
             ])
             // Turquoise leaning to blue; light/dark/system switcher in the user menu.
             ->colors([
-                'primary' => Color::Cyan,
+                'primary' => Color::Emerald,
             ])
             ->darkMode()
             // No third-party avatar service (privacy, CSP).

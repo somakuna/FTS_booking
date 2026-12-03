@@ -3,7 +3,7 @@
 ## Tjedno (5 min)
 - [ ] Mail log: ima li `failed` u zadnjih 7 dana?
 - [ ] `php artisan queue:failed` — prazno?
-- [ ] Mail od `backup:monitor` — bez upozorenja?
+- [ ] Plesk backup — zadnji uspješan nije stariji od 1 dana, nema maila o grešci?
 
 ## Mjesečno (30 min)
 - [ ] `composer audit` — sigurnosne ranjivosti paketa.

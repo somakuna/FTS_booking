@@ -51,7 +51,7 @@ class UserForm
                             ->tip('Boja djelatnika u kalendaru. Primjer: crvena za Anu, zelena za Ivu.')
                             ->label('Boja u kalendaru')
                             ->required()
-                            ->default('#0891b2'),
+                            ->default('#059669'),
                         Toggle::make('is_active')
                             ->tip('Neaktivan korisnik se ne može prijaviti ni primati termine; podaci ostaju. Primjer: djelatnik koji je otišao.')
                             ->label('Aktivan')

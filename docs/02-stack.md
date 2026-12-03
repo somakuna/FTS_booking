@@ -12,7 +12,7 @@
 **Odabrane verzije (početak, 2026-12):** Laravel 13, Filament 5 (Livewire 4), Pest 5, PHPUnit 13, PHP 8.4 (lokalno `D:\xampp\php84`).
 Kalendar: `guava/calendar` ^3 (wrapper za vkurko/calendar, MIT; podržava Filament 5 / Laravel 13).
 Ostalo: laravel-ciphersweet 1.10, laravel-tags 4, laravel-activitylog 5, laravel-settings 3, laravel-backup 10, yasumi 2, laravel-cloudflare-turnstile 3 (`config/services.php` → `turnstile`).
-Admin tema: primarna boja `Color::Cyan` (tirkizna prema plavoj), svijetla/tamna/sustav prekidač u korisničkom izborniku. Javni booking koristi istu paletu.
+Admin tema: primarna boja `Color::Emerald` (smaragdna zelena; zahtjev korisnika 03.12.2026., prije cyan), svijetla/tamna/sustav prekidač u korisničkom izborniku. Javni booking koristi istu paletu.
 Testovi koriste fiksni ključ samo za testove (`phpunit.xml`; `random` provider ne radi s `EncryptedRow`, jer svaki poziv daje novi ključ) i brzi hash blind indexa (`BLIND_INDEX_FAST=true`). Lokalni i produkcijski ključ su u `.env`.
 Hrvatski prijevodi koji nedostaju u Filamentu su u `lang/vendor/<namespace>/hr` (spajaju se s Filamentovima); `FilamentTranslationsTest` pada ako nakon nadogradnje Filamenta neki string nema prijevod.
 Admin ima vlastitu Filament temu `resources/css/filament/admin/theme.css` (uključuje CSS kalendara), gradi se s `npm run build`; testovi rade bez builda (`withoutVite()`).

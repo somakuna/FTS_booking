@@ -16,28 +16,30 @@ Pravila:
 - **CIPHERSWEET_KEY:** generiraj novi (`ciphersweet:generate-key`), pokreni re-enkripciju paketa (`ciphersweet:encrypt` za model `App\Models\Patient` s novim ključem — točnu sintaksu provjeri u README paketa za instaliranu verziju), zatim zamijeni ključ u `.env`. Prije toga obavezno backup. Rotirati samo kod sumnje na kompromitaciju.
 
 ## Backup
-Dva neovisna sloja:
-1. **`spatie/laravel-backup`** — dnevno u 02:00 samo baza (`--only-db`), arhiva šifrirana AES-256 (`BACKUP_ARCHIVE_PASSWORD`) i provjerena nakon izrade, na udaljeni S3-kompatibilni disk u EU (drugi server ili storage provider) + lokalno. Zakazano samo kad je `APP_ENV=production`.
-   Zadržavanje: svi backupi 7 dana, zatim jedan tjedno 4 tjedna i jedan mjesečno 6 mjeseci; najviše 5000 MB.
-   Mail ide samo kad nešto ne valja: neuspjeli backup/čišćenje ili `backup:monitor` (08:00) nađe backup stariji od 1 dana ili prevelik.
-   Dump ne sadrži tablice `sessions`, `cache`, `cache_locks` (ne trebaju za restore, a sesije sadrže IP adrese).
+Odluka 24: backupe radi **Plesk** (inkrementalno), aplikacija ih ne zakazuje.
 
-   `.env`:
-   ```
-   BACKUP_ARCHIVE_PASSWORD=…          # u password manager, nikad u backup
-   BACKUP_DISKS=backup_remote,local   # udaljeni disk prvi; ako jedan ne radi, ostali se ipak pišu
-   BACKUP_NOTIFICATION_EMAIL=…        # adresa koju netko čita
-   DB_DUMP_BINARY_PATH=               # samo ako mysqldump nije na PATH-u
-   ```
-   Disk `backup_remote` dodaje se u `config/filesystems.php` kad bude poznat provider (S3-kompatibilan: endpoint, bucket, ključevi u `.env`). Ručno: `$PHP artisan backup:run --only-db`, popis: `$PHP artisan backup:list`.
-2. **Plesk backup** — tjedno, cijela pretplata (datoteke + baza), na udaljeni FTP/S3 repozitorij.
+**Plesk → Backup Manager → Schedule:**
+- dnevno inkrementalni, tjedno puni backup cijele pretplate (datoteke + baza);
+- spremište: udaljeno (FTP/S3/…) u EU, ne samo na istom serveru;
+- zadržavanje: barem 4 tjedna punih backupa;
+- obavijest mailom kad backup ne uspije;
+- **isključi `.env` iz backupa** (Backup Settings → *Exclude specific files from backup*: `httpdocs/.env`). Tako ključevi nikad nisu u istom backupu kao baza. Kod restorea `.env` se slaže ponovno iz password managera.
+
+Ostaje i ručni backup samo baze (`spatie/laravel-backup`), npr. prije migracije koja mijenja `patients` ili `appointments`:
+```bash
+$PHP artisan backup:run --only-db    # šifrirana zip arhiva u storage/app/private/fts-booking/
+$PHP artisan backup:list
+```
+Arhiva je AES-256 (`BACKUP_ARCHIVE_PASSWORD`, u password manager), provjerena nakon izrade, bez tablica `sessions`, `cache`, `cache_locks`. `DB_DUMP_BINARY_PATH` samo ako `mysqldump` nije na PATH-u.
 
 Datoteke aplikacije su u Gitu; nema uploada, pa je baza jedini nenadomjestivi podatak (uz ključeve).
 
 ## Restore
 ```bash
-# 1. Preuzmi arhivu s udaljenog diska, raspakiraj (lozinka = BACKUP_ARCHIVE_PASSWORD).
-#    Arhiva je AES-256: obični `unzip` je ne zna otvoriti, koristi 7-Zip.
+# 1a. Plesk backup: Backup Manager → odaberi backup → Restore → samo baza (ili cijela pretplata).
+#     Nakon restorea pretplate vrati .env iz password managera (nije u backupu).
+# 1b. Ručni backup aplikacije: raspakiraj (lozinka = BACKUP_ARCHIVE_PASSWORD).
+#     Arhiva je AES-256: obični `unzip` je ne zna otvoriti, koristi 7-Zip.
 7z x -p"$BACKUP_ARCHIVE_PASSWORD" 2026-12-01-02-00-00.zip
 # 2. Stavi aplikaciju u maintenance
 $PHP artisan down

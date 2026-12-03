@@ -24,18 +24,18 @@ class Calendar extends Page
 
     protected static ?string $slug = 'kalendar';
 
-    protected function getHeaderWidgets(): array
+    protected function getFooterWidgets(): array
     {
         return [AppointmentsCalendar::class];
     }
 
-    /** Legend of the status marks shown in the corner of each event. */
+    /** Legend of the status marks (above the calendar, which is a footer widget). */
     public function content(Schema $schema): Schema
     {
         return $schema->components([View::make('filament.calendar.legend')]);
     }
 
-    public function getHeaderWidgetsColumns(): int|array
+    public function getFooterWidgetsColumns(): int|array
     {
         return 1;
     }

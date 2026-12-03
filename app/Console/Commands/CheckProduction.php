@@ -19,7 +19,7 @@ use Illuminate\Support\Str;
  * (keys, passwords, addresses). Exit code 1 when anything critical fails.
  */
 #[Signature('app:check-production')]
-#[Description('Provjerava produkcijske postavke (debug, HTTPS, ključevi, mail, Turnstile, backup, queue)')]
+#[Description('Provjerava produkcijske postavke (debug, HTTPS, ključevi, mail, Turnstile, queue)')]
 class CheckProduction extends Command
 {
     private const OK = 'ok';
@@ -125,29 +125,13 @@ class CheckProduction extends Command
         );
     }
 
+    /** Regular backups are Plesk's (decision 24); this is only for a manual backup:run. */
     private function backup(): void
     {
-        $disks = (array) config('backup.backup.destination.disks');
-
-        $this->check('Lozinka arhive backupa', filled(config('backup.backup.password')), 'Postavi BACKUP_ARCHIVE_PASSWORD (i spremi je u password manager).');
         $this->check(
-            'Backup na udaljenom disku',
-            collect($disks)->contains(fn ($disk) => $disk !== 'local'),
-            'BACKUP_DISKS mora sadržavati udaljeni disk (vidi odrzavanje/04-backup-i-kljucevi.md).',
-        );
-
-        $undefined = collect($disks)->reject(fn ($disk) => is_array(config("filesystems.disks.{$disk}")));
-        $this->check(
-            'Diskovi backupa postoje',
-            $undefined->isEmpty(),
-            'Nedefinirani disk u config/filesystems.php: '.$undefined->implode(', '),
-        );
-
-        $to = (string) config('backup.notifications.mail.to');
-        $this->check(
-            'Adresa za upozorenja backupa',
-            ! $this->isPlaceholderEmail($to) && $to !== config('mail.from.address'),
-            'Postavi BACKUP_NOTIFICATION_EMAIL na adresu koju netko čita.',
+            'Lozinka za ručni backup',
+            filled(config('backup.backup.password')),
+            'Postavi BACKUP_ARCHIVE_PASSWORD (i spremi je u password manager); bez nje backup:run radi nešifriranu arhivu.',
             self::WARN,
         );
     }

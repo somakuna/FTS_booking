@@ -12,7 +12,7 @@
             <td align="center">
                 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:600px;background:#ffffff;border-radius:12px;overflow:hidden;">
                     <tr>
-                        <td style="background:#0e7490;padding:20px 28px;color:#ffffff;font-size:18px;font-weight:600;">
+                        <td style="background:#047857;padding:20px 28px;color:#ffffff;font-size:18px;font-weight:600;">
                             @if ($clinic->logo_path)
                                 <img src="{{ \Illuminate\Support\Facades\Storage::disk('public')->url($clinic->logo_path) }}" alt="{{ $clinic->name }}" style="max-height:48px;display:block;">
                             @else
@@ -23,7 +23,7 @@
                     <tr>
                         <td style="padding:28px;font-size:15px;line-height:1.6;">
                             <style>
-                                a { color: #0e7490; }
+                                a { color: #047857; }
                                 table.markdown td, table.markdown th { padding: 4px 8px; border-bottom: 1px solid #e2e8f0; text-align: left; }
                             </style>
                             {{ $body }}

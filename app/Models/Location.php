@@ -35,7 +35,7 @@ class Location extends Model
 
     /** DB defaults, mirrored so new models know them. */
     protected $attributes = [
-        'color' => '#0891b2',
+        'color' => '#059669',
         'is_active' => true,
         'sort' => 0,
     ];

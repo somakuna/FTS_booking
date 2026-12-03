@@ -114,7 +114,7 @@ class AppointmentsCalendar extends CalendarWidget
         return $this->staffQuery()->get()
             ->map(fn (User $user) => CalendarResource::make($user->id)
                 ->title($user->name)
-                ->eventBackgroundColor($user->color ?? '#0891b2'));
+                ->eventBackgroundColor($user->color ?? '#059669'));
     }
 
     /**
@@ -164,7 +164,7 @@ class AppointmentsCalendar extends CalendarWidget
     {
         $movable = in_array($a->status, [AppointmentStatus::Booked, AppointmentStatus::PatientConfirmed], true);
         $faded = in_array($a->status, [AppointmentStatus::Cancelled, AppointmentStatus::Expired, AppointmentStatus::NoShow], true);
-        $color = ($this->colorBy === 'service' ? $a->service?->color : $a->user?->color) ?? '#0891b2';
+        $color = ($this->colorBy === 'service' ? $a->service?->color : $a->user?->color) ?? '#059669';
         $patient = $a->patient;
         $name = $patient?->isAnonymized() || ! $patient
             ? 'Pacijent'

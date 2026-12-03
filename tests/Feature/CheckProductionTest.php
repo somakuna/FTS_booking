@@ -20,9 +20,6 @@ function productionConfig(): void
         'services.turnstile.key' => '0x4AAAAAAAreal-site',
         'services.turnstile.secret' => '0x4AAAAAAAreal-secret-value',
         'backup.backup.password' => 'tajna-lozinka-arhive',
-        'backup.backup.destination.disks' => ['backup_remote', 'local'],
-        'filesystems.disks.backup_remote' => ['driver' => 's3'],
-        'backup.notifications.mail.to' => 'it@ustanova.hr',
         'queue.default' => 'database',
     ]);
 }
@@ -42,7 +39,6 @@ it('passes with production settings and prints no secret values', function () {
         ->doesntExpectOutputToContain('GREŠKA')
         ->doesntExpectOutputToContain('tajna-lozinka-arhive')
         ->doesntExpectOutputToContain('real-secret-value')
-        ->doesntExpectOutputToContain('it@ustanova.hr')
         ->assertSuccessful();
 });
 
@@ -61,9 +57,6 @@ it('fails on development settings', function (string $key, mixed $value, string 
     'mail log' => ['mail.default', 'log', 'MAIL_MAILER'],
     'example sender' => ['mail.from.address', 'noreply@example.com', 'MAIL_FROM_ADDRESS'],
     'turnstile test key' => ['services.turnstile.key', '1x00000000000000000000AA', 'TURNSTILE'],
-    'no archive password' => ['backup.backup.password', null, 'BACKUP_ARCHIVE_PASSWORD'],
-    'only local backup' => ['backup.backup.destination.disks', ['local'], 'BACKUP_DISKS'],
-    'missing disk' => ['backup.backup.destination.disks', ['nepostojeci'], 'Nedefinirani disk'],
 ]);
 
 it('fails when queued jobs wait too long', function () {
@@ -79,17 +72,23 @@ it('fails when queued jobs wait too long', function () {
         ->assertFailed();
 });
 
-it('schedules a daily database backup in production only', function () {
-    $commands = fn () => collect(app(Schedule::class)->events())
-        ->filter(fn ($event) => str_contains((string) $event->command, 'backup:'))
-        ->filter(fn ($event) => $event->runsInEnvironment(app()->environment()))
-        ->map(fn ($event) => preg_replace('/^.*artisan.? /', '', (string) $event->command))
-        ->values()->all();
-
-    expect($commands())->toBe([]);
-
+it('schedules no backup: Plesk does it (decision 24)', function () {
     app()['env'] = 'production';
-    expect($commands())->toBe(['backup:clean', 'backup:run --only-db', 'backup:monitor']);
+
+    $backups = collect(app(Schedule::class)->events())
+        ->filter(fn ($event) => str_contains((string) $event->command, 'backup:'));
+
+    expect($backups)->toBeEmpty();
+});
+
+it('only warns about a missing archive password (manual backups only)', function () {
+    productionConfig();
+    User::factory()->create();
+    config(['backup.backup.password' => null]);
+
+    $this->artisan('app:check-production')
+        ->expectsOutputToContain('BACKUP_ARCHIVE_PASSWORD')
+        ->assertSuccessful();
 });
 
 it('leaves sessions and cache out of the database dump', function () {

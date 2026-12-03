@@ -59,12 +59,12 @@ it('stores the MFA secret encrypted', function () {
         ->and($user->fresh()->getAppAuthenticationSecret())->toBe('JBSWY3DPEHPK3PXP');
 });
 
-it('offers light and dark theme with a cyan primary colour', function () {
+it('offers light and dark theme with an emerald primary colour (user request 03.12.2026.)', function () {
     $panel = Filament\Facades\Filament::getPanel('admin');
 
     expect($panel->hasDarkMode())->toBeTrue()
         ->and($panel->hasDarkModeForced())->toBeFalse()
-        ->and($panel->getColors()['primary'])->toBe(Color::Cyan);
+        ->and($panel->getColors()['primary'])->toBe(Color::Emerald);
 });
 
 it('orders the settings menu by how often it is used (user request 03.12.2026.)', function () {

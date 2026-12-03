@@ -223,6 +223,36 @@ describe('events → mails', function () {
             && str_contains($m->htmlBody, $created->appointment->fresh()->manageUrl()));
     });
 
+    it('rings the bell of the assigned staff member once the online booking is verified, without patient data', function () {
+        $this->ana->update(['notify_new_booking' => false]); // the bell does not depend on the mail toggle
+        $created = app(BookOnline::class)($this->service, $this->location, CarbonImmutable::parse('2027-03-01 09:00', 'Europe/Zagreb'), [
+            'first_name' => 'Marko', 'last_name' => 'Horvat', 'email' => 'novi@example.com', 'phone' => '091 111 222', 'date_of_birth' => '04.05.1980.',
+        ]);
+
+        expect($this->ana->notifications()->count())->toBe(0);
+
+        app(VerifyAppointment::class)($created->appointment);
+
+        $notification = $this->ana->notifications()->sole();
+        $data = json_encode($notification->data, JSON_UNESCAPED_UNICODE);
+
+        expect($notification->data['title'])->toBe('Nova online rezervacija')
+            ->and($data)->toContain('01.03.2027. 09:00')
+            ->toContain(str_replace('/', '\/', '/admin/termini/'.$created->appointment->id))
+            ->not->toContain('Marko')->not->toContain('Horvat')->not->toContain('novi@example.com')
+            ->and(loggedEvents())->not->toContain(MailEvent::NewBookingStaff);
+    });
+
+    it('rings no bell for bookings made by staff', function () {
+        app(CreateAppointment::class)(
+            patient: $this->patient, service: $this->service, location: $this->location,
+            start: CarbonImmutable::parse('2027-03-01 10:00', 'Europe/Zagreb'),
+            source: AppointmentSource::Phone, user: $this->ana,
+        );
+
+        expect($this->ana->notifications()->count())->toBe(0);
+    });
+
     it('sends nothing for a rolled-back online booking', function () {
         Appointment::factory()->at('2027-03-01 09:00', $this->service)->create(['user_id' => $this->ana->id, 'location_id' => $this->location->id]);
 

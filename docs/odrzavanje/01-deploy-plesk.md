@@ -56,9 +56,7 @@ MAIL_FROM_ADDRESS=noreply@DOMENA
 MAIL_FROM_NAME="Farmakoterapijsko savjetovalište"
 CIPHERSWEET_KEY=…
 TURNSTILE_SITE_KEY=… TURNSTILE_SECRET_KEY=…
-BACKUP_ARCHIVE_PASSWORD=…
-BACKUP_DISKS=backup_remote,local
-BACKUP_NOTIFICATION_EMAIL=…
+BACKUP_ARCHIVE_PASSWORD=…   # samo za ručni backup:run; redovni backup radi Plesk
 ```
 `APP_TIMEZONE=UTC` je namjerno — prikaz i logika rasporeda koriste `Europe/Zagreb` eksplicitno.
 
@@ -92,4 +90,4 @@ Svaki produkcijski deploy taggiraj (`v1.2.0`).
 Vlasnik je korisnik domene (Plesk). `storage/` i `bootstrap/cache/` moraju biti zapisivi. Nakon ručnih naredbi kao root: `chown -R KORISNIK:psacln storage bootstrap/cache`.
 
 ## Završna provjera
-`$PHP artisan app:check-production` provjerava: `APP_ENV`, `APP_DEBUG`, HTTPS u `APP_URL`, `SESSION_SECURE_COOKIE`, razinu logiranja, dev pakete (Debugbar), keširanu konfiguraciju, `APP_KEY` i `CIPHERSWEET_KEY`, da se mail stvarno šalje i s prave adrese, prave (ne testne) Turnstile ključeve, lozinku i udaljeni disk backupa, adresu za upozorenja backupa, da queue nije zaglavljen, aktivnog korisnika i blagdane za tekuću godinu. Ispisuje samo je li nešto postavljeno, nikad vrijednosti. Izlazni kod 1 ako postoji ijedna GREŠKA.
+`$PHP artisan app:check-production` provjerava: `APP_ENV`, `APP_DEBUG`, HTTPS u `APP_URL`, `SESSION_SECURE_COOKIE`, razinu logiranja, dev pakete (Debugbar), keširanu konfiguraciju, `APP_KEY` i `CIPHERSWEET_KEY`, da se mail stvarno šalje i s prave adrese, prave (ne testne) Turnstile ključeve, lozinku za ručni backup, da queue nije zaglavljen, aktivnog korisnika i blagdane za tekuću godinu. Ispisuje samo je li nešto postavljeno, nikad vrijednosti. Izlazni kod 1 ako postoji ijedna GREŠKA.

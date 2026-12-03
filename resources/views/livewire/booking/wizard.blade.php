@@ -1,7 +1,7 @@
 <div class="space-y-6">
-    @php($btn = 'inline-flex items-center justify-center rounded-lg px-4 py-2 text-sm font-medium focus:outline-none focus-visible:ring-2 focus-visible:ring-cyan-500 focus-visible:ring-offset-2 dark:focus-visible:ring-offset-slate-950')
+    @php($btn = 'inline-flex items-center justify-center rounded-lg px-4 py-2 text-sm font-medium focus:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500 focus-visible:ring-offset-2 dark:focus-visible:ring-offset-slate-950')
     @php($card = 'rounded-xl border border-slate-200 bg-white p-4 shadow-sm dark:border-slate-800 dark:bg-slate-900')
-    @php($input = 'mt-1 block w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm shadow-sm focus:border-cyan-600 focus:outline-none focus:ring-1 focus:ring-cyan-600 dark:border-slate-700 dark:bg-slate-950')
+    @php($input = 'mt-1 block w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm shadow-sm focus:border-emerald-600 focus:outline-none focus:ring-1 focus:ring-emerald-600 dark:border-slate-700 dark:bg-slate-950')
 
     @if (! $this->isOpen())
         <div class="{{ $card }}">
@@ -28,20 +28,20 @@
 
                             @if ($number < $step)
                                 <button type="button" wire:click="goToStep({{ $number }})" title="{{ __('booking.change_step', ['step' => $label]) }}"
-                                        class="inline-flex items-center gap-2 rounded-full border border-cyan-200 bg-cyan-50 py-1 pl-1 pr-3 text-left text-sm text-cyan-950 transition hover:border-cyan-500 hover:bg-cyan-100 focus:outline-none focus-visible:ring-2 focus-visible:ring-cyan-500">
-                                    <span class="flex size-6 shrink-0 items-center justify-center rounded-full bg-cyan-700 text-white" aria-hidden="true">
+                                        class="inline-flex items-center gap-2 rounded-full border border-emerald-200 bg-emerald-50 py-1 pl-1 pr-3 text-left text-sm text-emerald-950 transition hover:border-emerald-500 hover:bg-emerald-100 focus:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500">
+                                    <span class="flex size-6 shrink-0 items-center justify-center rounded-full bg-emerald-700 text-white" aria-hidden="true">
                                         <svg class="size-3.5" viewBox="0 0 20 20" fill="currentColor"><path fill-rule="evenodd" d="M16.7 5.3a1 1 0 0 1 0 1.4l-8 8a1 1 0 0 1-1.4 0l-4-4a1 1 0 1 1 1.4-1.4L8 12.6l7.3-7.3a1 1 0 0 1 1.4 0Z" clip-rule="evenodd"/></svg>
                                     </span>
                                     <span class="flex flex-col leading-tight">
-                                        <span class="text-xs text-cyan-700">{{ $label }}</span>
+                                        <span class="text-xs text-emerald-700">{{ $label }}</span>
                                         @if ($summary[$number])
                                             <span class="font-medium">{{ $summary[$number] }}</span>
                                         @endif
                                     </span>
                                 </button>
                             @elseif ($number === $step)
-                                <span aria-current="step" class="inline-flex items-center gap-2 rounded-full bg-cyan-700 py-1 pl-1 pr-3 text-sm font-medium text-white shadow-sm">
-                                    <span class="flex size-6 shrink-0 items-center justify-center rounded-full bg-white text-cyan-800">{{ $number }}</span>
+                                <span aria-current="step" class="inline-flex items-center gap-2 rounded-full bg-emerald-700 py-1 pl-1 pr-3 text-sm font-medium text-white shadow-sm">
+                                    <span class="flex size-6 shrink-0 items-center justify-center rounded-full bg-white text-emerald-800">{{ $number }}</span>
                                     {{ $label }}
                                 </span>
                             @else
@@ -57,7 +57,7 @@
         @endif
 
         @if ($step > 1 && $step < 6)
-            <button type="button" wire:click="back" class="text-sm text-cyan-700 hover:underline dark:text-cyan-300">← {{ __('booking.back') }}</button>
+            <button type="button" wire:click="back" class="text-sm text-emerald-700 hover:underline dark:text-emerald-300">← {{ __('booking.back') }}</button>
         @endif
 
         @if ($notice)
@@ -70,7 +70,7 @@
             <div class="grid gap-3 sm:grid-cols-2">
                 @forelse ($this->locations as $location)
                     @if ($this->locationOpen($location))
-                        <button type="button" wire:click="chooseLocation({{ $location->id }})" class="{{ $card }} text-left transition hover:border-cyan-500 focus:outline-none focus-visible:ring-2 focus-visible:ring-cyan-500">
+                        <button type="button" wire:click="chooseLocation({{ $location->id }})" class="{{ $card }} text-left transition hover:border-emerald-500 focus:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500">
                             <span class="block font-semibold">{{ $location->name }}</span>
                             @if ($location->address)
                                 <span class="mt-1 block text-sm text-slate-600 dark:text-slate-300">{{ $location->address }}</span>
@@ -94,7 +94,7 @@
             <p class="text-sm text-slate-600 dark:text-slate-300">{{ $this->location?->name }}</p>
             <div class="grid gap-3">
                 @forelse ($this->services as $service)
-                    <button type="button" wire:click="chooseService({{ $service->id }})" class="{{ $card }} text-left transition hover:border-cyan-500 focus:outline-none focus-visible:ring-2 focus-visible:ring-cyan-500">
+                    <button type="button" wire:click="chooseService({{ $service->id }})" class="{{ $card }} text-left transition hover:border-emerald-500 focus:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500">
                         <span class="flex items-baseline justify-between gap-4">
                             <span class="font-semibold">{{ $service->name }}</span>
                             <span class="shrink-0 text-sm text-slate-500">{{ __('booking.service.duration', ['minutes' => $service->duration_minutes]) }}</span>
@@ -133,7 +133,7 @@
                                 @foreach ($week as $day)
                                     <td class="p-0.5">
                                         @if ($day['inMonth'] && $day['available'])
-                                            <button type="button" wire:click="chooseDate('{{ $day['date'] }}')" class="w-full rounded-lg bg-cyan-50 py-2 font-semibold text-cyan-800 hover:bg-cyan-600 hover:text-white focus:outline-none focus-visible:ring-2 focus-visible:ring-cyan-500 dark:bg-cyan-950 dark:text-cyan-200" aria-label="{{ \Carbon\CarbonImmutable::parse($day['date'])->format('d.m.Y.') }}">{{ $day['day'] }}</button>
+                                            <button type="button" wire:click="chooseDate('{{ $day['date'] }}')" class="w-full rounded-lg bg-emerald-50 py-2 font-semibold text-emerald-800 hover:bg-emerald-600 hover:text-white focus:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500 dark:bg-emerald-950 dark:text-emerald-200" aria-label="{{ \Carbon\CarbonImmutable::parse($day['date'])->format('d.m.Y.') }}">{{ $day['day'] }}</button>
                                         @elseif ($day['inMonth'])
                                             <span class="block py-2 text-slate-300 dark:text-slate-700">{{ $day['day'] }}</span>
                                         @endif
@@ -155,7 +155,7 @@
             <p class="text-sm text-slate-600 dark:text-slate-300">{{ $this->dayTitle() }} · {{ $this->service?->name }} · {{ $this->location?->name }}</p>
             <div class="grid grid-cols-3 gap-2 sm:grid-cols-5">
                 @forelse ($this->times as $time)
-                    <button type="button" wire:click="chooseTime('{{ $time }}')" class="{{ $btn }} border border-cyan-200 bg-white text-cyan-800 hover:bg-cyan-600 hover:text-white dark:border-cyan-900 dark:bg-slate-900 dark:text-cyan-200">{{ $time }}</button>
+                    <button type="button" wire:click="chooseTime('{{ $time }}')" class="{{ $btn }} border border-emerald-200 bg-white text-emerald-800 hover:bg-emerald-600 hover:text-white dark:border-emerald-900 dark:bg-slate-900 dark:text-emerald-200">{{ $time }}</button>
                 @empty
                     <p class="col-span-full text-slate-600 dark:text-slate-300">{{ __('booking.time.none') }}</p>
                 @endforelse
@@ -165,7 +165,7 @@
         {{-- 5. Details --}}
         @if ($step === 5)
             <h1 class="text-2xl font-semibold">{{ __('booking.details.heading') }}</h1>
-            <p class="rounded-lg bg-cyan-50 p-3 text-sm text-cyan-900 dark:bg-cyan-950 dark:text-cyan-100">
+            <p class="rounded-lg bg-emerald-50 p-3 text-sm text-emerald-900 dark:bg-emerald-950 dark:text-emerald-100">
                 {{ __('booking.details.summary', ['service' => $this->service?->name, 'location' => $this->location?->name, 'date' => $this->dateLabel(), 'time' => $time]) }}
             </p>
 
@@ -204,7 +204,7 @@
                         @switch($field->type)
                             @case(\App\Enums\FieldType::Checkbox)
                                 <label class="flex items-start gap-2">
-                                    <input type="checkbox" wire:model="{{ $name }}" class="mt-0.5 rounded border-slate-300 text-cyan-600">
+                                    <input type="checkbox" wire:model="{{ $name }}" class="mt-0.5 rounded border-slate-300 text-emerald-600">
                                     <span>{{ $field->label }}@if ($field->is_required) *@endif</span>
                                 </label>
                                 @break
@@ -228,7 +228,7 @@
                                     <legend class="font-medium">{{ $field->label }}@if ($field->is_required) *@endif</legend>
                                     <div class="mt-1 flex flex-wrap gap-4">
                                         @foreach ($field->options ?? [] as $option)
-                                            <label class="flex items-center gap-2"><input type="radio" wire:model="{{ $name }}" value="{{ $option }}" class="text-cyan-600"> {{ $option }}</label>
+                                            <label class="flex items-center gap-2"><input type="radio" wire:model="{{ $name }}" value="{{ $option }}" class="text-emerald-600"> {{ $option }}</label>
                                         @endforeach
                                     </div>
                                 </fieldset>
@@ -256,11 +256,11 @@
                 </div>
 
                 <label class="flex items-start gap-2 text-sm">
-                    <input type="checkbox" wire:model="consent" class="mt-0.5 rounded border-slate-300 text-cyan-600" required>
+                    <input type="checkbox" wire:model="consent" class="mt-0.5 rounded border-slate-300 text-emerald-600" required>
                     <span>
                         {{ __('booking.details.consent') }}
                         @if ($privacy = $this->clinic()->privacy_policy_url)
-                            <a href="{{ $privacy }}" target="_blank" rel="noopener" class="text-cyan-700 underline dark:text-cyan-300">{{ __('booking.details.privacy_policy') }}</a>
+                            <a href="{{ $privacy }}" target="_blank" rel="noopener" class="text-emerald-700 underline dark:text-emerald-300">{{ __('booking.details.privacy_policy') }}</a>
                         @endif
                     </span>
                 </label>
@@ -271,7 +271,7 @@
                     @error('turnstile') <span class="block text-xs text-red-600">{{ $message }}</span> @enderror
                 @endif
 
-                <button type="submit" wire:loading.attr="disabled" class="{{ $btn }} w-full bg-cyan-700 text-white hover:bg-cyan-800 disabled:opacity-60 sm:w-auto">
+                <button type="submit" wire:loading.attr="disabled" class="{{ $btn }} w-full bg-emerald-700 text-white hover:bg-emerald-800 disabled:opacity-60 sm:w-auto">
                     {{ __('booking.details.submit') }}
                 </button>
             </form>

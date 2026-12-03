@@ -38,7 +38,7 @@ class User extends Authenticatable implements FilamentUser, HasAppAuthentication
 
     /** DB defaults, mirrored so new models know them. */
     protected $attributes = [
-        'color' => '#0891b2',
+        'color' => '#059669',
         'is_active' => true,
         'notify_new_booking' => true,
         'notify_cancellation' => true,

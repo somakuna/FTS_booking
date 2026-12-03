@@ -1,7 +1,7 @@
 @php
     $tz = config('booking.timezone');
     $card = 'rounded-xl border border-slate-200 bg-white p-6 shadow-sm dark:border-slate-800 dark:bg-slate-900';
-    $btn = 'inline-flex items-center justify-center rounded-lg px-4 py-2 text-sm font-medium focus:outline-none focus-visible:ring-2 focus-visible:ring-cyan-500';
+    $btn = 'inline-flex items-center justify-center rounded-lg px-4 py-2 text-sm font-medium focus:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500';
     $phone = $appointment?->location?->phone ?: app(\App\Settings\ClinicSettings::class)->phone;
 @endphp
 
@@ -21,7 +21,7 @@
                 @case('expired')
                     <h1 class="text-2xl font-semibold">{{ __('booking.link.expired') }}</h1>
                     <p class="mt-2 text-slate-600 dark:text-slate-300">{{ __('booking.link.expired_text') }}</p>
-                    <a href="{{ route('booking') }}" class="{{ $btn }} mt-4 bg-cyan-700 text-white hover:bg-cyan-800">{{ __('booking.link.book_again') }}</a>
+                    <a href="{{ route('booking') }}" class="{{ $btn }} mt-4 bg-emerald-700 text-white hover:bg-emerald-800">{{ __('booking.link.book_again') }}</a>
                     @break
 
                 @case('already-verified')
@@ -31,7 +31,7 @@
 
                 @case('past')
                     <h1 class="text-2xl font-semibold">{{ __('booking.link.past') }}</h1>
-                    <a href="{{ route('booking') }}" class="{{ $btn }} mt-4 bg-cyan-700 text-white hover:bg-cyan-800">{{ __('booking.link.book_again') }}</a>
+                    <a href="{{ route('booking') }}" class="{{ $btn }} mt-4 bg-emerald-700 text-white hover:bg-emerald-800">{{ __('booking.link.book_again') }}</a>
                     @break
 
                 @default
@@ -49,7 +49,7 @@
                         <dd>
                             {{ $appointment->location?->name }}
                             @if ($appointment->location?->address)<br><span class="text-slate-600 dark:text-slate-300">{{ $appointment->location->address }}</span>@endif
-                            @if ($appointment->location?->map_url)<br><a href="{{ $appointment->location->map_url }}" target="_blank" rel="noopener noreferrer" class="text-cyan-700 underline dark:text-cyan-300">{{ __('booking.manage.map') }}</a>@endif
+                            @if ($appointment->location?->map_url)<br><a href="{{ $appointment->location->map_url }}" target="_blank" rel="noopener noreferrer" class="text-emerald-700 underline dark:text-emerald-300">{{ __('booking.manage.map') }}</a>@endif
                         </dd>
                         @if ($state === 'manage')
                             <dt class="text-slate-500">{{ __('booking.manage.status') }}</dt>
@@ -69,14 +69,14 @@
                     @if ($state === 'verify')
                         <form method="POST" action="{{ route('appointment.verify', $token) }}" class="mt-6">
                             @csrf
-                            <button type="submit" class="{{ $btn }} bg-cyan-700 text-white hover:bg-cyan-800">{{ __('booking.link.verify_button') }}</button>
+                            <button type="submit" class="{{ $btn }} bg-emerald-700 text-white hover:bg-emerald-800">{{ __('booking.link.verify_button') }}</button>
                         </form>
                     @else
                         <div class="mt-6 flex flex-wrap gap-3">
                             @if ($canConfirm)
                                 <form method="POST" action="{{ route('appointment.confirm', $token) }}">
                                     @csrf
-                                    <button type="submit" class="{{ $btn }} bg-cyan-700 text-white hover:bg-cyan-800">{{ __('booking.manage.confirm_button') }}</button>
+                                    <button type="submit" class="{{ $btn }} bg-emerald-700 text-white hover:bg-emerald-800">{{ __('booking.manage.confirm_button') }}</button>
                                 </form>
                             @endif
                             @if ($canCancel)

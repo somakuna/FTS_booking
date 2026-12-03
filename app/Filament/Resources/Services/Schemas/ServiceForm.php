@@ -147,7 +147,7 @@ class ServiceForm
                             ->tip('Boja usluge u kalendaru kad se boja po usluzi. Primjer: plava za prvi pregled.')
                             ->label('Boja')
                             ->required()
-                            ->default('#0891b2'),
+                            ->default('#059669'),
                         TextInput::make('sort')
                             ->tip('Redoslijed na javnoj stranici, manji broj ide prvi. Primjer: 0.')
                             ->label('Redoslijed')

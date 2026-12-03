@@ -7,9 +7,9 @@
     <style>
         * { box-sizing: border-box; }
         body { font: 12px/1.4 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; color: #111; margin: 24px; }
-        header { display: flex; justify-content: space-between; align-items: baseline; border-bottom: 2px solid #0e7490; margin-bottom: 12px; }
+        header { display: flex; justify-content: space-between; align-items: baseline; border-bottom: 2px solid #047857; margin-bottom: 12px; }
         h1 { font-size: 18px; margin: 0 0 6px; }
-        h2 { font-size: 14px; margin: 18px 0 6px; color: #0e7490; }
+        h2 { font-size: 14px; margin: 18px 0 6px; color: #047857; }
         table { width: 100%; border-collapse: collapse; }
         th, td { text-align: left; padding: 4px 6px; border-bottom: 1px solid #ddd; vertical-align: top; }
         th { font-size: 11px; text-transform: uppercase; color: #555; }
@@ -17,7 +17,7 @@
         .muted { color: #666; }
         .empty { padding: 24px 0; color: #666; }
         .toolbar { margin-bottom: 16px; }
-        .toolbar button { font: inherit; padding: 6px 14px; border: 1px solid #0e7490; background: #0e7490; color: #fff; border-radius: 6px; cursor: pointer; }
+        .toolbar button { font: inherit; padding: 6px 14px; border: 1px solid #047857; background: #047857; color: #fff; border-radius: 6px; cursor: pointer; }
         @media print {
             body { margin: 0; }
             .toolbar { display: none; }

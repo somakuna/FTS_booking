@@ -9,6 +9,8 @@ cd /var/www/vhosts/DOMENA/httpdocs && /opt/plesk/php/8.4/bin/php artisan schedul
 ```
 Uključi slanje obavijesti o greškama na svoj email.
 
+Backup nije u scheduleru: radi ga Plesk (odluka 24, `04-backup-i-kljucevi.md`).
+
 ## Što scheduler pokreće (`routes/console.php`)
 | Naredba | Kad | Svrha |
 |---|---|---|
@@ -18,7 +20,6 @@ Uključi slanje obavijesti o greškama na svoj email.
 | `booking:daily-agenda` | svakih 5 min; šalje jednom dnevno nakon `daily_agenda_time` (Europe/Zagreb) | jutarnja agenda osoblju (propušteno se nadoknadi isti dan) |
 | `holidays:sync --next-year` | 1. studenog | blagdani za sljedeću godinu |
 | `patients:purge-expired` | 1. u mjesecu, 03:30 | GDPR anonimizacija |
-| `backup:clean` / `backup:run --only-db` / `backup:monitor` | 01:30 / 02:00 / 08:00, samo `APP_ENV=production` | backup (`04-backup-i-kljucevi.md`) |
 | `activitylog:clean` | nedjeljom 04:00 | audit stariji od 730 dana |
 | `queue:prune-failed --hours=720` | nedjeljom 04:10 | čišćenje neuspjelih jobova |
 
