@@ -39,3 +39,16 @@
     background: #fff var(--fts-status-icon) center / 11px no-repeat;
     box-shadow: 0 0 0 1px rgb(0 0 0 / 0.12);
 }
+
+/*
+ * Compact sidebar on desktop so the whole menu fits without scrolling
+ * (user request 03.12.2026.). Mobile keeps Filament's larger touch targets.
+ */
+@media (min-width: 64rem) {
+    .fi-sidebar-nav { padding-block: 1rem; row-gap: 1rem; }
+    .fi-sidebar-nav-groups { row-gap: 0.75rem; }
+    .fi-sidebar-group { row-gap: 0.125rem; }
+    .fi-sidebar-group-items { row-gap: 0; }
+    .fi-sidebar-group-btn { padding-block: 0.25rem; }
+    .fi-sidebar-item-btn { padding-block: 0.3rem; }
+}
