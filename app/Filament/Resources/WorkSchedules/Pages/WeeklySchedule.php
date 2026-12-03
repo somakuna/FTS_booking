@@ -8,39 +8,38 @@ use App\Filament\Resources\WorkSchedules\WorkScheduleResource;
 use App\Models\Location;
 use App\Models\User;
 use Filament\Actions\Action;
+use Filament\Forms\Components\Checkbox;
 use Filament\Forms\Components\DatePicker;
-use Filament\Forms\Components\Repeater;
-use Filament\Forms\Components\Repeater\TableColumn;
 use Filament\Forms\Components\Select;
 use Filament\Forms\Components\TimePicker;
 use Filament\Forms\Components\Toggle;
 use Filament\Notifications\Notification;
 use Filament\Resources\Pages\Page;
 use Filament\Schemas\Components\Actions;
+use Filament\Schemas\Components\Callout;
 use Filament\Schemas\Components\EmbeddedSchema;
 use Filament\Schemas\Components\Form;
 use Filament\Schemas\Components\Grid;
-use Filament\Schemas\Components\Section;
-use Filament\Schemas\Components\Text;
 use Filament\Schemas\Components\Utilities\Get;
 use Filament\Schemas\Components\Utilities\Set;
 use Filament\Schemas\Schema;
-use Filament\Support\Enums\FontWeight;
-use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 use Livewire\Attributes\Url;
 
 /**
- * Whole week of one user at once (docs/06-admin.md → Raspored): the seven
- * days one below the other in one card, each with its own hours (several intervals per
- * day for split shifts or two locations). Saving replaces the rows of the
- * chosen validity period (SaveWeeklySchedule).
+ * Whole week of one user at once (docs/06-admin.md → Raspored), without
+ * cards: one plain row per day (works? location, from, to) and an optional
+ * second interval ("Podijeljeno") for split shifts or a second location.
+ * Saving replaces the rows of the chosen validity period (SaveWeeklySchedule).
  *
  * @property-read Schema $form
  */
 class WeeklySchedule extends Page
 {
     public const NEW_PERIOD = 'new';
+
+    /** Intervals per day this page can show. */
+    public const MAX_INTERVALS = 2;
 
     protected static string $resource = WorkScheduleResource::class;
 
@@ -67,8 +66,7 @@ class WeeklySchedule extends Page
             ->statePath('data')
             ->columns(1)
             ->components([
-                Section::make()
-                    ->columns(2)
+                Grid::make(['default' => 1, 'md' => 2, 'xl' => 4])
                     ->schema([
                         Select::make('user_id')
                             ->tip('Čiji raspored uređujete. Primjer: Ana.')
@@ -100,78 +98,76 @@ class WeeklySchedule extends Page
                             ->visible(fn (Get $get) => $get('period') === self::NEW_PERIOD && filled($get('valid_from')))
                             ->columnSpanFull(),
                     ]),
-                self::weekSection($locations),
+                Callout::make('Ovaj period ima više od dva vremena u nekom danu.')
+                    ->description('Takav raspored uredite u popisu unosa (pojedinačno), inače bi se višak izgubio.')
+                    ->warning()
+                    ->visible(fn (Get $get) => (bool) $get('too_many')),
+                Actions::make([
+                    Action::make('copyMonday')
+                        ->label('Kopiraj ponedjeljak na Uto–Pet')
+                        ->tooltip('Utorak–petak dobivaju isto radno vrijeme kao ponedjeljak (dosadašnje vrijeme tih dana se zamjenjuje).')
+                        ->icon('heroicon-o-document-duplicate')
+                        ->link()
+                        ->action(fn (self $livewire) => $livewire->copyDay(Weekday::Monday, [Weekday::Tuesday, Weekday::Wednesday, Weekday::Thursday, Weekday::Friday])),
+                ]),
+                ...array_map(fn (Weekday $day) => self::dayRow($day, $locations), Weekday::cases()),
             ]);
     }
 
     /**
-     * All seven days in one card, one row per day: name on the left, its
-     * intervals on the right.
-     *
      * @param  array<int, string>  $locations
      */
-    private static function weekSection(array $locations): Section
+    private static function dayRow(Weekday $day, array $locations): Grid
     {
-        return Section::make('Radno vrijeme po danima')
-            ->description('Prazan dan = ne radi. Više vremena u danu za podijeljeno radno vrijeme ili dvije lokacije.')
-            ->compact()
-            ->headerActions([
-                Action::make('copyMonday')
-                    ->label('Kopiraj ponedjeljak na Uto–Pet')
-                    ->tooltip('Utorak–petak dobivaju isto radno vrijeme kao ponedjeljak (dosadašnje vrijeme tih dana se zamjenjuje).')
-                    ->icon('heroicon-o-document-duplicate')
-                    ->link()
-                    ->action(fn (self $livewire) => $livewire->copyDay(Weekday::Monday, [Weekday::Tuesday, Weekday::Wednesday, Weekday::Thursday, Weekday::Friday])),
-            ])
-            ->schema(array_map(fn (Weekday $day) => Grid::make(['default' => 1, 'md' => 6])
-                ->schema([
-                    Text::make($day->getLabel())
-                        ->weight(FontWeight::SemiBold)
-                        ->columnSpan(['md' => 1]),
-                    self::dayRepeater($day, $locations)
-                        ->columnSpan(['md' => 5]),
-                ]), Weekday::cases()));
-    }
+        $path = "days.{$day->value}";
 
-    /**
-     * @param  array<int, string>  $locations
-     */
-    private static function dayRepeater(Weekday $day, array $locations): Repeater
-    {
-        return Repeater::make("days.{$day->value}")
-            ->tip('Radno vrijeme tog dana; prazno = ne radi. Primjer: 08:00–12:00 Centar i 15:00–19:00 Trnje.')
-            ->hiddenLabel()
-            ->extraAttributes(['class' => 'fts-week-day'])
-            ->table([
-                TableColumn::make('Lokacija')->hiddenHeaderLabel(),
-                TableColumn::make('Od')->hiddenHeaderLabel(),
-                TableColumn::make('Do')->hiddenHeaderLabel(),
-            ])
-            ->schema([
-                Select::make('location_id')
-                    ->tip('Gdje djelatnik radi u to vrijeme. Primjer: Centar.')
-                    ->label('Lokacija')
-                    ->placeholder('Lokacija')
-                    ->options($locations)
-                    ->required(),
-                TimePicker::make('starts_at')
-                    ->tip('Početak, 24-satno. Primjer: 08:00.')
-                    ->label('Od')
-                    ->placeholder('Od')
-                    ->seconds(false)
-                    ->required(),
-                TimePicker::make('ends_at')
-                    ->tip('Kraj; zadnji termin mora završiti do tada. Primjer: 14:00.')
-                    ->label('Do')
-                    ->placeholder('Do')
-                    ->seconds(false)
-                    ->required()
-                    ->after('starts_at'),
-            ])
-            ->defaultItems(0)
-            ->reorderable(false)
-            ->addActionLabel('Dodaj vrijeme')
-            ->addActionAlignment('start');
+        $interval = fn (string $suffix) => [
+            Select::make("{$path}.location_id{$suffix}")
+                ->tip('Gdje djelatnik radi u to vrijeme. Primjer: Centar.')
+                ->hiddenLabel()
+                ->placeholder('Lokacija')
+                ->options($locations)
+                ->required()
+                ->columnSpan(['md' => 4]),
+            TimePicker::make("{$path}.starts_at{$suffix}")
+                ->tip('Početak, 24-satno. Primjer: 08:00.')
+                ->hiddenLabel()
+                ->placeholder('Od')
+                ->seconds(false)
+                ->required()
+                ->columnSpan(['md' => 2]),
+            TimePicker::make("{$path}.ends_at{$suffix}")
+                ->tip('Kraj; zadnji termin mora završiti do tada. Primjer: 14:00.')
+                ->hiddenLabel()
+                ->placeholder('Do')
+                ->seconds(false)
+                ->required()
+                ->after("{$path}.starts_at{$suffix}")
+                ->columnSpan(['md' => 2]),
+        ];
+
+        return Grid::make(['default' => 1, 'md' => 12])->schema([
+            Checkbox::make("{$path}.works")
+                ->tip('Uključeno = djelatnik taj dan radi. Primjer: isključi subotu i nedjelju.')
+                ->label($day->getLabel())
+                ->live()
+                ->columnSpan(['md' => 2]),
+            Grid::make(['default' => 1, 'md' => 10])
+                ->schema([
+                    ...$interval(''),
+                    Checkbox::make("{$path}.split")
+                        ->tip('Drugo vrijeme istog dana, npr. popodne ili na drugoj lokaciji. Primjer: 08:00–12:00 Centar i 15:00–19:00 Trnje.')
+                        ->label('Podijeljeno')
+                        ->live()
+                        ->columnSpan(['md' => 2]),
+                    Grid::make(['default' => 1, 'md' => 10])
+                        ->schema($interval('_2'))
+                        ->visible(fn (Get $get) => (bool) $get("{$path}.split"))
+                        ->columnSpanFull(),
+                ])
+                ->visible(fn (Get $get) => (bool) $get("{$path}.works"))
+                ->columnSpan(['md' => 10]),
+        ]);
     }
 
     /**
@@ -179,12 +175,8 @@ class WeeklySchedule extends Page
      */
     public function copyDay(Weekday $from, array $to): void
     {
-        $intervals = array_values($this->data['days'][$from->value] ?? []);
-
         foreach ($to as $day) {
-            $this->data['days'][$day->value] = collect($intervals)
-                ->mapWithKeys(fn (array $interval) => [(string) Str::uuid() => $interval])
-                ->all();
+            $this->data['days'][$day->value] = $this->data['days'][$from->value] ?? self::dayState([]);
         }
     }
 
@@ -199,6 +191,7 @@ class WeeklySchedule extends Page
                         Action::make('save')
                             ->label('Spremi raspored')
                             ->submit('save')
+                            ->disabled(fn (self $livewire) => (bool) ($livewire->data['too_many'] ?? false))
                             ->keyBindings(['mod+s']),
                         Action::make('list')
                             ->label('Popis unosa')
@@ -211,14 +204,16 @@ class WeeklySchedule extends Page
 
     public function save(SaveWeeklySchedule $saveWeeklySchedule): void
     {
+        abort_if((bool) ($this->data['too_many'] ?? false), 403);
+
         $state = $this->form->getState();
         $user = User::query()->findOrFail($state['user_id']);
         $isNew = $state['period'] === self::NEW_PERIOD;
 
         $rows = [];
 
-        foreach ($state['days'] ?? [] as $weekday => $intervals) {
-            foreach ($intervals ?? [] as $interval) {
+        foreach ($state['days'] ?? [] as $weekday => $day) {
+            foreach (self::intervalsFromState($day) as $interval) {
                 $rows[] = ['weekdays' => [(int) $weekday], ...$interval];
             }
         }
@@ -248,6 +243,49 @@ class WeeklySchedule extends Page
             ->success()
             ->title($count > 0 ? 'Raspored je spremljen.' : 'Raspored za taj period je obrisan.')
             ->send();
+    }
+
+    /**
+     * Form state of a day → intervals for SaveWeeklySchedule.
+     *
+     * @param  array<string, mixed>  $day
+     * @return list<array{location_id: mixed, starts_at: mixed, ends_at: mixed}>
+     */
+    public static function intervalsFromState(array $day): array
+    {
+        if (! ($day['works'] ?? false)) {
+            return [];
+        }
+
+        $intervals = [['location_id' => $day['location_id'] ?? null, 'starts_at' => $day['starts_at'] ?? null, 'ends_at' => $day['ends_at'] ?? null]];
+
+        if ($day['split'] ?? false) {
+            $intervals[] = ['location_id' => $day['location_id_2'] ?? null, 'starts_at' => $day['starts_at_2'] ?? null, 'ends_at' => $day['ends_at_2'] ?? null];
+        }
+
+        return $intervals;
+    }
+
+    /**
+     * Intervals of a day → form state (at most MAX_INTERVALS).
+     *
+     * @param  list<array{location_id: mixed, starts_at: mixed, ends_at: mixed}>  $intervals
+     * @return array<string, mixed>
+     */
+    public static function dayState(array $intervals): array
+    {
+        [$first, $second] = [$intervals[0] ?? null, $intervals[1] ?? null];
+
+        return [
+            'works' => $first !== null,
+            'location_id' => $first['location_id'] ?? null,
+            'starts_at' => $first['starts_at'] ?? null,
+            'ends_at' => $first['ends_at'] ?? null,
+            'split' => $second !== null,
+            'location_id_2' => $second['location_id'] ?? null,
+            'starts_at_2' => $second['starts_at'] ?? null,
+            'ends_at_2' => $second['ends_at'] ?? null,
+        ];
     }
 
     /**
@@ -283,25 +321,28 @@ class WeeklySchedule extends Page
                 'valid_from' => null,
                 'valid_until' => null,
                 'end_previous' => true,
+                'too_many' => false,
                 'days' => self::newWeek(),
             ];
         }
 
         [$from, $until] = SaveWeeklySchedule::parsePeriodKey($period);
+        $intervals = SaveWeeklySchedule::dayIntervals($userId, $from, $until);
 
         return [
             'period' => $period,
             'valid_from' => $from,
             'valid_until' => $until,
             'end_previous' => false,
-            'days' => SaveWeeklySchedule::dayIntervals($userId, $from, $until),
+            'too_many' => collect($intervals)->contains(fn (array $day) => count($day) > self::MAX_INTERVALS),
+            'days' => array_map(self::dayState(...), $intervals),
         ];
     }
 
     /**
      * New period: Monday–Friday 08:00–16:00 (the only location is preselected).
      *
-     * @return array<int, list<array<string, mixed>>>
+     * @return array<int, array<string, mixed>>
      */
     private static function newWeek(): array
     {
@@ -309,7 +350,7 @@ class WeeklySchedule extends Page
         $interval = ['location_id' => $locations->count() === 1 ? $locations->first() : null, 'starts_at' => '08:00', 'ends_at' => '16:00'];
 
         return collect(Weekday::cases())
-            ->mapWithKeys(fn (Weekday $day) => [$day->value => $day->value <= 5 ? [$interval] : []])
+            ->mapWithKeys(fn (Weekday $day) => [$day->value => self::dayState($day->value <= 5 ? [$interval] : [])])
             ->all();
     }
 
