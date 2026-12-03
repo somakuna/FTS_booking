@@ -21,6 +21,21 @@ Schedule::command('booking:daily-agenda')
     ->everyFiveMinutes()
     ->withoutOverlapping();
 
+// docs/07-pacijenti.md: GDPR retention
+Schedule::command('patients:purge-expired')
+    ->monthlyOn(1, '03:30')
+    ->timezone(config('booking.timezone'))
+    ->withoutOverlapping();
+
+// Housekeeping (docs/odrzavanje/02-cron-i-queue.md)
+Schedule::command('activitylog:clean')
+    ->weeklyOn(0, '04:00')
+    ->timezone(config('booking.timezone'));
+
+Schedule::command('queue:prune-failed --hours=720')
+    ->weeklyOn(0, '04:10')
+    ->timezone(config('booking.timezone'));
+
 // Queue without a supervisor (docs/odrzavanje/02-cron-i-queue.md, odluka 5)
 Schedule::command('queue:work --stop-when-empty --max-time=50 --tries=3')
     ->everyMinute()

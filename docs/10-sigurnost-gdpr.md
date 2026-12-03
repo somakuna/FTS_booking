@@ -17,6 +17,11 @@ Dolazak u farmakoterapijsko savjetovalište je zdravstveni podatak (posebna kate
 - Content Security Policy osnovna (bez inline skripti osim Livewirea/Turnstilea).
 - `APP_DEBUG=false` u produkciji.
 
+### Implementacija (Faza 7)
+- `App\Http\Middleware\SecurityHeaders` (globalno): `X-Content-Type-Options`, `X-Frame-Options: SAMEORIGIN`, `Permissions-Policy`, `Referrer-Policy` (stranice s tokenom zadržavaju `no-referrer`), HSTS samo preko HTTPS-a, CSP.
+- CSP: skripte samo s vlastite domene i Turnstilea; `'unsafe-inline'`/`'unsafe-eval'` su potrebni jer Livewire/Alpine izvršavaju izraze. Zabranjeno: uokvirivanje s drugih domena, `object`, strani `form-action` i `<base>`. Dok radi Vite dev server, CSP se ne šalje. Novi vanjski servis (npr. karta, analitika) traži izmjenu `SecurityHeaders::policy()`.
+- Login: Filament ograničava na 5 pokušaja u minuti; lozinke `Password::min(12)->uncompromised()` (`AppServiceProvider`); MFA (aplikacija za autentikaciju) uključuje svaki korisnik u profilu.
+
 ## Ključevi
 `APP_KEY` i `CIPHERSWEET_KEY` — gubitak znači trajni gubitak šifriranih podataka. Postupak: `odrzavanje/04-backup-i-kljucevi.md`.
 

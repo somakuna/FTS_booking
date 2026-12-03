@@ -48,7 +48,7 @@ final class AnonymizePatient
                     ->orWhere(fn ($q) => $q->where('commentable_type', (new Appointment)->getMorphClass())->whereIn('commentable_id', $appointmentIds)))
                 ->forceDelete();
 
-            $patient->detachTags($patient->tags);
+            $patient->tags()->detach();
 
             // Mail log rows stay (counts), without the address.
             MailLog::query()->where('patient_id', $patient->id)->update(['recipient_email' => null]);

@@ -49,10 +49,16 @@ Označi `[x]` kad je stavka gotova i testirana. Redoslijed je bitan.
 - [x] `booking:send-reminders`, `booking:daily-agenda`
 - [x] Admin editor s pregledom i testnim slanjem
 
-## Faza 7 — Produkcija
+## Faza 7 — Dovršetak koda (prije produkcije)
+Odluka korisnika (03.12.2026.): prvo se dovršava sve što ne traži server, domenu ni SMTP; produkcija i stvarno slanje mailova idu na kraj (Faza 8).
+- [x] `patients:purge-expired`, `patients:reindex`, `app:reencrypt`
+- [x] Sigurnost u kodu (prolaz kroz `10-sigurnost-gdpr.md`): sigurnosna zaglavlja i CSP, login rate limit, pravila lozinki
+- [ ] Obavijesti osoblju (otvoreno pitanje 9 u `13-odluke.md`) — tek nakon dogovora
+
+## Faza 8 — Produkcija (na kraju; traži domenu, SMTP providera i pristup serveru)
 - [ ] Deploy na Plesk (`odrzavanje/01-deploy-plesk.md`)
-- [ ] Cron i queue, mail DNS (SPF/DKIM/DMARC)
+- [ ] Cron i queue
+- [ ] Domena, SMTP, mail DNS (SPF/DKIM/DMARC) i testno slanje stvarnih mailova
 - [ ] Backup + prvi testni restore
-- [ ] `patients:purge-expired`, `patients:reindex`, `app:reencrypt`
 - [ ] Ključevi pohranjeni izvan servera
-- [ ] Prolaz kroz `10-sigurnost-gdpr.md`
+- [ ] Završna provjera produkcijskih postavki (`APP_DEBUG=false`, HTTPS, `SESSION_SECURE_COOKIE`)

@@ -65,3 +65,7 @@ Implementacija: izvoz `App\Services\Patients\PatientExport` (JSON, `pacijent-{id
 - **Izvoz podataka** (pravo na pristup): JSON/PDF s podacima pacijenta, terminima i odgovorima iz dodatnih polja. Interni komentari prema odluci klijenta (otvoreno pitanje).
 - **Rok čuvanja:** `patients:purge-expired` (mjesečno) anonimizira pacijente kojima je `last_activity_at` stariji od `retention_years`: šifrirana polja → `null`, blind indexi se brišu, `custom_fields` i komentari se brišu, termini ostaju radi statistike.
 - **Brisanje na zahtjev:** ista anonimizacija, ručno iz admina, uz potvrdu.
+
+Implementacija (Faza 7):
+- `patients:purge-expired` (1. u mjesecu u 03:30; `--dry-run` samo broji): pacijenti kojima je `last_activity_at` (ili `created_at` ako je prazan) stariji od `retention_years`, **uključujući spojene duplikate** (soft deleted, još imaju PII). Pacijent s terminom nakon granice se preskače. Koristi `AnonymizePatient`; u activity log ide samo broj (`purge-expired`).
+- `patients:reindex`: briše i ponovno računa blind indexe svih neanonimiziranih pacijenata (s progress barom; uz spori hash ~0,4 s po pacijentu).

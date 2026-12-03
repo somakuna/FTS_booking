@@ -12,7 +12,7 @@ Pravila:
 - Backup baze bez ključeva je beskoristan napadaču — i tebi, ako ključeve izgubiš.
 
 ### Rotacija
-- **APP_KEY:** novi ključ u `APP_KEY`, stari dodaj u `APP_PREVIOUS_KEYS` (Laravel tada dešifrira i starim). Šifrirana polja se postupno re-enkriptiraju pri spremanju; za potpunu rotaciju pokreni `php artisan app:reencrypt` (vlastita naredba koja učita i spremi sve zapise s `encrypted` castom), zatim ukloni stari ključ.
+- **APP_KEY:** novi ključ u `APP_KEY`, stari dodaj u `APP_PREVIOUS_KEYS` (Laravel tada dešifrira i starim). Šifrirana polja se postupno re-enkriptiraju pri spremanju; za potpunu rotaciju pokreni `php artisan app:reencrypt`, zatim ukloni stari ključ. Naredba sama pronalazi sve kolone s `encrypted` castom u `app/Models`, dešifrira ih (trenutni ili stari ključ) i šifrira trenutnim; ne dira activity log ni blind indexe. Ako javi grešku, stari ključ ostaje u `APP_PREVIOUS_KEYS`. Prije rotacije pričekaj da queue bude prazan (poslovi s mailovima su šifrirani) — korisnici će se morati ponovno prijaviti.
 - **CIPHERSWEET_KEY:** generiraj novi (`ciphersweet:generate-key`), pokreni re-enkripciju paketa (`ciphersweet:encrypt` za model `App\Models\Patient` s novim ključem — točnu sintaksu provjeri u README paketa za instaliranu verziju), zatim zamijeni ključ u `.env`. Prije toga obavezno backup. Rotirati samo kod sumnje na kompromitaciju.
 
 ## Backup

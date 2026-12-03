@@ -17,10 +17,10 @@ Uključi slanje obavijesti o greškama na svoj email.
 | `booking:send-reminders` | svakih 5 min | podsjetnici |
 | `booking:daily-agenda` | svakih 5 min; šalje jednom dnevno nakon `daily_agenda_time` (Europe/Zagreb) | jutarnja agenda osoblju (propušteno se nadoknadi isti dan) |
 | `holidays:sync --next-year` | 1. studenog | blagdani za sljedeću godinu |
-| `patients:purge-expired` | mjesečno | GDPR anonimizacija |
+| `patients:purge-expired` | 1. u mjesecu, 03:30 | GDPR anonimizacija |
 | `backup:clean` / `backup:run --only-db` / `backup:monitor` | 01:30 / 02:00 / 08:00 | backup |
-| `activitylog:clean` | tjedno | audit stariji od 730 dana |
-| `queue:prune-failed --hours=720` | tjedno | čišćenje neuspjelih jobova |
+| `activitylog:clean` | nedjeljom 04:00 | audit stariji od 730 dana |
+| `queue:prune-failed --hours=720` | nedjeljom 04:10 | čišćenje neuspjelih jobova |
 | `model:prune` | dnevno | ako se koristi `Prunable` |
 
 ## Provjera
