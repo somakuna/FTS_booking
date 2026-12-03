@@ -10,6 +10,7 @@ use App\Filament\Support\Tags;
 use App\Models\Appointment;
 use App\Models\Tag;
 use App\Support\AppointmentFilters;
+use App\Support\CroatianDate;
 use BackedEnum;
 use Carbon\CarbonImmutable;
 use Filament\Actions\Action;
@@ -152,6 +153,6 @@ class Agenda extends Page implements HasTable
 
     public static function dayTitle(CarbonImmutable $day): string
     {
-        return ucfirst($day->locale('hr')->translatedFormat('l, d.m.Y.'));
+        return CroatianDate::dayAndDate($day);
     }
 }

@@ -17,6 +17,7 @@ use App\Services\Availability\Slot;
 use App\Services\Patients\PhoneNormalizer;
 use App\Settings\BookingSettings;
 use App\Settings\ClinicSettings;
+use App\Support\CroatianDate;
 use Carbon\CarbonImmutable;
 use Closure;
 use Illuminate\Contracts\View\View;
@@ -480,7 +481,7 @@ class BookingWizard extends Component
 
     public function dayTitle(): string
     {
-        return $this->date ? ucfirst(CarbonImmutable::parse($this->date)->locale('hr')->translatedFormat('l, d.m.Y.')) : '';
+        return $this->date ? CroatianDate::dayAndDate(CarbonImmutable::parse($this->date)) : '';
     }
 
     public function ttlMinutes(): int

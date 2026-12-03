@@ -40,7 +40,7 @@
                     @php($start = $appointment->starts_at->setTimezone($tz))
                     <dl class="mt-4 grid gap-x-6 gap-y-2 text-sm sm:grid-cols-[auto_1fr]">
                         <dt class="text-slate-500">Datum</dt>
-                        <dd class="font-medium">{{ ucfirst($start->locale('hr')->translatedFormat('l, d.m.Y.')) }}</dd>
+                        <dd class="font-medium">{{ \App\Support\CroatianDate::dayAndDate($start) }}</dd>
                         <dt class="text-slate-500">Vrijeme</dt>
                         <dd class="font-medium">{{ $start->format('H:i') }}–{{ $appointment->ends_at->setTimezone($tz)->format('H:i') }}</dd>
                         <dt class="text-slate-500">Usluga</dt>
