@@ -3,6 +3,10 @@
 // Prijevodi koji nedostaju u Filamentovom hr paketu (spajaju se s njim).
 
 return [
+    // Padeži: "Nema …" slaže App\Support\CroatianNoun (AppServiceProvider); opis bez naziva modela.
+    'empty' => [
+        'description' => 'Novi zapis dodajte gumbom iznad.',
+    ],
     'column_manager' => [
         'position' => 'Pozicija :position od :count.',
         'position_in_group' => 'Pozicija :position od :count u grupi :group.',

@@ -15,6 +15,10 @@ class MailLogsRelationManager extends RelationManager
 
     protected static ?string $title = 'Poslani mailovi';
 
+    protected static ?string $modelLabel = 'poslani mail';
+
+    protected static ?string $pluralModelLabel = 'poslani mailovi';
+
     public function table(Table $table): Table
     {
         return MailLogResource::baseTable($table)

@@ -2,10 +2,13 @@
 
 namespace App\Filament\Resources\EmailTemplates\Pages;
 
+use App\Filament\Concerns\HasCroatianCreateTitle;
 use App\Filament\Resources\EmailTemplates\EmailTemplateResource;
 use Filament\Resources\Pages\CreateRecord;
 
 class CreateEmailTemplate extends CreateRecord
 {
+    use HasCroatianCreateTitle;
+
     protected static string $resource = EmailTemplateResource::class;
 }

@@ -64,3 +64,9 @@ Dozvoljene akcije ovise o statusu (`09-statusi.md`); nedozvoljene se ne prikazuj
 - **Obavijesti osoblje** (polje u komentaru): odabrani djelatnici (tablica `comment_mentions`) dobiju obavijest na zvoncu u adminu (Filament database notifications, osvježavanje svakih 30 s) s linkom na termin ili pacijenta. Obavještavaju se samo novododani i aktivni, nikad autor. Obavijest je u tablici `notifications` nešifrirana, pa sadrži samo autora i termin ("Ivo · termin 01.03.2027. 09:00" ili "pacijent #ID"), bez imena pacijenta i teksta komentara (`App\Actions\Comments\NotifyMentions`).
 - **Nova online rezervacija:** kad pacijent potvrdi online rezervaciju (link iz maila), djelatnik kojem je termin dodijeljen dobije obavijest na zvoncu: "Nova online rezervacija" s uslugom, lokacijom, datumom i vremenom te linkom na termin; bez podataka pacijenta (`App\Actions\Appointments\NotifyStaffOfOnlineBooking`). Ne ovisi o prekidaču za mail "Nova rezervacija". Termini koje unese osoblje ne zvone.
 - Tagovi: slobodan unos s prijedlozima postojećih; boja taga u postavkama.
+
+## Padeži u natpisima
+Filament slaže natpise iz naziva modela u nominativu ("Dodaj :label"). Zato:
+- "Dodaj …" (gumb, naslov prozora i stranice) koristi akuzativ iz `App\Support\CroatianNoun` ("Dodaj lokaciju", "Dodaj korisnika"); prazna tablica genitiv množine ("Nema lokacija").
+- Natpisi s imenom zapisa imaju dvotočku jer se imena ne dekliniraju: "Uredi: Centar", "Obriši: Centar", "Pregled: …" (`lang/vendor/filament-*`).
+- Novi resource ili relation manager mora upisati svoj `modelLabel` i `pluralModelLabel` u `CroatianNoun` (test `CroatianCasesTest` to provjerava).

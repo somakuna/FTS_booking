@@ -2,7 +2,9 @@
 
 namespace App\Providers;
 
+use App\Support\CroatianNoun;
 use Carbon\CarbonImmutable;
+use Filament\Actions\CreateAction;
 use Filament\Forms\Components\DatePicker;
 use Filament\Forms\Components\Field;
 use Filament\Forms\Components\TimePicker;
@@ -89,5 +91,17 @@ class AppServiceProvider extends ServiceProvider
                 ->defaultDateTimeDisplayFormat('d.m.Y. H:i')
                 ->defaultTimeDisplayFormat('H:i'));
         }
+
+        // Croatian cases: "Dodaj lokaciju", not "Dodaj lokacija" (CroatianNoun).
+        CreateAction::configureUsing(fn (CreateAction $action) => $action
+            ->label(fn (CreateAction $action): string => 'Dodaj '.CroatianNoun::accusative($action->getModelLabel()))
+            ->modalHeading(fn (CreateAction $action): string => 'Dodaj '.CroatianNoun::accusative($action->getModelLabel())));
+
+        Table::configureUsing(fn (Table $table) => $table
+            ->emptyStateHeading(function (Table $table): string {
+                $genitive = CroatianNoun::genitivePlural($table->getPluralModelLabel());
+
+                return $genitive ? 'Nema '.$genitive : 'Nema zapisa';
+            }));
     }
 }
