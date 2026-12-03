@@ -72,7 +72,7 @@ final class CreateAppointment
         $customFields = BookingField::snapshot($service, $answers);
 
         // Try candidates best-first; a concurrent booking may take one of them.
-        foreach ($this->assigner->order($candidateIds, $start) as $userId) {
+        foreach ($this->assigner->order($candidateIds, $start, $patient) as $userId) {
             $created = DB::transaction(function () use ($userId, $patient, $service, $location, $start, $source, $createdBy, $force, $public, $customFields, $followupOf, $now) {
                 $locked = User::query()->whereKey($userId)->lockForUpdate()->first();
 

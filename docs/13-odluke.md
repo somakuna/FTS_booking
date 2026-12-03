@@ -24,11 +24,12 @@
 | 19 | Queue poslovi s mailovima su šifrirani (`ShouldBeEncrypted`) | tablica `jobs` bi inače sadržavala tijelo maila s osobnim podacima |
 | 20 | Avatari u adminu su lokalni SVG s inicijalima (`App\Filament\InitialsAvatarProvider`), ne ui-avatars.com | imena djelatnika ne idu trećoj strani; CSP ne treba vanjski host za slike |
 | 21 | Spominjanje osoblja u komentaru = Filament database notifications (zvonce), bez web pusha | zahtjev korisnika 03.12.2026.; bez novih paketa i vanjskih servisa; obavijest bez imena pacijenta i teksta komentara jer `notifications` nije šifrirana |
+| 22 | Online rezervacija ide djelatniku kod kojeg je pacijent već bio (ako je slobodan), inače najmanje zauzetom (`staff_assignment = previous_staff`) | zahtjev korisnika 03.12.2026.; kontinuitet skrbi; pacijent i dalje ne bira djelatnika |
 
 Nove odluke dodaj na kraj tablice.
 
 ## Otvorena pitanja (za klijenta)
-1. **Bira li pacijent korisnika** (ljekarnika) ili sustav dodjeljuje automatski? Trenutno: automatski (`least_busy`).
+1. **Bira li pacijent korisnika** (ljekarnika) ili sustav dodjeljuje automatski? Trenutno: automatski, prednost djelatniku kod kojeg je već bio (odluka 22).
 2. Je li **datum rođenja** obavezan u javnoj formi? (Trenutno da — potreban za pouzdano prepoznavanje pacijenta.)
 3. **Rok čuvanja** podataka (godine) i ulaze li interni komentari u GDPR izvoz.
 4. Računa li se minimalna najava u **radnim danima** (vikend se ne broji)? Trenutno: stvarni sati.

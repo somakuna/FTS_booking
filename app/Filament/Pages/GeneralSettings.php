@@ -4,6 +4,7 @@ namespace App\Filament\Pages;
 
 use App\Filament\Resources\Services\Schemas\ServiceForm;
 use App\Filament\Schemas\OnlineBookingSection;
+use App\Services\Availability\StaffAssigner;
 use App\Settings\BookingSettings;
 use App\Settings\ClinicSettings;
 use BackedEnum;
@@ -106,9 +107,9 @@ class GeneralSettings extends Page
                                     ->minValue(5)
                                     ->maxValue(1440),
                                 Select::make('staff_assignment')
-                                    ->tip('Kako se bira djelatnik kad ih je više slobodno u istom terminu. Primjer: najmanje zauzet taj dan.')
+                                    ->tip('Kako se kod online rezervacije bira djelatnik kad ih je više slobodno u istom terminu. Primjer: pacijent koji je već bio kod Ane dobiva Anu, ako je slobodna; inače najmanje zauzetog.')
                                     ->label('Dodjela osoblja')
-                                    ->options(['least_busy' => 'Najmanje zauzet'])
+                                    ->options(StaffAssigner::OPTIONS)
                                     ->selectablePlaceholder(false)
                                     ->required(),
                                 TimePicker::make('daily_agenda_time')

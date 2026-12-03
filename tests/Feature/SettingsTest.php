@@ -16,7 +16,7 @@ it('has the default booking rules', function () {
         ->and($settings->online_booking_enabled)->toBeTrue()
         ->and($settings->online_booking_paused_from)->toBeNull()
         ->and($settings->daily_agenda_time)->toBe('06:30')
-        ->and($settings->staff_assignment)->toBe('least_busy');
+        ->and($settings->staff_assignment)->toBe('previous_staff');
 });
 
 it('has the default clinic details', function () {

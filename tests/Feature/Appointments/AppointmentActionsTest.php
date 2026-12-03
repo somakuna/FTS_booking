@@ -17,6 +17,7 @@ use App\Models\Service;
 use App\Models\User;
 use App\Models\WorkSchedule;
 use App\Services\Availability\StaffAssigner;
+use App\Settings\BookingSettings;
 use App\Support\Token;
 use Carbon\CarbonImmutable;
 
@@ -94,6 +95,44 @@ describe('online booking', function () {
         expect(book('11:00')->appointment->user_id)->toBe($this->ana->id);
     });
 
+    it('prefers the staff member the patient already visited, if free', function () {
+        // Ivo is busier that day, but the patient was at Ivo's before.
+        Appointment::factory()->at(at('11:00'), $this->service)->create(['user_id' => $this->ivo->id, 'location_id' => $this->location->id]);
+        Appointment::factory()->at(CarbonImmutable::parse('2027-02-01 09:00', ZG), $this->service)
+            ->create(['user_id' => $this->ivo->id, 'location_id' => $this->location->id, 'patient_id' => $this->patient->id, 'status' => AppointmentStatus::Completed]);
+
+        expect(book('09:00')->appointment->user_id)->toBe($this->ivo->id);
+    });
+
+    it('takes the most recent visit and ignores cancelled or no-show appointments', function () {
+        foreach ([['2027-01-10', $this->ana, AppointmentStatus::Completed], ['2027-02-10', $this->ivo, AppointmentStatus::Arrived], ['2027-02-15', $this->ana, AppointmentStatus::Cancelled], ['2027-02-16', $this->ana, AppointmentStatus::NoShow]] as [$day, $user, $status]) {
+            Appointment::factory()->at(CarbonImmutable::parse("{$day} 09:00", ZG), $this->service)
+                ->create(['user_id' => $user->id, 'location_id' => $this->location->id, 'patient_id' => $this->patient->id, 'status' => $status]);
+        }
+
+        expect(app(StaffAssigner::class)->previousStaff($this->patient, [$this->ana->id, $this->ivo->id]))->toBe([$this->ivo->id, $this->ana->id])
+            ->and(book('09:00')->appointment->user_id)->toBe($this->ivo->id);
+    });
+
+    it('falls back to least busy when the previous staff member is taken', function () {
+        Appointment::factory()->at(CarbonImmutable::parse('2027-02-01 09:00', ZG), $this->service)
+            ->create(['user_id' => $this->ivo->id, 'location_id' => $this->location->id, 'patient_id' => $this->patient->id, 'status' => AppointmentStatus::Completed]);
+        Appointment::factory()->at(at('09:00'), $this->service)->create(['user_id' => $this->ivo->id, 'location_id' => $this->location->id]);
+
+        expect(book('09:00')->appointment->user_id)->toBe($this->ana->id);
+    });
+
+    it('ignores the history with the least_busy setting', function () {
+        $settings = app(BookingSettings::class);
+        $settings->staff_assignment = StaffAssigner::LEAST_BUSY;
+        $settings->save();
+        Appointment::factory()->at(at('11:00'), $this->service)->create(['user_id' => $this->ivo->id, 'location_id' => $this->location->id]);
+        Appointment::factory()->at(CarbonImmutable::parse('2027-02-01 09:00', ZG), $this->service)
+            ->create(['user_id' => $this->ivo->id, 'location_id' => $this->location->id, 'patient_id' => $this->patient->id, 'status' => AppointmentStatus::Completed]);
+
+        expect(book('09:00')->appointment->user_id)->toBe($this->ana->id);
+    });
+
     it('prevents double booking of the same slot', function () {
         book('09:00');
         book('09:00'); // second user still free
@@ -108,7 +147,7 @@ describe('online booking', function () {
         // Simulate another request committing between the slot lookup and the lock.
         app()->instance(StaffAssigner::class, new class extends StaffAssigner
         {
-            public function order(array $userIds, CarbonImmutable $start): array
+            public function order(array $userIds, CarbonImmutable $start, ?Patient $patient = null): array
             {
                 Appointment::factory()->at($start, test()->service)->create(['user_id' => $userIds[0], 'location_id' => test()->location->id]);
 
@@ -123,7 +162,7 @@ describe('online booking', function () {
     it('falls back to the next user when the first one was taken meanwhile', function () {
         app()->instance(StaffAssigner::class, new class extends StaffAssigner
         {
-            public function order(array $userIds, CarbonImmutable $start): array
+            public function order(array $userIds, CarbonImmutable $start, ?Patient $patient = null): array
             {
                 Appointment::factory()->at($start, test()->service)->create(['user_id' => $userIds[0], 'location_id' => test()->location->id]);
 

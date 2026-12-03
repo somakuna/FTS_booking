@@ -52,7 +52,9 @@ Za kalendar na javnoj stranici postoji `availableDays(service, location, month)`
 - Neaktivni korisnici nemaju slotove ni interno. Za javni booking usluga i lokacija moraju biti aktivne.
 
 ## Dodjela korisnika (javni booking)
-Pacijent ne bira korisnika (vidi otvoreno pitanje u `13-odluke.md`). Kad je više korisnika slobodno za isti slot, `staff_assignment = least_busy` bira onoga s najmanje termina taj dan; kod izjednačenja najmanji broj termina u tjednu, zatim najmanji `id`.
+Pacijent ne bira korisnika. Kad je više korisnika slobodno za isti slot, `App\Services\Availability\StaffAssigner` ih slaže prema postavci `staff_assignment`:
+- `previous_staff` (zadano, odluka 22): prvo djelatnici kod kojih je pacijent stvarno bio (status `arrived`/`completed`), najnoviji posjet prvi; zatim ostali po `least_busy`. Vrijedi za prepoznatog pacijenta (email/telefon + datum rođenja); ako "njegov" djelatnik u tom terminu nije slobodan, dobiva ga netko drugi.
+- `least_busy`: najmanje termina taj dan; kod izjednačenja najmanji broj termina u tjednu, zatim najmanji `id`.
 
 ## Kreiranje bez dvostrukih rezervacija
 `CreateAppointment`:
