@@ -4,10 +4,34 @@
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <meta name="referrer" content="no-referrer">
+    <meta name="color-scheme" content="light">
     <title>{{ $title ?? __('booking.title') }} · {{ app(\App\Settings\ClinicSettings::class)->name }}</title>
     @vite(['resources/css/app.css'])
-    @if (app()->isProduction() || filled(config('services.turnstile.key')))
-        <x-turnstile.scripts />
+    @if (app()->isProduction() || filled(config('services.turnstile.secret')))
+        {{-- Explicit rendering: the widget appears only in step 5, after Livewire
+             replaced the page content, which implicit rendering never sees. --}}
+        <script>
+            window.turnstileReady = new Promise((resolve) => { window.onTurnstileLoad = resolve; });
+            window.bookingTurnstile = (el, wire) => {
+                let id = null;
+                window.turnstileReady.then(() => {
+                    id = window.turnstile.render(el, {
+                        sitekey: el.dataset.sitekey,
+                        language: 'hr',
+                        callback: (token) => { wire.turnstile = token; },
+                        'expired-callback': () => { wire.turnstile = ''; },
+                        'timeout-callback': () => { wire.turnstile = ''; window.turnstile.reset(id); },
+                        'error-callback': () => { wire.turnstile = ''; },
+                    });
+                });
+                // A token is single-use: after a failed check the widget needs a new one.
+                window.addEventListener('turnstile-reset', () => {
+                    wire.turnstile = '';
+                    if (id !== null && el.isConnected) window.turnstile.reset(id);
+                });
+            };
+        </script>
+        <script src="https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit&onload=onTurnstileLoad" async defer></script>
     @endif
 </head>
 <body class="min-h-screen bg-slate-50 text-slate-900 antialiased dark:bg-slate-950 dark:text-slate-100">

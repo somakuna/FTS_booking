@@ -235,7 +235,7 @@
                 @error('consent') <span class="block text-xs text-red-600">{{ $message }}</span> @enderror
 
                 @if ($this->turnstileEnabled())
-                    <x-turnstile wire:model="turnstile" data-language="hr" />
+                    <div wire:ignore data-sitekey="{{ config('services.turnstile.key') }}" x-data x-init="bookingTurnstile($el, $wire)"></div>
                     @error('turnstile') <span class="block text-xs text-red-600">{{ $message }}</span> @enderror
                 @endif
 

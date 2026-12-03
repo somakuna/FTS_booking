@@ -22,8 +22,10 @@ use Closure;
 use Illuminate\Contracts\View\View;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Collection;
+use Illuminate\Support\Arr;
 use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Validation\Rule;
+use Illuminate\Validation\ValidationException;
 use Livewire\Attributes\Computed;
 use Livewire\Attributes\Layout;
 use Livewire\Attributes\Title;
@@ -171,7 +173,22 @@ class BookingWizard extends Component
             return;
         }
 
-        $this->validate();
+        // Everything else first: a Turnstile token can be verified only once,
+        // so it is checked when the rest of the form is valid.
+        $this->validate(Arr::except($this->rules(), 'turnstile'));
+
+        if ($this->turnstileEnabled()) {
+            try {
+                $this->validate(['turnstile' => ['required', new Turnstile]]);
+            } catch (ValidationException $e) {
+                $this->setErrorBag($e->validator->errors());
+                $this->turnstile = '';
+                $this->dispatch('turnstile-reset');
+
+                return;
+            }
+        }
+
         RateLimiter::hit($key, 3600);
 
         try {

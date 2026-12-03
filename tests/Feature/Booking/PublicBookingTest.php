@@ -158,6 +158,31 @@ describe('wizard', function () {
         expect(Appointment::sole()->custom_fields)->toBe([(string) $field->id => ['label' => 'Broj lijekova', 'value' => '5+']]);
     });
 
+    it('accepts every field type answered field by field (as the browser sends them)', function () {
+        $checkbox = BookingField::factory()->create(['label' => 'Pristajem', 'type' => FieldType::Checkbox, 'options' => null, 'is_required' => true]);
+        $text = BookingField::factory()->create(['label' => 'Lijekovi', 'type' => FieldType::Text, 'options' => null, 'is_required' => true]);
+        $area = BookingField::factory()->create(['label' => 'Napomena', 'type' => FieldType::Textarea, 'options' => null, 'is_required' => false]);
+        $select = BookingField::factory()->create(['label' => 'Broj', 'type' => FieldType::Select, 'options' => ['1–4', '5+'], 'is_required' => true]);
+        $radio = BookingField::factory()->create(['label' => 'Spol', 'type' => FieldType::Radio, 'options' => ['M', 'Ž'], 'is_required' => true]);
+        $date = BookingField::factory()->create(['label' => 'Zadnji nalaz', 'type' => FieldType::Date, 'options' => null, 'is_required' => true]);
+
+        wizardAtDetails()
+            ->assertSee(['Pristajem', 'Lijekovi', 'Napomena', 'Broj', 'Spol', 'Zadnji nalaz'])
+            ->set('person', person())
+            ->set("answers.{$checkbox->id}", true)
+            ->set("answers.{$text->id}", 'Andol')
+            ->set("answers.{$select->id}", '5+')
+            ->set("answers.{$radio->id}", 'Ž')
+            ->set("answers.{$date->id}", '2027-01-15')
+            ->set('consent', true)
+            ->set('turnstile', Turnstile::dummy())
+            ->call('submit')
+            ->assertHasNoErrors()
+            ->assertSet('step', 6);
+
+        expect(Appointment::sole()->custom_fields)->toHaveCount(5);
+    });
+
     it('requires Turnstile', function () {
         Turnstile::fake()->fail();
 
@@ -169,6 +194,44 @@ describe('wizard', function () {
             ->assertHasErrors(['turnstile']);
 
         expect(Appointment::count())->toBe(0);
+    });
+
+    it('checks Turnstile only when the rest of the form is valid (a token works once)', function () {
+        Turnstile::fake()->fail();
+
+        wizardAtDetails()
+            ->set('person', person(['email' => 'nije-email']))
+            ->set('consent', true)
+            ->set('turnstile', 'token')
+            ->call('submit')
+            ->assertHasErrors(['person.email'])
+            ->assertHasNoErrors(['turnstile'])
+            ->assertSet('turnstile', 'token')
+            ->assertNotDispatched('turnstile-reset');
+    });
+
+    it('asks for a new Turnstile token after a failed check', function () {
+        Turnstile::fake()->fail();
+
+        wizardAtDetails()
+            ->set('person', person())
+            ->set('consent', true)
+            ->set('turnstile', 'bad')
+            ->call('submit')
+            ->assertHasErrors(['turnstile'])
+            ->assertSet('turnstile', '')
+            ->assertDispatched('turnstile-reset')
+            ->assertSet('step', 5);
+    });
+
+    it('renders the Turnstile widget explicitly (step 5 appears without a page load)', function () {
+        config(['services.turnstile.key' => 'site-key', 'services.turnstile.secret' => 'secret']);
+
+        $this->get('/')->assertSee('render=explicit', false)->assertSee('bookingTurnstile', false);
+
+        wizardAtDetails()
+            ->assertSee('data-sitekey="site-key"', false)
+            ->assertSee('bookingTurnstile($el, $wire)', false);
     });
 
     it('silently ignores bots that fill the honeypot', function () {

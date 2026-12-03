@@ -26,6 +26,12 @@ Ručna provjera po redu:
 - Termin kreiran nakon trenutka podsjetnika (npr. unesen danas za sutra, podsjetnik 48 h) — namjerno se ne šalje.
 - Zapis u `sent_reminders` postoji → poslan je; provjeri Mail log.
 
+## "Greška pri sigurnosnoj provjeri" na javnoj formi
+Turnstile vraća `internal-error` kad server ne može doći do `challenges.cloudflare.com`.
+- Lokalno (XAMPP): PHP nema CA certifikate → `cURL error 60`. U `php.ini` postavi `curl.cainfo` i `openssl.cafile` na `D:\xampp\apache\bin\curl-ca-bundle.crt` i ponovno pokreni server.
+- Na serveru: provjeri izlazni HTTPS (firewall) i `php artisan tinker` → `Http::get('https://challenges.cloudflare.com')`.
+- `invalid-input-secret` / "nije ispravno postavljena": krivi `TURNSTILE_SECRET_KEY` ili ključ nije za tu domenu (Cloudflare → Turnstile → Hostname).
+
 ## Greška 500
 ```bash
 tail -n 100 storage/logs/laravel-$(date +%F).log

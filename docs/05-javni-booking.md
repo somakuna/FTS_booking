@@ -34,10 +34,12 @@ Prije koraka 6 radi se ponovna provjera slota (`CreateAppointment`). Ako je slot
 - Honeypot polje.
 
 ## Implementacija (Faza 5)
-- `App\Livewire\Booking\BookingWizard` (`/`, layout `resources/views/layouts/public.blade.php`, Tailwind iz `resources/css/app.css`, svijetla/tamna tema prema sustavu). Svaki odabir (lokacija, usluga, dan, vrijeme) ponovno se provjerava na serveru; nedozvoljen → 404.
+- `App\Livewire\Booking\BookingWizard` (`/`, layout `resources/views/layouts/public.blade.php`, Tailwind iz `resources/css/app.css`). Svaki odabir (lokacija, usluga, dan, vrijeme) ponovno se provjerava na serveru; nedozvoljen → 404.
 - Rezervacija: `App\Actions\Appointments\BookOnline` (pacijent preko `OnlinePatientResolver` + `CreateAppointment` u jednoj transakciji, pa zauzet slot ne ostavlja novog pacijenta). Drugačiji kontakt postojećeg pacijenta → šifrirani komentar (bez autora) i tag `provjeri-kontakt`.
 - Isti odgovor ("Provjerite email") i za honeypot, i za prekoračen limit od 2 nepotvrđene rezervacije po emailu. Limit po IP-u (5/h) prikazuje poruku.
 - Turnstile je obavezan u produkciji; lokalno samo ako su ključevi postavljeni.
+- Turnstile se iscrtava **eksplicitno** (`?render=explicit`, `bookingTurnstile()` u layoutu), jer korak 5 nastaje bez ponovnog učitavanja stranice pa ga automatsko iscrtavanje ne vidi. Token vrijedi jednom: provjerava se tek kad su sva ostala polja ispravna, a nakon neuspjeha widget dobiva event `turnstile-reset`.
+- Izgled: uvijek svijetla tema (`dark:` klase rade samo pod `.dark`, koja se ne postavlja) i osnovna veličina slova 18 px (`resources/css/app.css`).
 - **Verifikacija ide preko gumba (POST)**, ne samim otvaranjem linka: skeneri linkova u mail klijentima otvaraju GET i inače bi sami potvrđivali (odluka 16). `App\Actions\Appointments\VerifyAppointment` izdaje **novi manage token** (u bazi su samo hashevi) i šalje ga u kontekstu eventa (`manage_token`) za mail `booked`; nakon potvrde preusmjerava na `/termin/{token}`.
 - Linkovi: `App\Http\Controllers\AppointmentLinkController`, `throttle:30,1`, token mora biti 64 hex znaka, odgovori imaju `Cache-Control: no-store` i `Referrer-Policy: no-referrer` (token je u URL-u).
 - `booking:expire-pending` (svakih 5 min) prebacuje istekle u `expired` (Actor::System).
