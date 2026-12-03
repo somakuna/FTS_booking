@@ -59,6 +59,15 @@ it('shows appointments in Zagreb time in the column of the user', function () {
     expect(Livewire::test(AppointmentsCalendar::class)->instance()->getEventsJs(fetchDay('2027-03-02')))->toBe([]);
 });
 
+it('opens an appointment on click (event click enabled, url in the same tab)', function () {
+    $calendar = Livewire::test(AppointmentsCalendar::class)->instance();
+    $event = $calendar->getEventsJs(fetchDay('2027-03-01'))[0];
+
+    expect($calendar->isEventClickEnabled())->toBeTrue()
+        ->and(Livewire::test(MyCalendar::class)->instance()->isEventClickEnabled())->toBeTrue()
+        ->and($event['extendedProps']['url_target'] ?? null)->toBe('_self');
+});
+
 it('hides cancelled appointments unless filtered for and locks them against dragging', function () {
     $this->appointment->transitionTo(AppointmentStatus::Cancelled);
 

@@ -45,6 +45,9 @@ class AppointmentsCalendar extends CalendarWidget
 
     protected bool $dateClickEnabled = true;
 
+    /** Click on an event opens it (/admin/termini/{id}, the event's url). */
+    protected bool $eventClickEnabled = true;
+
     protected ?string $locale = 'hr';
 
     protected string|\Illuminate\Support\HtmlString|bool|null $heading = null;

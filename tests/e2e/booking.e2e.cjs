@@ -259,6 +259,14 @@ async function waitToken(page) {
         });
     }
 
+    await step('admin: klik na termin u kalendaru otvara /admin/termini/N', async () => {
+        await admin.goto(BASE + '/admin/kalendar');
+        const event = admin.locator('.ec-event').first();
+        await event.waitFor({ timeout: 15000 });
+        await event.click();
+        await admin.waitForURL(/\/admin\/termini\/\d+$/, { timeout: 15000 });
+    });
+
     await browser.close();
 
     console.log('\n' + results.join('\n'));
