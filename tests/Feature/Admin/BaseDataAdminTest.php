@@ -206,6 +206,21 @@ describe('work schedule', function () {
             ->and($created->location_id)->toBe($this->location->id);
     });
 
+    it('accepts times picked in the browser (picker state with a date)', function () {
+        Livewire::test(CreateWorkSchedule::class)
+            ->fillForm([
+                'user_id' => $this->user->id,
+                'location_id' => $this->location->id,
+                'weekday' => Weekday::Thursday->value,
+                'starts_at' => '2026-12-03 08:00:00',
+                'ends_at' => '2026-12-03 15:00:00',
+            ])
+            ->call('create')
+            ->assertHasNoFormErrors();
+
+        expect(WorkSchedule::latest('id')->first()->ends_at)->toBe('15:00:00');
+    });
+
     it('rejects an end before the start', function () {
         Livewire::test(CreateWorkSchedule::class)
             ->fillForm([

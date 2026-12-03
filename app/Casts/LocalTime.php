@@ -29,9 +29,13 @@ class LocalTime implements CastsAttributes
         return $value instanceof DateTimeInterface ? $value->format('H:i:s') : self::normalize((string) $value);
     }
 
+    /**
+     * "8:00", "08:00:00" or a Filament TimePicker state "2026-12-03 08:00:00"
+     * (the non-native picker keeps a date in its raw state) → "08:00:00".
+     */
     public static function normalize(string $time): string
     {
-        if (! preg_match('/^(\d{1,2}):(\d{2})(?::(\d{2}))?$/', trim($time), $m) || (int) $m[1] > 24 || (int) $m[2] > 59) {
+        if (! preg_match('/^(?:\d{4}-\d{2}-\d{2}[ T])?(\d{1,2}):(\d{2})(?::(\d{2}))?$/', trim($time), $m) || (int) $m[1] > 24 || (int) $m[2] > 59) {
             throw new InvalidArgumentException('Invalid time.');
         }
 
