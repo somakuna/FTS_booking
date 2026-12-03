@@ -21,7 +21,7 @@ Pristup: `User::canAccessPanel()` → `is_active`. MFA opcionalna (korisnik je u
 - **Mail log**, **Audit log** (samo čitanje).
 
 ### Implementirano (Faza 1)
-- URL-ovi: `/admin/lokacije`, `/usluge`, `/osoblje`, `/raspored`, `/iznimke`, `/opce-postavke`. Sve je u grupi navigacije "Postavke".
+- URL-ovi: `/admin/lokacije`, `/usluge`, `/osoblje`, `/raspored`, `/iznimke`, `/opce-postavke`. Sve je u grupi navigacije "Postavke", poredano po učestalosti korištenja: Raspored, Neradni dani i iznimke, Osoblje, Mail log, Usluge, Lokacije, Predlošci mailova, Tagovi, Dodatna polja, Opće postavke.
 - Zajednička sekcija za prekidač online naručivanja je `App\Filament\Schemas\OnlineBookingSection` (korisnik, lokacija, globalno).
 - Osoblje: nema akcije brisanja. Korisnik ne može sam sebe deaktivirati.
 - Raspored: tablica grupirana po korisniku; validacija preklapanja kroz `WorkSchedule::findOverlap()` (poruka navodi dan, vrijeme i lokaciju).
@@ -33,7 +33,7 @@ Pristup: `User::canAccessPanel()` → `is_active`. MFA opcionalna (korisnik je u
 - URL-ovi (grupa "Rad"): `/admin` (Moj dan), `/kalendar`, `/moj-kalendar`, `/agenda` (+ `/agenda/print`), `/termini` (`/termini/novi`, `/termini/{id}`), `/pacijenti` (`/novi`, `/duplikati`, `/{id}`, `/{id}/uredi`). U "Postavke": `/dodatna-polja`, `/tagovi`.
 - Akcije na terminu su na jednom mjestu: `App\Filament\Actions\AppointmentActions` (tablica, detalji, kalendar, Moj dan). Termin nema formu za uređivanje.
 - Ručni unos: `AppointmentBookingForm` (forma + `save()` → `CreateAppointment`). Query parametri `?patient=`, `?followup=`, `?start=`, `?user=` nose samo id-eve i vrijeme.
-- Kalendar: `App\Filament\Widgets\AppointmentsCalendar` (vrijeme uvijek u Europe/Zagreb), `MyCalendar` za "Moj kalendar". Klik na termin otvara detalje, klik na prazno "Novi termin", drag & drop otvara potvrdu premještanja (s "obavijesti pacijenta" i kućicom za izvan rasporeda). Pomicati se mogu samo `booked` i `patient_confirmed`. Filteri i "boja po djelatniku/usluzi" su u gumbu "Filteri".
+- Kalendar: `App\Filament\Widgets\AppointmentsCalendar` (vrijeme uvijek u Europe/Zagreb), `MyCalendar` za "Moj kalendar". Klik na termin otvara detalje (`/admin/termini/{id}`; u guava/calendar treba `$eventClickEnabled = true`), klik na prazno "Novi termin", drag & drop otvara potvrdu premještanja (s "obavijesti pacijenta" i kućicom za izvan rasporeda). Pomicati se mogu samo `booked` i `patient_confirmed`. Filteri i "boja po djelatniku/usluzi" su u gumbu "Filteri".
 - Zajednički filteri (kalendar, agenda, ispis): `App\Support\AppointmentFilters` (prazan status = svi osim otkazanih i isteklih).
 - Termini: pretraga po pacijentu kroz `PatientSearch`, zadano od danas. Grupne akcije: promjena statusa (nedozvoljeni se preskaču) i tag. CSV (`;`, UTF-8 BOM, zaštita od formula) — izvoz se bilježi u activity log (samo broj redaka).
 - Pacijenti: tablica i globalna pretraga (Ctrl+K) kroz `PatientSearch`; sortiranje po imenu nije moguće (šifrirano), zadano najnoviji. Forma odmah prikazuje moguće duplikate.
@@ -61,4 +61,5 @@ Dozvoljene akcije ovise o statusu (`09-statusi.md`); nedozvoljene se ne prikazuj
 
 ## Komentari i tagovi
 - Komentari: relation manager na terminu i pacijentu; autor i vrijeme; tekst šifriran. Uređivanje samo vlastitih komentara (jedina iznimka od "svi sve" — autorstvo, ne permisija).
+- **Obavijesti osoblje** (polje u komentaru): odabrani djelatnici (tablica `comment_mentions`) dobiju obavijest na zvoncu u adminu (Filament database notifications, osvježavanje svakih 30 s) s linkom na termin ili pacijenta. Obavještavaju se samo novododani i aktivni, nikad autor. Obavijest je u tablici `notifications` nešifrirana, pa sadrži samo autora i termin ("Ivo · termin 01.03.2027. 09:00" ili "pacijent #ID"), bez imena pacijenta i teksta komentara (`App\Actions\Comments\NotifyMentions`).
 - Tagovi: slobodan unos s prijedlozima postojećih; boja taga u postavkama.

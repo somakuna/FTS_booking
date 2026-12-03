@@ -24,7 +24,7 @@ class WorkScheduleResource extends Resource
 
     protected static string|UnitEnum|null $navigationGroup = 'Postavke';
 
-    protected static ?int $navigationSort = 30;
+    protected static ?int $navigationSort = 10;
 
     protected static ?string $navigationLabel = 'Raspored';
 

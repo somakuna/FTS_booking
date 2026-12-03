@@ -33,7 +33,7 @@ class TagResource extends Resource
 
     protected static string|UnitEnum|null $navigationGroup = 'Postavke';
 
-    protected static ?int $navigationSort = 60;
+    protected static ?int $navigationSort = 80;
 
     protected static ?string $modelLabel = 'tag';
 

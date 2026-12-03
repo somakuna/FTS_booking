@@ -27,7 +27,7 @@ class MailLogResource extends Resource
 
     protected static string|UnitEnum|null $navigationGroup = 'Postavke';
 
-    protected static ?int $navigationSort = 80;
+    protected static ?int $navigationSort = 40;
 
     protected static ?string $modelLabel = 'poslani mail';
 

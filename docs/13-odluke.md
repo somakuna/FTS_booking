@@ -23,6 +23,7 @@
 | 18 | Manage token se uz hash čuva i šifriran (`manage_token_encrypted`, APP_KEY) | podsjetnici, premještanje i ručni mailovi moraju imati link za otkazivanje; dump baze bez APP_KEY i dalje ne otkriva tokene, pretraga ide po hashu |
 | 19 | Queue poslovi s mailovima su šifrirani (`ShouldBeEncrypted`) | tablica `jobs` bi inače sadržavala tijelo maila s osobnim podacima |
 | 20 | Avatari u adminu su lokalni SVG s inicijalima (`App\Filament\InitialsAvatarProvider`), ne ui-avatars.com | imena djelatnika ne idu trećoj strani; CSP ne treba vanjski host za slike |
+| 21 | Spominjanje osoblja u komentaru = Filament database notifications (zvonce), bez web pusha | zahtjev korisnika 03.12.2026.; bez novih paketa i vanjskih servisa; obavijest bez imena pacijenta i teksta komentara jer `notifications` nije šifrirana |
 
 Nove odluke dodaj na kraj tablice.
 
@@ -35,7 +36,7 @@ Nove odluke dodaj na kraj tablice.
 6. SMTP provider i domena slanja.
 7. Domena aplikacije, logo, tekst privole i URL politike privatnosti.
 8. Zadani tekstovi mailova (seeder ima nacrt; klijent odobrava).
-9. **Push obavijesti osoblju** (spominjanje u internom komentaru, nova online rezervacija) — tema za razradu prije implementacije; vidi prijedlog ispod.
+9. **Push obavijesti osoblju** — spominjanje u komentaru je riješeno zvoncem (odluka 21). Otvoreno: obavijest za novu online rezervaciju i otkazivanje od pacijenta, te web push (mobitel); vidi prijedlog ispod.
 10. "Sutra — nisu potvrdili dolazak" na "Moj dan" prikazuje termine **svih** djelatnika (netko ih zove). Treba li samo vlastite?
 
 ### Prijedlog: obavijesti osoblju (za razradu, nije implementirano)

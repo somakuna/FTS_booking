@@ -43,11 +43,13 @@ class BookingFieldResource extends Resource
 
     protected static string|UnitEnum|null $navigationGroup = 'Postavke';
 
-    protected static ?int $navigationSort = 25;
+    protected static ?int $navigationSort = 90;
 
     protected static ?string $modelLabel = 'dodatno polje';
 
     protected static ?string $pluralModelLabel = 'dodatna polja';
+
+    protected static ?string $navigationLabel = 'Dodatna polja';
 
     protected static ?string $slug = 'dodatna-polja';
 

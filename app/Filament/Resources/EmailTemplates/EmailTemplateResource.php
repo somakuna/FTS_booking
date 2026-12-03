@@ -60,6 +60,8 @@ class EmailTemplateResource extends Resource
 
     protected static ?string $pluralModelLabel = 'predlošci mailova';
 
+    protected static ?string $navigationLabel = 'Predlošci mailova';
+
     protected static ?string $slug = 'predlosci-mailova';
 
     public static function form(Schema $schema): Schema

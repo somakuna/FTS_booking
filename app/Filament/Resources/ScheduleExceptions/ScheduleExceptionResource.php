@@ -25,7 +25,7 @@ class ScheduleExceptionResource extends Resource
 
     protected static string|UnitEnum|null $navigationGroup = 'Postavke';
 
-    protected static ?int $navigationSort = 40;
+    protected static ?int $navigationSort = 20;
 
     protected static ?string $navigationLabel = 'Neradni dani i iznimke';
 

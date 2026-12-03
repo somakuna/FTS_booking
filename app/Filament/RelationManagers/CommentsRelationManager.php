@@ -2,15 +2,18 @@
 
 namespace App\Filament\RelationManagers;
 
+use App\Actions\Comments\NotifyMentions;
 use App\Models\Comment;
 use Filament\Actions\CreateAction;
 use Filament\Actions\DeleteAction;
 use Filament\Actions\EditAction;
+use Filament\Forms\Components\Select;
 use Filament\Forms\Components\Textarea;
 use Filament\Resources\RelationManagers\RelationManager;
 use Filament\Schemas\Schema;
 use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Table;
+use Illuminate\Database\Eloquent\Builder;
 
 /**
  * Internal comments on appointments and patients. Everybody can read and
@@ -40,6 +43,13 @@ class CommentsRelationManager extends RelationManager
                 ->required()
                 ->rows(4)
                 ->maxLength(5000),
+            Select::make('mentions')
+                ->tip('Odabrani djelatnici dobiju obavijest (zvonce gore desno) s linkom na ovaj komentar. Primjer: Ana, kad treba nazvati pacijenta.')
+                ->label('Obavijesti osoblje')
+                ->multiple()
+                ->relationship('mentions', 'name', fn (Builder $query) => $query->where('is_active', true)->whereKeyNot(auth()->id())->orderBy('name'))
+                ->preload()
+                ->saveRelationshipsUsing(fn (Comment $record, ?array $state) => app(NotifyMentions::class)($record, $state ?? [])),
         ]);
     }
 
@@ -47,13 +57,18 @@ class CommentsRelationManager extends RelationManager
     {
         return $table
             ->defaultSort('created_at', 'desc')
-            ->modifyQueryUsing(fn ($query) => $query->with('author'))
+            ->modifyQueryUsing(fn ($query) => $query->with(['author', 'mentions']))
             ->columns([
                 TextColumn::make('body')
                     ->label('Komentar')
                     ->wrap(),
                 TextColumn::make('author.name')
                     ->label('Autor'),
+                TextColumn::make('mentions.name')
+                    ->label('Obaviješteni')
+                    ->badge()
+                    ->color('gray')
+                    ->placeholder('—'),
                 TextColumn::make('created_at')
                     ->label('Vrijeme')
                     ->dateTime()

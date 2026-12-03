@@ -54,7 +54,8 @@ Odluka korisnika (03.12.2026.): prvo se dovršava sve što ne traži server, dom
 - [x] `patients:purge-expired`, `patients:reindex`, `app:reencrypt`
 - [x] Sigurnost u kodu (prolaz kroz `10-sigurnost-gdpr.md`): sigurnosna zaglavlja i CSP, login rate limit, pravila lozinki
 - [x] Tjedni raspored po djelatniku odjednom (zahtjev korisnika 03.12.2026.)
-- [ ] Obavijesti osoblju (otvoreno pitanje 9 u `13-odluke.md`) — tek nakon dogovora
+- [x] Obavijesti osoblju: spominjanje u komentaru → zvonce u adminu (odluka 21)
+- [ ] Ostale obavijesti iz prijedloga 9 (nova online rezervacija, otkazivanje od pacijenta, web push) — po dogovoru
 
 ## Faza 8 — Produkcija (na kraju; traži domenu, SMTP providera i pristup serveru)
 - [ ] Deploy na Plesk (`odrzavanje/01-deploy-plesk.md`)

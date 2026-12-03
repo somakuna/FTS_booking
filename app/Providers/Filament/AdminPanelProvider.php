@@ -42,6 +42,9 @@ class AdminPanelProvider extends PanelProvider
             ->darkMode()
             // No third-party avatar service (privacy, CSP).
             ->defaultAvatarProvider(InitialsAvatarProvider::class)
+            // Bell: staff tagged in comments (docs/06-admin.md → Komentari).
+            ->databaseNotifications()
+            ->databaseNotificationsPolling('30s')
             ->navigationGroups(['Rad', 'Postavke'])
             ->globalSearchKeyBindings(['ctrl+k', 'mod+k'])
             ->discoverResources(in: app_path('Filament/Resources'), for: 'App\Filament\Resources')

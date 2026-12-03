@@ -66,3 +66,10 @@ it('offers light and dark theme with a cyan primary colour', function () {
         ->and($panel->hasDarkModeForced())->toBeFalse()
         ->and($panel->getColors()['primary'])->toBe(Color::Cyan);
 });
+
+it('orders the settings menu by how often it is used (user request 03.12.2026.)', function () {
+    $this->actingAs(User::factory()->create())
+        ->get('/admin')
+        ->assertOk()
+        ->assertSeeInOrder(['Raspored', 'Neradni dani i iznimke', 'Osoblje', 'Mail log', 'Usluge', 'Lokacije', 'Predlošci mailova', 'Tagovi', 'Dodatna polja', 'Opće postavke']);
+});

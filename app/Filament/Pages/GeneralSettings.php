@@ -35,7 +35,7 @@ class GeneralSettings extends Page
 
     protected static string|UnitEnum|null $navigationGroup = 'Postavke';
 
-    protected static ?int $navigationSort = 90;
+    protected static ?int $navigationSort = 100;
 
     protected static ?string $navigationLabel = 'Opće postavke';
 
