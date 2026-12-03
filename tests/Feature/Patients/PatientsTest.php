@@ -142,7 +142,7 @@ describe('search', function () {
 
     it('excludes merged and anonymized patients', function () {
         $marko = app(PatientSearch::class)->search('horvat')->first();
-        $marko->forceFill(['merged_into_id' => Patient::factory()->create()->id])->save();
+        $marko->forceFill(['merged_into_id' => Patient::factory()->create(['last_name' => 'Babić'])->id])->save(); // fixed name: a random one can be Horvat
 
         expect(search('horvat'))->toBe([]);
     });
