@@ -217,6 +217,30 @@ describe('appointment actions', function () {
         expect($this->appointment->fresh()->starts_at->setTimezone('Europe/Zagreb')->format('H:i'))->toBe('11:00');
     });
 
+    it('changes the staff member, same time and location', function () {
+        $ivo = User::factory()->create(['name' => 'Ivo']);
+        $marta = User::factory()->create(['name' => 'Marta']);
+        $this->service->users()->attach([$ivo->id, $marta->id]);
+        WorkSchedule::factory()->create(['user_id' => $ivo->id, 'location_id' => $this->location->id, 'starts_at' => '08:00', 'ends_at' => '12:00']);
+        $start = $this->appointment->starts_at;
+
+        // Marta has no schedule that day: needs the checkbox.
+        Livewire::test(ViewAppointment::class, ['record' => $this->appointment->id])
+            ->mountAction('changeUser')
+            ->setActionData(['user_id' => $marta->id])
+            ->callMountedAction()
+            ->assertHasFormErrors(['force' => 'accepted']);
+
+        Livewire::test(ViewAppointment::class, ['record' => $this->appointment->id])
+            ->callAction('changeUser', data: ['user_id' => $ivo->id])
+            ->assertHasNoFormErrors();
+
+        $a = $this->appointment->fresh();
+        expect($a->user_id)->toBe($ivo->id)
+            ->and($a->starts_at->equalTo($start))->toBeTrue()
+            ->and($a->location_id)->toBe($this->location->id);
+    });
+
     it('takes the time from the calendar drop', function () {
         Livewire::test(ViewAppointment::class, ['record' => $this->appointment->id])
             ->mountAction('move', ['start' => '2027-03-01T10:30:00+01:00'])
@@ -272,6 +296,23 @@ describe('appointments table', function () {
 
         expect($booked->fresh()->status)->toBe(AppointmentStatus::Arrived)
             ->and($cancelled->fresh()->status)->toBe(AppointmentStatus::Cancelled);
+    });
+
+    it('moves many appointments to another staff member and reports the skipped ones', function () {
+        $ivo = User::factory()->create(['name' => 'Ivo']);
+        $this->service->users()->attach($ivo);
+        WorkSchedule::factory()->create(['user_id' => $ivo->id, 'location_id' => $this->location->id, 'starts_at' => '08:00', 'ends_at' => '10:00']);
+        $make = fn (string $time) => Appointment::factory()->at("2027-03-01 {$time}", $this->service)->create(['user_id' => $this->ana->id, 'location_id' => $this->location->id]);
+        [$a, $b, $late] = [$make('08:00'), $make('09:00'), $make('11:00')]; // Ivo works only until 10:00
+
+        Livewire::test(ListAppointments::class)
+            ->filterTable('period', ['from' => '2027-03-01', 'until' => '2027-03-01'])
+            ->callTableBulkAction('bulkChangeUser', [$a, $b, $late], data: ['user_id' => $ivo->id])
+            ->assertNotified('Prebačeno na Ivo: 2');
+
+        expect($a->fresh()->user_id)->toBe($ivo->id)
+            ->and($b->fresh()->user_id)->toBe($ivo->id)
+            ->and($late->fresh()->user_id)->toBe($this->ana->id);
     });
 
     it('exports CSV without formulas and logs the export', function () {

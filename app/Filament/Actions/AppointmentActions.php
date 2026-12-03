@@ -59,6 +59,7 @@ final class AppointmentActions
             self::completed(),
             self::noShow(),
             self::move(),
+            self::changeUser(),
             self::cancel(),
             self::restore(),
             self::followup(),
@@ -299,6 +300,108 @@ final class AppointmentActions
      * Bulk status change; appointments where the change is not allowed are
      * skipped and counted.
      */
+    /**
+     * Other staff member, same time and location (MoveAppointment).
+     */
+    public static function changeUser(): Action
+    {
+        return Action::make('changeUser')
+            ->label('Promijeni djelatnika')
+            ->icon(Heroicon::OutlinedUserCircle)
+            ->color('warning')
+            ->visible(fn (Appointment $record) => in_array($record->status, [AppointmentStatus::Booked, AppointmentStatus::PatientConfirmed], true))
+            ->modalHeading('Promijeni djelatnika')
+            ->modalDescription(fn (Appointment $record) => 'Isto vrijeme i lokacija: '.$record->starts_at->setTimezone(config('booking.timezone'))->format('d.m.Y. H:i').', '.$record->location?->name.'.')
+            ->modalSubmitActionLabel('Promijeni')
+            ->fillForm(fn (Appointment $record) => ['user_id' => null, 'notify_patient' => false])
+            ->schema([
+                Select::make('user_id')
+                    ->tip('Tko preuzima termin; uz ime piše je li u to vrijeme slobodan. Primjer: Ivo umjesto Ane.')
+                    ->label('Novi djelatnik')
+                    ->options(fn (Appointment $record) => User::query()->where('is_active', true)
+                        ->whereKeyNot($record->user_id)
+                        ->whereHas('services', fn (Builder $q) => $q->whereKey($record->service_id))
+                        ->orderBy('name')
+                        ->get()
+                        ->mapWithKeys(fn (User $user) => [$user->id => $user->name.(self::slotIsFree($record, $record->starts_at, $user->id, $record->location_id) ? ' — slobodan' : ' — zauzet ili ne radi')]))
+                    ->required()
+                    ->live(),
+                Callout::make('Djelatnik u to vrijeme nije slobodan')
+                    ->warning()
+                    ->description('Termin je izvan njegovog radnog vremena ili se preklapa s drugim terminom.')
+                    ->visible(fn (Get $get, Appointment $record) => filled($get('user_id')) && ! self::slotIsFree($record, $record->starts_at, (int) $get('user_id'), $record->location_id)),
+                Checkbox::make('force')
+                    ->tip('Potvrda da termin namjerno ide djelatniku koji tada nije slobodan.')
+                    ->label('Svjesno dodjeljujem izvan rasporeda')
+                    ->accepted()
+                    ->visible(fn (Get $get, Appointment $record) => filled($get('user_id')) && ! self::slotIsFree($record, $record->starts_at, (int) $get('user_id'), $record->location_id)),
+                Toggle::make('notify_patient')
+                    ->tip('Pacijent dobiva mail o promjeni termina (s novim djelatnikom). Primjer: obično isključeno, vrijeme se ne mijenja.')
+                    ->label('Obavijesti pacijenta')
+                    ->disabled(fn (Appointment $record) => blank($record->patient?->email)),
+            ])
+            ->action(function (Appointment $record, array $data) {
+                self::run(fn () => app(MoveAppointment::class)(
+                    $record,
+                    $record->starts_at,
+                    User::query()->findOrFail($data['user_id']),
+                    $record->location,
+                    force: (bool) ($data['force'] ?? false),
+                    notifyPatient: (bool) ($data['notify_patient'] ?? false),
+                ), 'Djelatnik je promijenjen.');
+            });
+    }
+
+    /**
+     * Many appointments to one staff member (e.g. someone is ill). Same time
+     * and location; ones that cannot be moved are skipped and reported.
+     */
+    public static function bulkChangeUser(): BulkAction
+    {
+        return BulkAction::make('bulkChangeUser')
+            ->label('Promijeni djelatnika')
+            ->icon(Heroicon::OutlinedUserCircle)
+            ->schema([
+                Select::make('user_id')
+                    ->tip('Tko preuzima odabrane termine (isto vrijeme i lokacija). Primjer: Ivo preuzima Anine termine dok je bolesna.')
+                    ->label('Novi djelatnik')
+                    ->options(fn () => User::query()->where('is_active', true)->orderBy('name')->pluck('name', 'id'))
+                    ->searchable()
+                    ->required(),
+                Checkbox::make('force')
+                    ->tip('Termin ide djelatniku i kad tada nije u rasporedu ili ima drugi termin. Primjer: isključeno, pa se takvi preskaču.')
+                    ->label('Svjesno dodjeljujem i izvan rasporeda'),
+            ])
+            ->action(function (Collection $records, array $data) {
+                $user = User::query()->findOrFail($data['user_id']);
+                $records->loadMissing(['location', 'service']);
+                $done = 0;
+                $skipped = [];
+
+                foreach ($records->sortBy('starts_at') as $record) {
+                    try {
+                        if ($record->user_id !== $user->id) {
+                            if (! $record->service?->users()->whereKey($user->id)->exists()) {
+                                throw new SlotTakenException;
+                            }
+
+                            app(MoveAppointment::class)($record, $record->starts_at, $user, $record->location, force: (bool) ($data['force'] ?? false));
+                        }
+                        $done++;
+                    } catch (SlotTakenException|InvalidStatusTransition) {
+                        $skipped[] = $record->starts_at->setTimezone(config('booking.timezone'))->format('d.m.Y. H:i');
+                    }
+                }
+
+                Notification::make()
+                    ->title("Prebačeno na {$user->name}: {$done}")
+                    ->body($skipped ? 'Preskočeno (ne radi tu uslugu, zauzet, izvan rasporeda ili status ne dopušta): '.implode(', ', $skipped) : null)
+                    ->status($skipped ? 'warning' : 'success')
+                    ->send();
+            })
+            ->deselectRecordsAfterCompletion();
+    }
+
     public static function bulkStatus(): BulkAction
     {
         $targets = [AppointmentStatus::PatientConfirmed, AppointmentStatus::Arrived, AppointmentStatus::Completed, AppointmentStatus::NoShow];

@@ -47,6 +47,7 @@ class AppointmentsTable
             ->toolbarActions([
                 BulkActionGroup::make([
                     AppointmentActions::bulkStatus(),
+                    AppointmentActions::bulkChangeUser(),
                     AppointmentActions::bulkTag(),
                 ]),
             ]);
