@@ -117,22 +117,26 @@ final class SaveWeeklySchedule
     {
         $intervals = collect();
 
-        foreach (array_values($rows) as $i => $row) {
-            $n = $i + 1;
+        foreach ($rows as $row) {
             $weekdays = collect($row['weekdays'] ?? [])
                 ->map(fn ($day) => $day instanceof Weekday ? $day : Weekday::from((int) $day))
                 ->unique()
                 ->sortBy(fn (Weekday $day) => $day->value);
 
             if ($weekdays->isEmpty() || blank($row['location_id'] ?? null) || blank($row['starts_at'] ?? null) || blank($row['ends_at'] ?? null)) {
-                throw ValidationException::withMessages(['rows' => "Red {$n}: odaberite dane, lokaciju i vrijeme."]);
+                throw ValidationException::withMessages(['rows' => 'Nepotpun unos: za svako vrijeme odaberite lokaciju, početak i kraj.']);
             }
 
             $start = LocalTime::normalize((string) $row['starts_at']);
             $end = LocalTime::normalize((string) $row['ends_at']);
 
             if ($end <= $start) {
-                throw ValidationException::withMessages(['rows' => "Red {$n}: kraj mora biti nakon početka."]);
+                throw ValidationException::withMessages(['rows' => sprintf(
+                    '%s %s–%s: kraj mora biti nakon početka.',
+                    $weekdays->first()->getLabel(),
+                    substr($start, 0, 5),
+                    substr($end, 0, 5),
+                )]);
             }
 
             foreach ($weekdays as $day) {
@@ -142,19 +146,16 @@ final class SaveWeeklySchedule
 
                 if ($clash) {
                     throw ValidationException::withMessages(['rows' => sprintf(
-                        'Red %d: %s %s–%s preklapa se s redom %d (%s–%s).',
-                        $n,
+                        '%s: %s–%s i %s–%s se preklapaju.',
                         $day->getLabel(),
-                        substr($start, 0, 5),
-                        substr($end, 0, 5),
-                        $clash['row'],
                         substr($clash['starts_at'], 0, 5),
                         substr($clash['ends_at'], 0, 5),
+                        substr($start, 0, 5),
+                        substr($end, 0, 5),
                     )]);
                 }
 
                 $intervals->push([
-                    'row' => $n,
                     'weekday' => $day,
                     'location_id' => (int) $row['location_id'],
                     'starts_at' => $start,
@@ -219,6 +220,30 @@ final class SaveWeeklySchedule
             ->sortBy(fn (array $row) => sprintf('%d|%s', $row['weekdays'][0], $row['starts_at']))
             ->values()
             ->all();
+    }
+
+    /**
+     * Rows of a period per weekday for the form (1 = Monday … 7 = Sunday).
+     *
+     * @return array<int, list<array{location_id: int, starts_at: string, ends_at: string}>>
+     */
+    public static function dayIntervals(int $userId, ?string $from, ?string $until): array
+    {
+        $days = array_fill_keys(array_map(fn (Weekday $day) => $day->value, Weekday::cases()), []);
+
+        self::period($userId, $from, $until)
+            ->orderBy('weekday')
+            ->orderBy('starts_at')
+            ->get()
+            ->each(function (WorkSchedule $row) use (&$days) {
+                $days[$row->weekday->value][] = [
+                    'location_id' => $row->location_id,
+                    'starts_at' => substr($row->starts_at, 0, 5),
+                    'ends_at' => substr($row->ends_at, 0, 5),
+                ];
+            });
+
+        return $days;
     }
 
     public static function periodKey(?string $from, ?string $until): string

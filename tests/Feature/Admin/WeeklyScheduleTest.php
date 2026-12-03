@@ -68,7 +68,7 @@ describe('SaveWeeklySchedule', function () {
             weekRow([1, 2], $this->centar->id, '08:00', '14:00'),
             weekRow([2], $this->trnje->id, '13:00', '17:00'),
         ]);
-    })->throws(ValidationException::class, 'Red 2: Utorak 13:00–17:00 preklapa se s redom 1');
+    })->throws(ValidationException::class, 'Utorak: 08:00–14:00 i 13:00–17:00 se preklapaju.');
 
     it('rejects an end before the start', function () {
         app(SaveWeeklySchedule::class)($this->ana, [weekRow([1], $this->centar->id, '14:00', '08:00')]);
@@ -127,10 +127,27 @@ describe('SaveWeeklySchedule', function () {
     });
 });
 
+/** Form state of one day → comparable intervals (pickers hold "Y-m-d H:i:s", selects strings). */
+function dayState(array $intervals): array
+{
+    return array_map(fn (array $i) => [
+        'location_id' => (int) $i['location_id'],
+        'starts_at' => substr($i['starts_at'], -8, 5),
+        'ends_at' => substr($i['ends_at'], -8, 5),
+    ], array_values($intervals ?? []));
+}
+
+function interval(int $location, string $from, string $until): array
+{
+    return ['location_id' => $location, 'starts_at' => $from, 'ends_at' => $until];
+}
+
 describe('page', function () {
     it('opens from the schedule list', function () {
         $this->get('/admin/raspored')->assertOk()->assertSee('Uredi tjedni raspored');
-        $this->get('/admin/raspored/tjedni?user='.$this->ana->id)->assertOk();
+        $this->get('/admin/raspored/tjedni?user='.$this->ana->id)
+            ->assertOk()
+            ->assertSeeInOrder(['Ponedjeljak', 'Utorak', 'Srijeda', 'Četvrtak', 'Petak', 'Subota', 'Nedjelja']);
     });
 
     it('has a tooltip on every field', function () {
@@ -139,54 +156,78 @@ describe('page', function () {
         expect($fields->filter(fn (Field $field) => blank($field->getHintIconTooltip()))->keys()->all())->toBe([]);
     });
 
-    it('saves a whole week at once', function () {
+    it('starts a new period with Monday–Friday 08:00–16:00', function () {
+        Location::query()->whereKey($this->trnje->id)->delete();
+
+        $page = Livewire::test(WeeklySchedule::class, ['prefillUser' => $this->ana->id])
+            ->assertSchemaStateSet(['user_id' => $this->ana->id, 'period' => WeeklySchedule::NEW_PERIOD]);
+
+        expect(dayState($page->get('data.days.1')))->toBe([interval($this->centar->id, '08:00', '16:00')])
+            ->and(dayState($page->get('data.days.5')))->toBe([interval($this->centar->id, '08:00', '16:00')])
+            ->and($page->get('data.days.6'))->toBe([]);
+    });
+
+    it('saves different hours for each day', function () {
         Livewire::test(WeeklySchedule::class, ['prefillUser' => $this->ana->id])
-            ->assertSchemaStateSet(['user_id' => $this->ana->id, 'period' => WeeklySchedule::NEW_PERIOD])
-            ->set('data.rows', [
-                weekRow(['1', '2', '3', '4', '5'], $this->centar->id, '08:00', '14:00'),
-                weekRow(['6'], $this->trnje->id, '09:00', '12:00'),
+            ->set('data.days', [
+                1 => [interval($this->centar->id, '08:00', '14:00')],
+                2 => [interval($this->centar->id, '12:00', '20:00')],
+                3 => [interval($this->centar->id, '08:00', '12:00'), interval($this->trnje->id, '15:00', '19:00')],
+                4 => [],
+                5 => [interval($this->trnje->id, '07:00', '13:00')],
+                6 => [],
+                7 => [],
             ])
             ->call('save')
             ->assertHasNoErrors()
             ->assertSchemaStateSet(['period' => '|']);
 
-        expect(WorkSchedule::query()->where('user_id', $this->ana->id)->count())->toBe(6);
+        expect(SaveWeeklySchedule::dayIntervals($this->ana->id, null, null))->toBe([
+            1 => [interval($this->centar->id, '08:00', '14:00')],
+            2 => [interval($this->centar->id, '12:00', '20:00')],
+            3 => [interval($this->centar->id, '08:00', '12:00'), interval($this->trnje->id, '15:00', '19:00')],
+            4 => [],
+            5 => [interval($this->trnje->id, '07:00', '13:00')],
+            6 => [],
+            7 => [],
+        ]);
     });
 
-    it('loads the period valid today and edits it', function () {
+    it('copies Monday to Tuesday–Friday', function () {
+        $page = Livewire::test(WeeklySchedule::class, ['prefillUser' => $this->ana->id])
+            ->set('data.days.1', [interval($this->trnje->id, '09:00', '13:00')])
+            ->call('copyDay', Weekday::Monday, [Weekday::Tuesday, Weekday::Wednesday, Weekday::Thursday, Weekday::Friday]);
+
+        foreach ([2, 3, 4, 5] as $day) {
+            expect(dayState($page->get("data.days.{$day}")))->toBe([interval($this->trnje->id, '09:00', '13:00')]);
+        }
+
+        expect($page->get('data.days.6'))->toBe([]);
+    });
+
+    it('loads the period valid today and saves it unchanged', function () {
         app(SaveWeeklySchedule::class)($this->ana, [weekRow([1, 2, 3, 4, 5], $this->centar->id, '08:00', '14:00')]);
 
         $page = Livewire::test(WeeklySchedule::class, ['prefillUser' => $this->ana->id])
             ->assertSchemaStateSet(['period' => '|']);
 
-        expect(formState($page->get('data.rows')))->toBe([weekRow([1, 2, 3, 4, 5], $this->centar->id, '08:00', '14:00')]);
+        expect(dayState($page->get('data.days.3')))->toBe([interval($this->centar->id, '08:00', '14:00')]);
 
-        $page->set('data.rows', [weekRow(['1', '3'], $this->trnje->id, '10:00', '16:00')])
-            ->call('save')
-            ->assertHasNoErrors();
-
-        expect(WorkSchedule::query()->where('user_id', $this->ana->id)->pluck('weekday')->map->value->sort()->values()->all())->toBe([1, 3]);
-    });
-
-    it('saves a loaded period unchanged', function () {
-        app(SaveWeeklySchedule::class)($this->ana, [weekRow([1, 2, 3, 4, 5], $this->centar->id, '08:00', '14:00')]);
-
-        Livewire::test(WeeklySchedule::class, ['prefillUser' => $this->ana->id])
-            ->call('save')
-            ->assertHasNoErrors();
+        $page->call('save')->assertHasNoErrors();
 
         expect(SaveWeeklySchedule::formRows($this->ana->id, null, null))
             ->toBe([weekRow([1, 2, 3, 4, 5], $this->centar->id, '08:00', '14:00')]);
     });
 
-    it('shows overlap errors on the rows', function () {
+    it('shows overlap errors and saves nothing', function () {
         Livewire::test(WeeklySchedule::class, ['prefillUser' => $this->ana->id])
-            ->set('data.rows', [
-                weekRow(['1'], $this->centar->id, '08:00', '14:00'),
-                weekRow(['1'], $this->trnje->id, '12:00', '16:00'),
+            ->set('data.days', [
+                1 => [interval($this->centar->id, '08:00', '14:00'), interval($this->trnje->id, '12:00', '16:00')],
+                2 => [], 3 => [], 4 => [], 5 => [], 6 => [], 7 => [],
             ])
             ->call('save')
-            ->assertHasErrors(['data.rows']);
+            ->assertHasErrors(['data.days'])
+            ->assertNotified('Raspored nije spremljen');
 
         expect(WorkSchedule::query()->count())->toBe(0);
     });
@@ -199,7 +240,8 @@ describe('page', function () {
             ->set('data.user_id', $ivo->id)
             ->assertSchemaStateSet(['period' => '|']);
 
-        expect(formState($page->get('data.rows')))->toBe([weekRow([2], $this->trnje->id, '07:00', '13:00')]);
+        expect(dayState($page->get('data.days.2')))->toBe([interval($this->trnje->id, '07:00', '13:00')])
+            ->and($page->get('data.days.1'))->toBe([]);
 
         $page->set('data.period', WeeklySchedule::NEW_PERIOD)
             ->assertSchemaStateSet(['valid_from' => null, 'end_previous' => true]);

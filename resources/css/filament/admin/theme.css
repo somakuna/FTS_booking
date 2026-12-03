@@ -4,3 +4,11 @@
 @source '../../../../app/Filament/**/*';
 @source '../../../../resources/views/filament/**/*';
 @source '../../../../vendor/guava/calendar/resources/**/*';
+
+/*
+ * Tjedni raspored: day rows use table repeaters without column titles
+ * (fields show placeholders); Filament still renders an empty header row.
+ */
+.fts-week-day thead {
+    display: none;
+}
