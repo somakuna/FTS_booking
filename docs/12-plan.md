@@ -53,6 +53,7 @@ Označi `[x]` kad je stavka gotova i testirana. Redoslijed je bitan.
 Odluka korisnika (03.12.2026.): prvo se dovršava sve što ne traži server, domenu ni SMTP; produkcija i stvarno slanje mailova idu na kraj (Faza 8).
 - [x] `patients:purge-expired`, `patients:reindex`, `app:reencrypt`
 - [x] Sigurnost u kodu (prolaz kroz `10-sigurnost-gdpr.md`): sigurnosna zaglavlja i CSP, login rate limit, pravila lozinki
+- [x] Tjedni raspored po djelatniku odjednom (zahtjev korisnika 03.12.2026.)
 - [ ] Obavijesti osoblju (otvoreno pitanje 9 u `13-odluke.md`) — tek nakon dogovora
 
 ## Faza 8 — Produkcija (na kraju; traži domenu, SMTP providera i pristup serveru)

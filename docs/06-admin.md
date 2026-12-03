@@ -24,7 +24,8 @@ Pristup: `User::canAccessPanel()` → `is_active`. MFA opcionalna (korisnik je u
 - URL-ovi: `/admin/lokacije`, `/usluge`, `/osoblje`, `/raspored`, `/iznimke`, `/opce-postavke`. Sve je u grupi navigacije "Postavke".
 - Zajednička sekcija za prekidač online naručivanja je `App\Filament\Schemas\OnlineBookingSection` (korisnik, lokacija, globalno).
 - Osoblje: nema akcije brisanja. Korisnik ne može sam sebe deaktivirati.
-- Raspored: tablica grupirana po korisniku; validacija preklapanja kroz `WorkSchedule::findOverlap()` (poruka navodi dan, vrijeme i lokaciju). Tjedna mreža je za kasnije.
+- Raspored: tablica grupirana po korisniku; validacija preklapanja kroz `WorkSchedule::findOverlap()` (poruka navodi dan, vrijeme i lokaciju).
+- **Tjedni raspored** (`/admin/raspored/tjedni?user=ID`, gumb "Uredi tjedni raspored" i akcija "Tjedni" u tablici): cijeli tjedan jednog djelatnika odjednom. Red = više dana s istom lokacijom i vremenom (npr. Pon–Pet 08:00–14:00 Centar); više redova za podijeljeno radno vrijeme ili više lokacija. Bira se **period** (stalni, "01.07.2027. – 31.08.2027.", "+ Novi period"); spremanje zamjenjuje sve unose tog perioda (`App\Actions\Schedules\SaveWeeklySchedule`, u transakciji: preklapanja unutar tjedna i s drugim periodima → ništa se ne mijenja). Za novi period kućica "Završi dosadašnji raspored dan prije" zatvara otvorene periode (npr. novi raspored od 01.01.2028. → stari do 31.12.2027.). Pojedinačni unos ostaje za iznimne slučajeve.
 - Usluge: dodjela lokacija i osoblja (CheckboxList); prazna pravila prikazuju globalnu vrijednost kao placeholder.
 - Formati: datumi `d.m.Y.`, datum i vrijeme u `Europe/Zagreb` (`FilamentTimezone`). Polja lokalnog vremena (`TimePicker`) i datuma se ne pretvaraju između zona (`AppServiceProvider::configureFilament`).
 

@@ -3,10 +3,14 @@
 namespace App\Filament\Resources\WorkSchedules\Tables;
 
 use App\Enums\Weekday;
+use App\Filament\Resources\WorkSchedules\WorkScheduleResource;
+use App\Models\WorkSchedule;
+use Filament\Actions\Action;
 use Filament\Actions\BulkActionGroup;
 use Filament\Actions\DeleteAction;
 use Filament\Actions\DeleteBulkAction;
 use Filament\Actions\EditAction;
+use Filament\Support\Icons\Heroicon;
 use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Filters\Filter;
 use Filament\Tables\Filters\SelectFilter;
@@ -65,6 +69,12 @@ class WorkSchedulesTable
                     )),
             ])
             ->recordActions([
+                Action::make('weekly')
+                    ->label('Tjedni')
+                    ->tooltip('Uredi cijeli tjedan ovog djelatnika')
+                    ->icon(Heroicon::OutlinedCalendarDays)
+                    ->color('gray')
+                    ->url(fn (WorkSchedule $record) => WorkScheduleResource::getUrl('weekly', ['user' => $record->user_id])),
                 EditAction::make(),
                 DeleteAction::make(),
             ])

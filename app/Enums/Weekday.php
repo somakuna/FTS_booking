@@ -29,4 +29,25 @@ enum Weekday: int implements HasLabel
             self::Sunday => 'Nedjelja',
         };
     }
+
+    public function shortLabel(): string
+    {
+        return match ($this) {
+            self::Monday => 'Pon',
+            self::Tuesday => 'Uto',
+            self::Wednesday => 'Sri',
+            self::Thursday => 'Čet',
+            self::Friday => 'Pet',
+            self::Saturday => 'Sub',
+            self::Sunday => 'Ned',
+        };
+    }
+
+    /**
+     * @return array<int, string>
+     */
+    public static function shortOptions(): array
+    {
+        return collect(self::cases())->mapWithKeys(fn (self $day) => [$day->value => $day->shortLabel()])->all();
+    }
 }

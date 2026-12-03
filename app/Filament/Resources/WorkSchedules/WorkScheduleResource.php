@@ -5,6 +5,7 @@ namespace App\Filament\Resources\WorkSchedules;
 use App\Filament\Resources\WorkSchedules\Pages\CreateWorkSchedule;
 use App\Filament\Resources\WorkSchedules\Pages\EditWorkSchedule;
 use App\Filament\Resources\WorkSchedules\Pages\ListWorkSchedules;
+use App\Filament\Resources\WorkSchedules\Pages\WeeklySchedule;
 use App\Filament\Resources\WorkSchedules\Schemas\WorkScheduleForm;
 use App\Filament\Resources\WorkSchedules\Tables\WorkSchedulesTable;
 use App\Models\WorkSchedule;
@@ -47,6 +48,7 @@ class WorkScheduleResource extends Resource
     {
         return [
             'index' => ListWorkSchedules::route('/'),
+            'weekly' => WeeklySchedule::route('/tjedni'),
             'create' => CreateWorkSchedule::route('/create'),
             'edit' => EditWorkSchedule::route('/{record}/edit'),
         ];
