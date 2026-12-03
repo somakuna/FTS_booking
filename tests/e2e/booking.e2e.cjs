@@ -8,6 +8,8 @@
  *     TURNSTILE_SECRET_KEY=1x0000000000000000000000000000000AA SESSION_DRIVER=file \
  *     CACHE_STORE=file php -S 127.0.0.1:8123 ../vendor/laravel/framework/src/Illuminate/Foundation/resources/server.php
  * and env: PW_CORE (path to playwright-core), BROWSER (chromium executable), SHOTS (screenshot dir).
+ * Before every run clear the rate limit (5 bookings/h per IP):
+ *   DB_DATABASE=fts_booking_e2e CACHE_STORE=file php artisan cache:clear
  *
  *   node tests/e2e/booking.e2e.cjs
  */
@@ -263,6 +265,8 @@ async function waitToken(page) {
         await admin.goto(BASE + '/admin/kalendar');
         const event = admin.locator('.ec-event').first();
         await event.waitFor({ timeout: 15000 });
+        await wireIdle(admin);
+        await admin.waitForTimeout(500); // Alpine must initialise the event first
         await event.click();
         await admin.waitForURL(/\/admin\/termini\/\d+$/, { timeout: 15000 });
     });
