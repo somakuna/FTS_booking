@@ -17,7 +17,38 @@
         {{-- Steps: finished ones show the choice and take you back there. --}}
         @if ($step < 6)
             @php($summary = $this->stepSummary())
-            <nav aria-label="Koraci">
+            {{-- Phone: "Korak 3 od 5" + progress bar + the choices so far as tappable rows. --}}
+            <nav aria-label="Koraci" class="space-y-3 sm:hidden">
+                <div>
+                    <p class="flex items-baseline justify-between text-sm">
+                        <span class="text-slate-500">{{ __('booking.step_of', ['step' => $step, 'total' => 5]) }}</span>
+                        <span class="font-semibold text-emerald-800">{{ __('booking.steps')[$step] }}</span>
+                    </p>
+                    <div class="mt-1.5 grid grid-cols-5 gap-1" aria-hidden="true">
+                        @for ($i = 1; $i <= 5; $i++)
+                            <span class="h-1.5 rounded-full {{ $i <= $step ? 'bg-emerald-600' : 'bg-slate-200' }}"></span>
+                        @endfor
+                    </div>
+                </div>
+
+                @if ($step > 1)
+                    <ul class="divide-y divide-slate-100 overflow-hidden rounded-xl border border-slate-200 bg-white text-sm shadow-sm">
+                        @foreach (__('booking.steps') as $number => $label)
+                            @continue($number >= $step || ! $summary[$number])
+                            <li>
+                                <button type="button" wire:click="goToStep({{ $number }})" title="{{ __('booking.change_step', ['step' => $label]) }}"
+                                        class="flex w-full items-center gap-3 px-3 py-2 text-left active:bg-emerald-50">
+                                    <span class="w-16 shrink-0 text-xs text-slate-500">{{ $label }}</span>
+                                    <span class="min-w-0 flex-1 truncate font-medium">{{ $summary[$number] }}</span>
+                                    <span class="shrink-0 text-xs text-emerald-700">{{ __('booking.change') }}</span>
+                                </button>
+                            </li>
+                        @endforeach
+                    </ul>
+                @endif
+            </nav>
+
+            <nav aria-label="Koraci" class="hidden sm:block">
                 <ol class="flex flex-wrap items-center gap-x-1.5 gap-y-2">
                     @foreach (__('booking.steps') as $number => $label)
                         @continue($number === 6)
@@ -165,7 +196,8 @@
         {{-- 5. Details --}}
         @if ($step === 5)
             <h1 class="text-2xl font-semibold">{{ __('booking.details.heading') }}</h1>
-            <p class="rounded-lg bg-emerald-50 p-3 text-sm text-emerald-900 dark:bg-emerald-950 dark:text-emerald-100">
+            {{-- On phones the step list above already shows these choices. --}}
+            <p class="hidden rounded-lg bg-emerald-50 p-3 text-sm text-emerald-900 sm:block dark:bg-emerald-950 dark:text-emerald-100">
                 {{ __('booking.details.summary', ['service' => $this->service?->name, 'location' => $this->location?->name, 'date' => $this->dateLabel(), 'time' => $time]) }}
             </p>
 

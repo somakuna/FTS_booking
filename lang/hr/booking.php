@@ -13,6 +13,8 @@ return [
     ],
     'back' => 'Natrag',
     'change_step' => 'Promijeni: :step',
+    'change' => 'Promijeni',
+    'step_of' => 'Korak :step od :total',
     'closed' => 'Online naručivanje trenutno nije dostupno.',
     'call_us' => 'Za termin nas nazovite na :phone.',
     'location' => [

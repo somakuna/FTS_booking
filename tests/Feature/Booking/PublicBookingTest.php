@@ -127,6 +127,9 @@ describe('wizard', function () {
     it('shows the choices in the breadcrumb and goes back to a clicked step', function () {
         wizardAtDetails()
             ->assertSeeInOrder([$this->location->name, $this->service->name, '01.03.2027.', '09:00'])
+            // Phone version (user request 03.12.2026.): step counter, progress bar, rows of choices
+            ->assertSee('Korak 5 od 5')
+            ->assertSeeHtml('class="space-y-3 sm:hidden"')
             ->assertSeeHtml('wire:click="goToStep(3)"')
             ->call('goToStep', 3)
             ->assertSet('step', 3)
