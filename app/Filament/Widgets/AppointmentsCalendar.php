@@ -184,6 +184,7 @@ class AppointmentsCalendar extends CalendarWidget
                 'text-decoration: line-through' => $a->status === AppointmentStatus::Cancelled,
                 'outline: 2px dashed #f59e0b' => $a->outside_policy,
             ])
+            ->classNames(['fts-status', 'fts-status-'.$a->status->value]) // corner mark, CSS in admin theme
             ->extendedProp('status', $a->status->value)
             ->url(AppointmentResource::getUrl('view', ['record' => $a]), '_self');
     }

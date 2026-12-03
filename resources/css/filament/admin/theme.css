@@ -4,3 +4,38 @@
 @source '../../../../app/Filament/**/*';
 @source '../../../../resources/views/filament/**/*';
 @source '../../../../vendor/guava/calendar/resources/**/*';
+
+/*
+ * Calendar: status mark in the top-right corner of each event (generated from
+ * AppointmentStatus::calendarMark() — icon + colour; class fts-status-{value} set in
+ * AppointmentsCalendar::toEvent). Changing a mark means regenerating these lines.
+ */
+.fts-status { position: relative; }
+.fts-status .ec-event-body { padding-inline-end: 1.1rem; }
+.fts-status::after {
+    content: '';
+    position: absolute;
+    top: 3px;
+    right: 3px;
+    width: 15px;
+    height: 15px;
+    border-radius: 9999px;
+    background: #fff var(--fts-status-icon) center / 11px no-repeat;
+    box-shadow: 0 0 0 1px rgb(0 0 0 / 0.08);
+}
+.fts-status-pending_verification { --fts-status-icon: url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2020%2020%22%20fill%3D%22%23d97706%22%20aria-hidden%3D%22true%22%20data-slot%3D%22icon%22%3E%20%3Cpath%20fill-rule%3D%22evenodd%22%20d%3D%22M10%2018a8%208%200%201%200%200-16%208%208%200%200%200%200%2016Zm.75-13a.75.75%200%200%200-1.5%200v5c0%20.414.336.75.75.75h4a.75.75%200%200%200%200-1.5h-3.25V5Z%22%20clip-rule%3D%22evenodd%22%2F%3E%20%3C%2Fsvg%3E"); }
+.fts-status-expired { --fts-status-icon: url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2020%2020%22%20fill%3D%22%236b7280%22%20aria-hidden%3D%22true%22%20data-slot%3D%22icon%22%3E%20%3Cpath%20d%3D%22M6.28%205.22a.75.75%200%200%200-1.06%201.06L8.94%2010l-3.72%203.72a.75.75%200%201%200%201.06%201.06L10%2011.06l3.72%203.72a.75.75%200%201%200%201.06-1.06L11.06%2010l3.72-3.72a.75.75%200%200%200-1.06-1.06L10%208.94%206.28%205.22Z%22%2F%3E%20%3C%2Fsvg%3E"); }
+.fts-status-booked { --fts-status-icon: url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2020%2020%22%20fill%3D%22%230284c7%22%20aria-hidden%3D%22true%22%20data-slot%3D%22icon%22%3E%20%3Cpath%20fill-rule%3D%22evenodd%22%20d%3D%22M5.75%202a.75.75%200%200%201%20.75.75V4h7V2.75a.75.75%200%200%201%201.5%200V4h.25A2.75%202.75%200%200%201%2018%206.75v8.5A2.75%202.75%200%200%201%2015.25%2018H4.75A2.75%202.75%200%200%201%202%2015.25v-8.5A2.75%202.75%200%200%201%204.75%204H5V2.75A.75.75%200%200%201%205.75%202Zm-1%205.5c-.69%200-1.25.56-1.25%201.25v6.5c0%20.69.56%201.25%201.25%201.25h10.5c.69%200%201.25-.56%201.25-1.25v-6.5c0-.69-.56-1.25-1.25-1.25H4.75Z%22%20clip-rule%3D%22evenodd%22%2F%3E%20%3C%2Fsvg%3E"); }
+.fts-status-patient_confirmed { --fts-status-icon: url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2020%2020%22%20fill%3D%22%230891b2%22%20aria-hidden%3D%22true%22%20data-slot%3D%22icon%22%3E%20%3Cpath%20d%3D%22M1%208.25a1.25%201.25%200%201%201%202.5%200v7.5a1.25%201.25%200%201%201-2.5%200v-7.5ZM11%203V1.7c0-.268.14-.526.395-.607A2%202%200%200%201%2014%203c0%20.995-.182%201.948-.514%202.826-.204.54.166%201.174.744%201.174h2.52c1.243%200%202.261%201.01%202.146%202.247a23.864%2023.864%200%200%201-1.341%205.974C17.153%2016.323%2016.072%2017%2014.9%2017h-3.192a3%203%200%200%201-1.341-.317l-2.734-1.366A3%203%200%200%200%206.292%2015H5V8h.963c.685%200%201.258-.483%201.612-1.068a4.011%204.011%200%200%201%202.166-1.73c.432-.143.853-.386%201.011-.814.16-.432.248-.9.248-1.388Z%22%2F%3E%20%3C%2Fsvg%3E"); }
+.fts-status-arrived { --fts-status-icon: url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2020%2020%22%20fill%3D%22%237c3aed%22%20aria-hidden%3D%22true%22%20data-slot%3D%22icon%22%3E%20%3Cpath%20d%3D%22M10%208a3%203%200%201%200%200-6%203%203%200%200%200%200%206ZM3.465%2014.493a1.23%201.23%200%200%200%20.41%201.412A9.957%209.957%200%200%200%2010%2018c2.31%200%204.438-.784%206.131-2.1.43-.333.604-.903.408-1.41a7.002%207.002%200%200%200-13.074.003Z%22%2F%3E%20%3C%2Fsvg%3E"); }
+.fts-status-completed { --fts-status-icon: url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2020%2020%22%20fill%3D%22%2316a34a%22%20aria-hidden%3D%22true%22%20data-slot%3D%22icon%22%3E%20%3Cpath%20fill-rule%3D%22evenodd%22%20d%3D%22M16.704%204.153a.75.75%200%200%201%20.143%201.052l-8%2010.5a.75.75%200%200%201-1.127.075l-4.5-4.5a.75.75%200%200%201%201.06-1.06l3.894%203.893%207.48-9.817a.75.75%200%200%201%201.05-.143Z%22%20clip-rule%3D%22evenodd%22%2F%3E%20%3C%2Fsvg%3E"); }
+.fts-status-no_show { --fts-status-icon: url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2020%2020%22%20fill%3D%22%23dc2626%22%20aria-hidden%3D%22true%22%20data-slot%3D%22icon%22%3E%20%3Cpath%20d%3D%22M11%205a3%203%200%201%201-6%200%203%203%200%200%201%206%200ZM2.046%2015.253c-.058.468.172.92.57%201.175A9.953%209.953%200%200%200%208%2018c1.982%200%203.83-.578%205.384-1.573.398-.254.628-.707.57-1.175a6.001%206.001%200%200%200-11.908%200ZM12.75%207.75a.75.75%200%200%200%200%201.5h5.5a.75.75%200%200%200%200-1.5h-5.5Z%22%2F%3E%20%3C%2Fsvg%3E"); }
+.fts-status-cancelled { --fts-status-icon: url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2020%2020%22%20fill%3D%22%236b7280%22%20aria-hidden%3D%22true%22%20data-slot%3D%22icon%22%3E%20%3Cpath%20fill-rule%3D%22evenodd%22%20d%3D%22m5.965%204.904%209.131%209.131a6.5%206.5%200%200%200-9.131-9.131Zm8.07%2010.192L4.904%205.965a6.5%206.5%200%200%200%209.131%209.131ZM4.343%204.343a8%208%200%201%201%2011.314%2011.314A8%208%200%200%201%204.343%204.343Z%22%20clip-rule%3D%22evenodd%22%2F%3E%20%3C%2Fsvg%3E"); }
+.fts-status-legend-mark {
+    display: inline-block;
+    width: 15px;
+    height: 15px;
+    border-radius: 9999px;
+    background: #fff var(--fts-status-icon) center / 11px no-repeat;
+    box-shadow: 0 0 0 1px rgb(0 0 0 / 0.12);
+}

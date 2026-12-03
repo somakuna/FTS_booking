@@ -5,6 +5,8 @@ namespace App\Filament\Pages;
 use App\Filament\Widgets\MyCalendar;
 use BackedEnum;
 use Filament\Pages\Page;
+use Filament\Schemas\Components\View;
+use Filament\Schemas\Schema;
 use Filament\Support\Icons\Heroicon;
 use UnitEnum;
 
@@ -25,6 +27,12 @@ class MyCalendarPage extends Page
     protected function getHeaderWidgets(): array
     {
         return [MyCalendar::class];
+    }
+
+    /** Legend of the status marks shown in the corner of each event. */
+    public function content(Schema $schema): Schema
+    {
+        return $schema->components([View::make('filament.calendar.legend')]);
     }
 
     public function getHeaderWidgetsColumns(): int|array

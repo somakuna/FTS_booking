@@ -115,6 +115,25 @@ enum AppointmentStatus: string implements HasColor, HasLabel
         };
     }
 
+    /**
+     * Small status mark in the corner of calendar events: heroicon + hex colour.
+     *
+     * @return array{icon: string, color: string}
+     */
+    public function calendarMark(): array
+    {
+        return match ($this) {
+            self::PendingVerification => ['icon' => 'heroicon-m-clock', 'color' => '#d97706'],
+            self::Expired => ['icon' => 'heroicon-m-x-mark', 'color' => '#6b7280'],
+            self::Booked => ['icon' => 'heroicon-m-calendar', 'color' => '#0284c7'],
+            self::PatientConfirmed => ['icon' => 'heroicon-m-hand-thumb-up', 'color' => '#0891b2'],
+            self::Arrived => ['icon' => 'heroicon-m-user', 'color' => '#7c3aed'],
+            self::Completed => ['icon' => 'heroicon-m-check', 'color' => '#16a34a'],
+            self::NoShow => ['icon' => 'heroicon-m-user-minus', 'color' => '#dc2626'],
+            self::Cancelled => ['icon' => 'heroicon-m-no-symbol', 'color' => '#6b7280'],
+        };
+    }
+
     public function getColor(): string
     {
         return match ($this) {

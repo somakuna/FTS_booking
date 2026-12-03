@@ -59,6 +59,15 @@ it('shows appointments in Zagreb time in the column of the user', function () {
     expect(Livewire::test(AppointmentsCalendar::class)->instance()->getEventsJs(fetchDay('2027-03-02')))->toBe([]);
 });
 
+it('marks the status in the corner (CSS class) and shows a legend', function () {
+    $event = Livewire::test(AppointmentsCalendar::class)->instance()->getEventsJs(fetchDay('2027-03-01'))[0];
+
+    expect($event['classNames'])->toBe('fts-status fts-status-booked');
+
+    $this->get('/admin/kalendar')->assertSee('fts-status-legend-mark fts-status-no_show', false)->assertSee('Nije došao');
+    $this->get('/admin/moj-kalendar')->assertSee('fts-status-legend-mark', false);
+});
+
 it('opens an appointment on click (event click enabled, url in the same tab)', function () {
     $calendar = Livewire::test(AppointmentsCalendar::class)->instance();
     $event = $calendar->getEventsJs(fetchDay('2027-03-01'))[0];
