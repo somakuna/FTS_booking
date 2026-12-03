@@ -34,6 +34,7 @@ Datumi iz DatePickera su `Y-m-d`; datum + vrijeme iz forme spaja `App\Support\Lo
 | `ryangjchandler/laravel-cloudflare-turnstile` ili vlastiti validator | Turnstile na booking formi |
 | `pestphp/pest` | testovi |
 | `laravel/pint` | code style |
+| `barryvdh/laravel-debugbar` (samo `--dev`) | lokalni debug: upiti, Livewire, vrijeme (odluka 23) |
 
 Ne dodavati nove pakete bez upisa u `docs/13-odluke.md`.
 
