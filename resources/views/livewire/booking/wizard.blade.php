@@ -14,15 +14,47 @@
             @endif
         </div>
     @else
-        {{-- Steps --}}
-        <ol class="flex flex-wrap gap-x-4 gap-y-1 text-sm" aria-label="Koraci">
-            @foreach (__('booking.steps') as $number => $label)
-                <li @class([
-                    'font-semibold text-cyan-800 dark:text-cyan-300' => $number === $step,
-                    'text-slate-500' => $number !== $step,
-                ]) @if ($number === $step) aria-current="step" @endif>{{ $number }}. {{ $label }}</li>
-            @endforeach
-        </ol>
+        {{-- Steps: finished ones show the choice and take you back there. --}}
+        @if ($step < 6)
+            @php($summary = $this->stepSummary())
+            <nav aria-label="Koraci">
+                <ol class="flex flex-wrap items-center gap-x-1.5 gap-y-2">
+                    @foreach (__('booking.steps') as $number => $label)
+                        @continue($number === 6)
+                        <li class="flex items-center gap-1.5">
+                            @if ($number > 1)
+                                <span class="h-px w-3 bg-slate-300 sm:w-5" aria-hidden="true"></span>
+                            @endif
+
+                            @if ($number < $step)
+                                <button type="button" wire:click="goToStep({{ $number }})" title="{{ __('booking.change_step', ['step' => $label]) }}"
+                                        class="inline-flex items-center gap-2 rounded-full border border-cyan-200 bg-cyan-50 py-1 pl-1 pr-3 text-left text-sm text-cyan-950 transition hover:border-cyan-500 hover:bg-cyan-100 focus:outline-none focus-visible:ring-2 focus-visible:ring-cyan-500">
+                                    <span class="flex size-6 shrink-0 items-center justify-center rounded-full bg-cyan-700 text-white" aria-hidden="true">
+                                        <svg class="size-3.5" viewBox="0 0 20 20" fill="currentColor"><path fill-rule="evenodd" d="M16.7 5.3a1 1 0 0 1 0 1.4l-8 8a1 1 0 0 1-1.4 0l-4-4a1 1 0 1 1 1.4-1.4L8 12.6l7.3-7.3a1 1 0 0 1 1.4 0Z" clip-rule="evenodd"/></svg>
+                                    </span>
+                                    <span class="flex flex-col leading-tight">
+                                        <span class="text-xs text-cyan-700">{{ $label }}</span>
+                                        @if ($summary[$number])
+                                            <span class="font-medium">{{ $summary[$number] }}</span>
+                                        @endif
+                                    </span>
+                                </button>
+                            @elseif ($number === $step)
+                                <span aria-current="step" class="inline-flex items-center gap-2 rounded-full bg-cyan-700 py-1 pl-1 pr-3 text-sm font-medium text-white shadow-sm">
+                                    <span class="flex size-6 shrink-0 items-center justify-center rounded-full bg-white text-cyan-800">{{ $number }}</span>
+                                    {{ $label }}
+                                </span>
+                            @else
+                                <span class="inline-flex items-center gap-2 py-1 pr-1 text-sm text-slate-400">
+                                    <span class="flex size-6 shrink-0 items-center justify-center rounded-full border border-slate-300">{{ $number }}</span>
+                                    <span class="hidden sm:inline">{{ $label }}</span>
+                                </span>
+                            @endif
+                        </li>
+                    @endforeach
+                </ol>
+            </nav>
+        @endif
 
         @if ($step > 1 && $step < 6)
             <button type="button" wire:click="back" class="text-sm text-cyan-700 hover:underline dark:text-cyan-300">← {{ __('booking.back') }}</button>

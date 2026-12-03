@@ -12,6 +12,7 @@ return [
         6 => 'Provjerite email',
     ],
     'back' => 'Natrag',
+    'change_step' => 'Promijeni: :step',
     'closed' => 'Online naručivanje trenutno nije dostupno.',
     'call_us' => 'Za termin nas nazovite na :phone.',
     'location' => [

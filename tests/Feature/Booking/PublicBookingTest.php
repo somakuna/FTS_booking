@@ -104,6 +104,20 @@ describe('wizard', function () {
             ->assertStatus(404);
     });
 
+    it('shows the choices in the breadcrumb and goes back to a clicked step', function () {
+        wizardAtDetails()
+            ->assertSeeInOrder([$this->location->name, $this->service->name, '01.03.2027.', '09:00'])
+            ->assertSeeHtml('wire:click="goToStep(3)"')
+            ->call('goToStep', 3)
+            ->assertSet('step', 3)
+            ->assertSet('date', '2027-03-01')
+            ->call('goToStep', 5)
+            ->assertSet('step', 3)
+            ->call('goToStep', 1)
+            ->assertSet('step', 1)
+            ->assertSet('locationId', $this->location->id);
+    });
+
     it('books: new patient, pending appointment, event with tokens', function () {
         Event::fake([AppointmentCreated::class]);
 

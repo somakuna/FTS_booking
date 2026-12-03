@@ -39,6 +39,7 @@ Prije koraka 6 radi se ponovna provjera slota (`CreateAppointment`). Ako je slot
 - Isti odgovor ("Provjerite email") i za honeypot, i za prekoračen limit od 2 nepotvrđene rezervacije po emailu. Limit po IP-u (5/h) prikazuje poruku.
 - Turnstile je obavezan u produkciji; lokalno samo ako su ključevi postavljeni.
 - Turnstile se iscrtava **eksplicitno** (`?render=explicit`, `bookingTurnstile()` u layoutu), jer korak 5 nastaje bez ponovnog učitavanja stranice pa ga automatsko iscrtavanje ne vidi. Token vrijedi jednom: provjerava se tek kad su sva ostala polja ispravna, a nakon neuspjeha widget dobiva event `turnstile-reset`.
+- Breadcrumb: završeni koraci prikazuju odabir (lokacija, usluga, datum, vrijeme) i klikom vraćaju na taj korak (`goToStep`, samo unatrag, ne iz koraka 6); odabiri ostaju dok se ne promijene.
 - Izgled: uvijek svijetla tema (`dark:` klase rade samo pod `.dark`, koja se ne postavlja) i osnovna veličina slova 18 px (`resources/css/app.css`).
 - **Verifikacija ide preko gumba (POST)**, ne samim otvaranjem linka: skeneri linkova u mail klijentima otvaraju GET i inače bi sami potvrđivali (odluka 16). `App\Actions\Appointments\VerifyAppointment` izdaje **novi manage token** (u bazi su samo hashevi) i šalje ga u kontekstu eventa (`manage_token`) za mail `booked`; nakon potvrde preusmjerava na `/termin/{token}`.
 - Linkovi: `App\Http\Controllers\AppointmentLinkController`, `throttle:30,1`, token mora biti 64 hex znaka, odgovori imaju `Cache-Control: no-store` i `Referrer-Policy: no-referrer` (token je u URL-u).

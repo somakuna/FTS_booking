@@ -148,6 +148,38 @@ class BookingWizard extends Component
         $this->step = max(1, $this->step - 1);
     }
 
+    /**
+     * Breadcrumb: back to an earlier step; the choices made there stay
+     * selected until something else is chosen. Never forward, never out
+     * of the "check your email" step.
+     */
+    public function goToStep(int $step): void
+    {
+        if ($step < 1 || $step >= $this->step || $this->step === 6) {
+            return;
+        }
+
+        $this->notice = null;
+        $this->step = $step;
+    }
+
+    /**
+     * What was chosen in each finished step, for the breadcrumb.
+     *
+     * @return array<int, ?string>
+     */
+    public function stepSummary(): array
+    {
+        return [
+            1 => $this->location?->name,
+            2 => $this->service?->name,
+            3 => $this->date ? CarbonImmutable::createFromFormat('!Y-m-d', $this->date)->format('d.m.Y.') : null,
+            4 => $this->time,
+            5 => null,
+            6 => null,
+        ];
+    }
+
     public function restart(): void
     {
         $this->reset();
