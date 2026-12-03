@@ -20,9 +20,13 @@ use Filament\Schemas\Components\Callout;
 use Filament\Schemas\Components\EmbeddedSchema;
 use Filament\Schemas\Components\Form;
 use Filament\Schemas\Components\Grid;
+use Filament\Schemas\Components\Text;
 use Filament\Schemas\Components\Utilities\Get;
 use Filament\Schemas\Components\Utilities\Set;
 use Filament\Schemas\Schema;
+use Filament\Support\Enums\FontWeight;
+use Filament\Support\Enums\IconPosition;
+use Filament\Support\Icons\Heroicon;
 use Illuminate\Validation\ValidationException;
 use Livewire\Attributes\Url;
 
@@ -110,7 +114,43 @@ class WeeklySchedule extends Page
                         ->link()
                         ->action(fn (self $livewire) => $livewire->copyDay(Weekday::Monday, [Weekday::Tuesday, Weekday::Wednesday, Weekday::Thursday, Weekday::Friday])),
                 ]),
+                self::headerRow(),
                 ...array_map(fn (Weekday $day) => self::dayRow($day, $locations), Weekday::cases()),
+            ]);
+    }
+
+    /**
+     * Column titles once above the days; they carry the tooltips, so the
+     * fields of each day stay on one line (CLAUDE.md rule 12, docs/06-admin.md).
+     */
+    public const COLUMN_TIPS = [
+        'Dan' => 'Kvačica = djelatnik taj dan radi. Primjer: isključi subotu i nedjelju.',
+        'Lokacija' => 'Gdje djelatnik radi u to vrijeme. Primjer: Centar.',
+        'Od' => 'Početak, 24-satno. Primjer: 08:00.',
+        'Do' => 'Kraj; zadnji termin mora završiti do tada. Primjer: 14:00.',
+        'Podijeljeno' => 'Drugo vrijeme istog dana, npr. popodne ili na drugoj lokaciji. Primjer: 08:00–12:00 Centar i 15:00–19:00 Trnje.',
+    ];
+
+    private static function headerRow(): Grid
+    {
+        $title = fn (string $label) => Text::make($label)
+            ->weight(FontWeight::SemiBold)
+            ->icon(Heroicon::OutlinedQuestionMarkCircle)
+            ->iconPosition(IconPosition::After)
+            ->tooltip(self::COLUMN_TIPS[$label]);
+
+        return Grid::make(['default' => 1, 'md' => 12])
+            ->extraAttributes(['class' => 'max-md:hidden'])
+            ->schema([
+                $title('Dan')->columnSpan(['md' => 2]),
+                Grid::make(['default' => 1, 'md' => 10])
+                    ->schema([
+                        $title('Lokacija')->columnSpan(['md' => 4]),
+                        $title('Od')->columnSpan(['md' => 2]),
+                        $title('Do')->columnSpan(['md' => 2]),
+                        $title('Podijeljeno')->columnSpan(['md' => 2]),
+                    ])
+                    ->columnSpan(['md' => 10]),
             ]);
     }
 
@@ -123,21 +163,18 @@ class WeeklySchedule extends Page
 
         $interval = fn (string $suffix) => [
             Select::make("{$path}.location_id{$suffix}")
-                ->tip('Gdje djelatnik radi u to vrijeme. Primjer: Centar.')
                 ->hiddenLabel()
                 ->placeholder('Lokacija')
                 ->options($locations)
                 ->required()
                 ->columnSpan(['md' => 4]),
             TimePicker::make("{$path}.starts_at{$suffix}")
-                ->tip('Početak, 24-satno. Primjer: 08:00.')
                 ->hiddenLabel()
                 ->placeholder('Od')
                 ->seconds(false)
                 ->required()
                 ->columnSpan(['md' => 2]),
             TimePicker::make("{$path}.ends_at{$suffix}")
-                ->tip('Kraj; zadnji termin mora završiti do tada. Primjer: 14:00.')
                 ->hiddenLabel()
                 ->placeholder('Do')
                 ->seconds(false)
@@ -148,7 +185,6 @@ class WeeklySchedule extends Page
 
         return Grid::make(['default' => 1, 'md' => 12])->schema([
             Checkbox::make("{$path}.works")
-                ->tip('Uključeno = djelatnik taj dan radi. Primjer: isključi subotu i nedjelju.')
                 ->label($day->getLabel())
                 ->live()
                 ->columnSpan(['md' => 2]),
@@ -156,7 +192,6 @@ class WeeklySchedule extends Page
                 ->schema([
                     ...$interval(''),
                     Checkbox::make("{$path}.split")
-                        ->tip('Drugo vrijeme istog dana, npr. popodne ili na drugoj lokaciji. Primjer: 08:00–12:00 Centar i 15:00–19:00 Trnje.')
                         ->label('Podijeljeno')
                         ->live()
                         ->columnSpan(['md' => 2]),

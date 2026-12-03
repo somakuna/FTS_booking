@@ -2,6 +2,7 @@
 
 namespace App\Providers\Filament;
 
+use App\Filament\InitialsAvatarProvider;
 use App\Filament\Pages\Dashboard;
 use App\Http\Controllers\AgendaPrintController;
 use Filament\Auth\MultiFactor\App\AppAuthentication;
@@ -39,6 +40,8 @@ class AdminPanelProvider extends PanelProvider
                 'primary' => Color::Cyan,
             ])
             ->darkMode()
+            // No third-party avatar service (privacy, CSP).
+            ->defaultAvatarProvider(InitialsAvatarProvider::class)
             ->navigationGroups(['Rad', 'Postavke'])
             ->globalSearchKeyBindings(['ctrl+k', 'mod+k'])
             ->discoverResources(in: app_path('Filament/Resources'), for: 'App\Filament\Resources')

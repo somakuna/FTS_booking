@@ -22,6 +22,7 @@
 | 17 | Manage token se izdaje ponovno pri verifikaciji | prvi mail s linkom za upravljanje je `booked`; token iz faze čekanja nikad nije poslan |
 | 18 | Manage token se uz hash čuva i šifriran (`manage_token_encrypted`, APP_KEY) | podsjetnici, premještanje i ručni mailovi moraju imati link za otkazivanje; dump baze bez APP_KEY i dalje ne otkriva tokene, pretraga ide po hashu |
 | 19 | Queue poslovi s mailovima su šifrirani (`ShouldBeEncrypted`) | tablica `jobs` bi inače sadržavala tijelo maila s osobnim podacima |
+| 20 | Avatari u adminu su lokalni SVG s inicijalima (`App\Filament\InitialsAvatarProvider`), ne ui-avatars.com | imena djelatnika ne idu trećoj strani; CSP ne treba vanjski host za slike |
 
 Nove odluke dodaj na kraj tablice.
 

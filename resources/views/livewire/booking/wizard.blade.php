@@ -23,7 +23,7 @@
                         @continue($number === 6)
                         <li class="flex items-center gap-1.5">
                             @if ($number > 1)
-                                <span class="h-px w-3 bg-slate-300 sm:w-5" aria-hidden="true"></span>
+                                <span class="hidden h-px w-5 bg-slate-300 sm:block" aria-hidden="true"></span>
                             @endif
 
                             @if ($number < $step)

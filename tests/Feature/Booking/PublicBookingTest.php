@@ -104,6 +104,26 @@ describe('wizard', function () {
             ->assertStatus(404);
     });
 
+    it('accepts a day of another month than the one shown (fast clicks while switching months)', function () {
+        Livewire::test(BookingWizard::class)
+            ->call('chooseLocation', test()->location->id)
+            ->call('chooseService', test()->service->id)
+            ->call('nextMonth')
+            ->call('nextMonth')
+            ->call('chooseDate', '2027-03-01')
+            ->assertSet('step', 4)
+            ->assertSet('month', '2027-03');
+    });
+
+    it('rejects a malformed or unavailable date', function () {
+        $wizard = Livewire::test(BookingWizard::class)
+            ->call('chooseLocation', test()->location->id)
+            ->call('chooseService', test()->service->id);
+
+        $wizard->call('chooseDate', 'x')->assertStatus(404);
+        $wizard->call('chooseDate', '2030-01-07')->assertStatus(404);
+    });
+
     it('shows the choices in the breadcrumb and goes back to a clicked step', function () {
         wizardAtDetails()
             ->assertSeeInOrder([$this->location->name, $this->service->name, '01.03.2027.', '09:00'])

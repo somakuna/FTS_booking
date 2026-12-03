@@ -146,10 +146,16 @@ describe('page', function () {
             ->assertDontSee('fi-section-header', false);
     });
 
-    it('has a tooltip on every field', function () {
-        $fields = collect(Livewire::test(WeeklySchedule::class)->instance()->form->getFlatFields(withHidden: true));
+    it('explains every field: own tooltip, or the column title for the day rows', function () {
+        $page = Livewire::test(WeeklySchedule::class);
+        $fields = collect($page->instance()->form->getFlatFields(withHidden: true));
 
-        expect($fields->filter(fn (Field $field) => blank($field->getHintIconTooltip()))->keys()->all())->toBe([]);
+        expect($fields->reject(fn (Field $field, string $key) => str_starts_with($key, 'days.'))
+            ->filter(fn (Field $field) => blank($field->getHintIconTooltip()))->keys()->all())->toBe([]);
+
+        foreach (WeeklySchedule::COLUMN_TIPS as $title => $tip) {
+            $page->assertSee($title)->assertSeeHtml(e($tip));
+        }
     });
 
     it('starts a new period with Monday–Friday 08:00–16:00', function () {

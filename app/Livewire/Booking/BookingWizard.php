@@ -125,6 +125,13 @@ class BookingWizard extends Component
 
     public function chooseDate(string $date): void
     {
+        abort_unless((bool) preg_match('/^\d{4}-\d{2}-\d{2}$/', $date), 404);
+
+        // Checked against the date's own month: a click on a day while the
+        // calendar was switching months (fast clicks) must not fail.
+        $this->month = substr($date, 0, 7);
+        unset($this->availableDays);
+
         abort_unless(in_array($date, $this->availableDays, true), 404);
 
         $this->date = $date;
