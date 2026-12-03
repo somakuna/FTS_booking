@@ -55,10 +55,9 @@ Zadano se testovi vrte na SQLiteu (`phpunit.xml`). Prije većih promjena upita i
 DB_CONNECTION=mysql DB_DATABASE=fts_booking_test DB_USERNAME=root DB_PASSWORD= php vendor/bin/pest
 ```
 
-## Privremeno: e2e u pregledniku (ukloniti nakon stabilizacije)
-Zahtjev korisnika 03.12.2026. Datoteke za brisanje kad više ne trebaju: `tests/e2e/booking.e2e.cjs`, `database/seeders/DemoSeeder.php`, `database/seeders/DemoMoreSeeder.php`.
-1. Testna baza: `DB_DATABASE=fts_booking_e2e php artisan migrate:fresh --seed --seeder=DemoSeeder` (prijava `demo@example.test` / `demo-lozinka-2026`); više podataka (~85 pacijenata, ~340 termina u svim statusima, komentari, tagovi): `QUEUE_CONNECTION=sync MAIL_MAILER=array DB_DATABASE=fts_booking_e2e php artisan db:seed --class=DemoMoreSeeder`.
-2. Server (iz mape `public`): env `DB_DATABASE=fts_booking_e2e QUEUE_CONNECTION=sync MAIL_MAILER=log MAIL_LOG_CHANNEL=daily SESSION_DRIVER=file CACHE_STORE=file` + Cloudflare testni Turnstile ključevi (`1x00000000000000000000AA` / `1x0000000000000000000000000000000AA`), `php -S 127.0.0.1:8123 ../vendor/laravel/framework/src/Illuminate/Foundation/resources/server.php`.
-3. Prije svakog pokretanja očisti limit rezervacija (5/h po IP-u): `DB_DATABASE=fts_booking_e2e CACHE_STORE=file php artisan cache:clear`.
-4. `PW_CORE=<put do playwright-core> BROWSER=<chromium/thorium.exe> node tests/e2e/booking.e2e.cjs` — prolazi cijelu rezervaciju (greške u formi, Turnstile, mail s linkom, potvrda, dolazak, otkazivanje, najava 48 h, mobitel) i admin stranice; ispisuje JS/CSP greške iz preglednika.
-
+## Ručno testiranje na lokalnom test serveru
+Odvojena baza `fts_booking_e2e`, da ručno testiranje ne dira razvojnu bazu. (Privremena e2e skripta i demo seederi obrisani su 03.12.2026.; u git povijesti do commita `dbc37cb`.)
+1. Prazna baza: `DB_DATABASE=fts_booking_e2e php artisan migrate:fresh --force`, zatim `holidays:sync` za tekuću i sljedeću godinu i prvi korisnik (`make:filament-user`).
+2. Server (iz mape `public`): env `DB_DATABASE=fts_booking_e2e QUEUE_CONNECTION=sync MAIL_MAILER=log MAIL_LOG_CHANNEL=daily SESSION_DRIVER=file CACHE_STORE=file` + Cloudflare testni Turnstile ključevi (`1x00000000000000000000AA` / `1x0000000000000000000000000000000AA`), `php -S 127.0.0.1:8123 ../vendor/laravel/framework/src/Illuminate/Foundation/resources/server.php`. Prije pokretanja provjeri da na portu već ne sluša stari server (`netstat -ano | findstr :8123`): na Windowsu mogu raditi dva odjednom i zahtjevi se izmjenjuju.
+3. Mailovi se ne šalju nego pišu u `storage/logs/laravel-RRRR-MM-DD.log` (ne `laravel.log`). Link za potvrdu rezervacije: zadnji pogodak za `/potvrda/`.
+4. Limit rezervacija (5/h po IP-u) očisti s `DB_DATABASE=fts_booking_e2e CACHE_STORE=file php artisan cache:clear`.
