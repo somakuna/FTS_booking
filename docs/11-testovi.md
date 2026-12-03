@@ -56,8 +56,8 @@ DB_CONNECTION=mysql DB_DATABASE=fts_booking_test DB_USERNAME=root DB_PASSWORD= p
 ```
 
 ## Privremeno: e2e u pregledniku (ukloniti nakon stabilizacije)
-Zahtjev korisnika 03.12.2026. Datoteke za brisanje kad više ne trebaju: `tests/e2e/booking.e2e.cjs`, `database/seeders/DemoSeeder.php`.
-1. Testna baza: `DB_DATABASE=fts_booking_e2e php artisan migrate:fresh --seed --seeder=DemoSeeder` (prijava `demo@example.test` / `demo-lozinka-2026`).
+Zahtjev korisnika 03.12.2026. Datoteke za brisanje kad više ne trebaju: `tests/e2e/booking.e2e.cjs`, `database/seeders/DemoSeeder.php`, `database/seeders/DemoMoreSeeder.php`.
+1. Testna baza: `DB_DATABASE=fts_booking_e2e php artisan migrate:fresh --seed --seeder=DemoSeeder` (prijava `demo@example.test` / `demo-lozinka-2026`); više podataka (~85 pacijenata, ~340 termina u svim statusima, komentari, tagovi): `QUEUE_CONNECTION=sync MAIL_MAILER=array DB_DATABASE=fts_booking_e2e php artisan db:seed --class=DemoMoreSeeder`.
 2. Server (iz mape `public`): env `DB_DATABASE=fts_booking_e2e QUEUE_CONNECTION=sync MAIL_MAILER=log MAIL_LOG_CHANNEL=daily SESSION_DRIVER=file CACHE_STORE=file` + Cloudflare testni Turnstile ključevi (`1x00000000000000000000AA` / `1x0000000000000000000000000000000AA`), `php -S 127.0.0.1:8123 ../vendor/laravel/framework/src/Illuminate/Foundation/resources/server.php`.
 3. `PW_CORE=<put do playwright-core> BROWSER=<chromium/thorium.exe> node tests/e2e/booking.e2e.cjs` — prolazi cijelu rezervaciju (greške u formi, Turnstile, mail s linkom, potvrda, dolazak, otkazivanje, najava 48 h, mobitel) i admin stranice; ispisuje JS/CSP greške iz preglednika.
 
