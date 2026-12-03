@@ -86,6 +86,14 @@ class User extends Authenticatable implements FilamentUser, HasAppAuthentication
         return $this->hasMany(WorkSchedule::class);
     }
 
+    /**
+     * @return HasMany<MailLog, $this>
+     */
+    public function mailLogs(): HasMany
+    {
+        return $this->hasMany(MailLog::class);
+    }
+
     public function canAccessPanel(Panel $panel): bool
     {
         return $this->is_active && ! $this->trashed();

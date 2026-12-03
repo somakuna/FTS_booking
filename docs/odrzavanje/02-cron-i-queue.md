@@ -15,7 +15,7 @@ Uključi slanje obavijesti o greškama na svoj email.
 | `queue:work --stop-when-empty --max-time=50 --tries=3` | svake minute, `withoutOverlapping()` | mailovi |
 | `booking:expire-pending` | svakih 5 min | oslobađa neverificirane rezervacije |
 | `booking:send-reminders` | svakih 5 min | podsjetnici |
-| `booking:daily-agenda` | dnevno u `daily_agenda_time` (Europe/Zagreb) | jutarnja agenda osoblju |
+| `booking:daily-agenda` | svakih 5 min; šalje jednom dnevno nakon `daily_agenda_time` (Europe/Zagreb) | jutarnja agenda osoblju (propušteno se nadoknadi isti dan) |
 | `holidays:sync --next-year` | 1. studenog | blagdani za sljedeću godinu |
 | `patients:purge-expired` | mjesečno | GDPR anonimizacija |
 | `backup:clean` / `backup:run --only-db` / `backup:monitor` | 01:30 / 02:00 / 08:00 | backup |

@@ -4,6 +4,7 @@ use App\Enums\FieldType;
 use App\Filament\Pages\GeneralSettings;
 use App\Filament\Resources\Appointments\Pages\BookAppointment;
 use App\Filament\Resources\BookingFields\Pages\CreateBookingField;
+use App\Filament\Resources\EmailTemplates\Pages\CreateEmailTemplate;
 use App\Filament\Resources\Locations\Pages\CreateLocation;
 use App\Filament\Resources\Patients\Pages\CreatePatient;
 use App\Filament\Resources\ScheduleExceptions\Pages\CreateScheduleException;
@@ -49,6 +50,7 @@ it('has a tooltip on every field', function (string $page) {
     'novi termin' => BookAppointment::class,
     'dodatno polje' => CreateBookingField::class,
     'tag' => CreateTag::class,
+    'predložak maila' => CreateEmailTemplate::class,
 ]);
 
 it('keeps picker dates as plain Y-m-d', function () {

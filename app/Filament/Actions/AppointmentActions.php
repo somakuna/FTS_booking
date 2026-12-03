@@ -6,15 +6,19 @@ use App\Actions\Appointments\CancelAppointment;
 use App\Actions\Appointments\MoveAppointment;
 use App\Enums\Actor;
 use App\Enums\AppointmentStatus;
+use App\Enums\MailEvent;
+use App\Enums\MailStatus;
 use App\Exceptions\InvalidStatusTransition;
 use App\Exceptions\SlotTakenException;
 use App\Filament\Resources\Appointments\AppointmentResource;
 use App\Filament\Support\Tags;
 use App\Models\Appointment;
+use App\Models\EmailTemplate;
 use App\Models\Location;
 use App\Models\Tag;
 use App\Models\User;
 use App\Services\Availability\AvailabilityService;
+use App\Services\Mail\AppointmentMailer;
 use App\Support\LocalDateTime;
 use Carbon\CarbonImmutable;
 use Filament\Actions\Action;
@@ -58,6 +62,7 @@ final class AppointmentActions
             self::cancel(),
             self::restore(),
             self::followup(),
+            self::sendMail(),
             self::tags(),
         ];
     }
@@ -239,6 +244,39 @@ final class AppointmentActions
             ->icon(Heroicon::OutlinedCalendarDays)
             ->color('gray')
             ->url(fn (Appointment $record) => AppointmentResource::getUrl('create', ['followup' => $record->id]));
+    }
+
+    /** "Pošalji mail iz ručnog predloška" (event `manual`). */
+    public static function sendMail(): Action
+    {
+        return Action::make('sendMail')
+            ->label('Pošalji mail')
+            ->icon(Heroicon::OutlinedEnvelope)
+            ->color('gray')
+            ->visible(fn (Appointment $record) => filled($record->patient?->email) && ! $record->patient?->isAnonymized())
+            ->modalHeading('Pošalji mail pacijentu')
+            ->modalSubmitActionLabel('Pošalji')
+            ->schema([
+                Select::make('template_id')
+                    ->label('Predložak')
+                    ->tip('Ručni predlošci uređuju se u Postavke → Predlošci mailova (vrsta "Ručno slanje iz termina"). Primjer: Molimo nazovite nas.')
+                    ->options(fn () => EmailTemplate::query()
+                        ->where('event', MailEvent::Manual->value)
+                        ->where('is_active', true)
+                        ->orderBy('name')
+                        ->pluck('name', 'id'))
+                    ->required(),
+            ])
+            ->action(function (Appointment $record, array $data) {
+                $template = EmailTemplate::query()->where('event', MailEvent::Manual->value)->findOrFail($data['template_id']);
+                $log = app(AppointmentMailer::class)->toPatient(MailEvent::Manual, $record, template: $template);
+
+                Notification::make()
+                    ->title($log->status === MailStatus::Queued ? 'Mail je poslan.' : 'Mail nije poslan.')
+                    ->status($log->status === MailStatus::Queued ? 'success' : 'warning')
+                    ->body($log->error)
+                    ->send();
+            });
     }
 
     public static function tags(): Action

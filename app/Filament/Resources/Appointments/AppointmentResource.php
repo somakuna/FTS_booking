@@ -3,6 +3,7 @@
 namespace App\Filament\Resources\Appointments;
 
 use App\Filament\RelationManagers\CommentsRelationManager;
+use App\Filament\RelationManagers\MailLogsRelationManager;
 use App\Filament\Resources\Appointments\Pages\BookAppointment;
 use App\Filament\Resources\Appointments\Pages\ListAppointments;
 use App\Filament\Resources\Appointments\Pages\ViewAppointment;
@@ -66,6 +67,7 @@ class AppointmentResource extends Resource
     {
         return [
             CommentsRelationManager::class,
+            MailLogsRelationManager::class,
         ];
     }
 

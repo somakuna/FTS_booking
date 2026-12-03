@@ -27,11 +27,11 @@ final class VerifyAppointment
         $now ??= CarbonImmutable::now();
 
         return DB::transaction(function () use ($appointment, $now) {
-            [$plain, $hash] = Token::generate();
+            [$plain] = Token::generate();
 
             // The verification link stays known, so a second click shows
             // "already confirmed"; the status allows the transition only once.
-            $appointment->manage_token_hash = $hash;
+            $appointment->setManageToken($plain);
 
             $appointment->transitionTo(AppointmentStatus::Booked, Actor::Patient, [
                 'now' => $now,

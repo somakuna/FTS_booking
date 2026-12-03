@@ -14,6 +14,7 @@ use App\Models\Concerns\BumpsAvailabilityVersion;
 use App\Models\Concerns\LogsChanges;
 use App\Services\Availability\AvailabilityService;
 use App\Services\Availability\BookingPolicy;
+use App\Support\Token;
 use Carbon\CarbonImmutable;
 use Database\Factories\AppointmentFactory;
 use DateTimeInterface;
@@ -189,7 +190,7 @@ class Appointment extends Model
     protected array $activityRedacted = ['custom_fields', 'cancellation_reason'];
 
     /** @var array<int, string> */
-    protected array $activityIgnored = ['verification_token_hash', 'manage_token_hash'];
+    protected array $activityIgnored = ['verification_token_hash', 'manage_token_hash', 'manage_token_encrypted'];
 
     protected function casts(): array
     {
@@ -207,9 +208,25 @@ class Appointment extends Model
             'status' => AppointmentStatus::class,
             'source' => AppointmentSource::class,
             'custom_fields' => 'encrypted:array',
+            'manage_token_encrypted' => 'encrypted',
             'outside_policy' => 'boolean',
             'cancelled_by' => CancelledBy::class,
         ];
+    }
+
+    /**
+     * Sets the manage link token: hash for lookups, encrypted copy for mails
+     * (docs/13-odluke.md #18).
+     */
+    public function setManageToken(string $plain): void
+    {
+        $this->manage_token_hash = Token::hash($plain);
+        $this->manage_token_encrypted = $plain;
+    }
+
+    public function manageUrl(): ?string
+    {
+        return $this->manage_token_encrypted ? route('appointment.manage', $this->manage_token_encrypted) : null;
     }
 
     /**
@@ -276,6 +293,14 @@ class Appointment extends Model
     public function comments(): MorphMany
     {
         return $this->morphMany(Comment::class, 'commentable');
+    }
+
+    /**
+     * @return HasMany<MailLog, $this>
+     */
+    public function mailLogs(): HasMany
+    {
+        return $this->hasMany(MailLog::class);
     }
 
     /**

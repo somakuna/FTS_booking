@@ -11,3 +11,17 @@ Schedule::command('holidays:sync --next-year')
 Schedule::command('booking:expire-pending')
     ->everyFiveMinutes()
     ->withoutOverlapping();
+
+// docs/08-emailovi.md
+Schedule::command('booking:send-reminders')
+    ->everyFiveMinutes()
+    ->withoutOverlapping();
+
+Schedule::command('booking:daily-agenda')
+    ->everyFiveMinutes()
+    ->withoutOverlapping();
+
+// Queue without a supervisor (docs/odrzavanje/02-cron-i-queue.md, odluka 5)
+Schedule::command('queue:work --stop-when-empty --max-time=50 --tries=3')
+    ->everyMinute()
+    ->withoutOverlapping();

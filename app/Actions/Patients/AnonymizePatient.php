@@ -4,6 +4,7 @@ namespace App\Actions\Patients;
 
 use App\Models\Appointment;
 use App\Models\Comment;
+use App\Models\MailLog;
 use App\Models\Patient;
 use App\Models\User;
 use Carbon\CarbonImmutable;
@@ -48,6 +49,9 @@ final class AnonymizePatient
                 ->forceDelete();
 
             $patient->detachTags($patient->tags);
+
+            // Mail log rows stay (counts), without the address.
+            MailLog::query()->where('patient_id', $patient->id)->update(['recipient_email' => null]);
 
             DB::table('patient_not_duplicates')
                 ->where('patient_id', $patient->id)

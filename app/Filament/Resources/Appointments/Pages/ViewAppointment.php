@@ -21,6 +21,7 @@ class ViewAppointment extends ViewRecord
             AppointmentActions::cancel(),
             AppointmentActions::restore(),
             AppointmentActions::followup(),
+            AppointmentActions::sendMail(),
             AppointmentActions::tags(),
         ];
     }

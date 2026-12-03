@@ -1,0 +1,81 @@
+<?php
+
+namespace App\Listeners;
+
+use App\Enums\Actor;
+use App\Enums\AppointmentStatus;
+use App\Enums\MailEvent;
+use App\Events\AppointmentCreated;
+use App\Events\AppointmentMoved;
+use App\Events\AppointmentStatusChanged;
+use App\Services\Mail\AppointmentMailer;
+use Illuminate\Contracts\Events\ShouldHandleEventsAfterCommit;
+
+/**
+ * Appointment events → mails (docs/08-emailovi.md → Događaji). Runs after
+ * the transaction commits, so no mail goes out for a rolled-back booking.
+ */
+class SendAppointmentMails implements ShouldHandleEventsAfterCommit
+{
+    public function __construct(private AppointmentMailer $mailer) {}
+
+    public function handleCreated(AppointmentCreated $event): void
+    {
+        $appointment = $event->appointment;
+
+        if ($event->verificationToken !== null) {
+            $this->mailer->toPatient(MailEvent::Verification, $appointment, [
+                'link_potvrda_rezervacije' => route('appointment.verification', $event->verificationToken),
+            ]);
+
+            return;
+        }
+
+        if ($event->notifyPatient) {
+            $this->mailer->toPatient(
+                $appointment->followup_of_id ? MailEvent::FollowupBooked : MailEvent::Booked,
+                $appointment,
+            );
+        }
+    }
+
+    public function handleStatusChanged(AppointmentStatusChanged $event): void
+    {
+        $appointment = $event->appointment;
+        $staff = $appointment->user;
+
+        match (true) {
+            // Verified online booking
+            $event->to === AppointmentStatus::Booked && $event->from === AppointmentStatus::PendingVerification => (function () use ($appointment, $staff) {
+                $this->mailer->toPatient(MailEvent::Booked, $appointment);
+
+                if ($staff?->notify_new_booking) {
+                    $this->mailer->toStaff(MailEvent::NewBookingStaff, $appointment, $staff);
+                }
+            })(),
+
+            $event->to === AppointmentStatus::PatientConfirmed && $event->actor === Actor::Patient => $staff
+                ? $this->mailer->toStaff(MailEvent::PatientConfirmedStaff, $appointment, $staff)
+                : null,
+
+            $event->to === AppointmentStatus::Cancelled && $event->actor === Actor::Patient => (function () use ($appointment, $staff) {
+                $this->mailer->toPatient(MailEvent::CancelledByPatient, $appointment);
+
+                if ($staff?->notify_cancellation) {
+                    $this->mailer->toStaff(MailEvent::CancelledByPatientStaff, $appointment, $staff);
+                }
+            })(),
+
+            $event->to === AppointmentStatus::Cancelled && $event->actor === Actor::Clinic && ($event->context['notify_patient'] ?? false) => $this->mailer->toPatient(MailEvent::CancelledByClinic, $appointment),
+
+            default => null,
+        };
+    }
+
+    public function handleMoved(AppointmentMoved $event): void
+    {
+        if ($event->notifyPatient) {
+            $this->mailer->toPatient(MailEvent::Moved, $event->appointment);
+        }
+    }
+}

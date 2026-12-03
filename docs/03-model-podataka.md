@@ -86,6 +86,7 @@ Blind indexi se spremaju u tablicu `blind_indexes` iz paketa (vidi `07-pacijenti
 | outside_policy | bool | admin unio izvan pravila/radnog vremena |
 | verification_token_hash, verification_expires_at | | samo za online |
 | manage_token_hash | char(64) | link za potvrdu/otkazivanje |
+| manage_token_encrypted | text null (E, Laravel `encrypted`) | isti token za linkove u mailovima (odluka 18) |
 | verified_at, patient_confirmed_at, arrived_at, completed_at, cancelled_at | datetime null | |
 | cancelled_by | `patient` \| `clinic` null | |
 | cancellation_reason | string null | |
@@ -109,7 +110,7 @@ commentable_type, commentable_id, user_id, body (E, Laravel `encrypted`). `user_
 ## Tagovi
 `spatie/laravel-tags` — tipovi `appointment` i `patient` (`App\Models\Tag::TYPE_*`). Tablica `tags` ima dodatnu kolonu `color` char(7) null.
 
-## email_templates
+## email_templates (S)
 | Kolona | Napomena |
 |---|---|
 | name | interni naziv |
@@ -120,11 +121,13 @@ commentable_type, commentable_id, user_id, body (E, Laravel `encrypted`). `user_
 | offset_minutes | samo za `reminder`: koliko prije početka |
 | location_id, service_id | null = vrijedi za sve |
 
+`recipient` se postavlja iz eventa (`MailEvent::recipient()`). Zadani predlošci dolaze migracijom.
+
 ## sent_reminders
 appointment_id, email_template_id — unique par (sprječava dvostruko slanje).
 
 ## mail_logs
-appointment_id null, patient_id null, user_id null, email_template_id null, event, recipient_email (E), subject, status (`queued`, `sent`, `failed`), error (text null), sent_at.
+appointment_id null, patient_id null, user_id null, email_template_id null, event, recipient_email (E, Laravel `encrypted`), subject, status (`queued`, `sent`, `failed`, `skipped`), error (text null), sent_at. Nema soft deletea (zapis, ne podatak koji se uređuje).
 
 ## settings (spatie/laravel-settings)
 `BookingSettings`: slot_step_minutes (15), min_booking_notice_hours (24), min_cancel_notice_hours (24), max_booking_days (60), verification_ttl_minutes (60), online_booking_enabled, online_booking_paused_from/_until, online_booking_message, daily_agenda_time ("06:30"), staff_assignment (`least_busy`).

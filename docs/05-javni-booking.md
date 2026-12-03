@@ -41,7 +41,7 @@ Prije koraka 6 radi se ponovna provjera slota (`CreateAppointment`). Ako je slot
 - **Verifikacija ide preko gumba (POST)**, ne samim otvaranjem linka: skeneri linkova u mail klijentima otvaraju GET i inače bi sami potvrđivali (odluka 16). `App\Actions\Appointments\VerifyAppointment` izdaje **novi manage token** (u bazi su samo hashevi) i šalje ga u kontekstu eventa (`manage_token`) za mail `booked`; nakon potvrde preusmjerava na `/termin/{token}`.
 - Linkovi: `App\Http\Controllers\AppointmentLinkController`, `throttle:30,1`, token mora biti 64 hex znaka, odgovori imaju `Cache-Control: no-store` i `Referrer-Policy: no-referrer` (token je u URL-u).
 - `booking:expire-pending` (svakih 5 min) prebacuje istekle u `expired` (Actor::System).
-- Mailovi (link za potvrdu, `booked`) su Faza 6: šalju se iz eventa `AppointmentCreated` (`verificationToken`) i `AppointmentStatusChanged` (`manage_token`). Listeneri trebaju raditi nakon commita transakcije.
+- Mailovi: link za potvrdu iz eventa `AppointmentCreated` (`verificationToken`), sve ostalo vidi `08-emailovi.md` (listeneri rade nakon commita).
 
 ## Tekstovi
 Svi tekstovi javne stranice su u `lang/hr/booking.php`. Pravni tekst privole i link na politiku privatnosti daje klijent (`ClinicSettings.privacy_policy_url`).

@@ -43,11 +43,11 @@ Označi `[x]` kad je stavka gotova i testirana. Redoslijed je bitan.
 - [x] Prikaz prekidača i poruka
 
 ## Faza 6 — Emailovi
-- [ ] email_templates, seeder zadanih predložaka
-- [ ] `TemplateResolver`, `TemplateRenderer` + testovi
-- [ ] `AppointmentMailer`, mail_logs, `.ics`
-- [ ] `booking:send-reminders`, `booking:daily-agenda`
-- [ ] Admin editor s pregledom i testnim slanjem
+- [x] email_templates, seeder zadanih predložaka
+- [x] `TemplateResolver`, `TemplateRenderer` + testovi
+- [x] `AppointmentMailer`, mail_logs, `.ics`
+- [x] `booking:send-reminders`, `booking:daily-agenda`
+- [x] Admin editor s pregledom i testnim slanjem
 
 ## Faza 7 — Produkcija
 - [ ] Deploy na Plesk (`odrzavanje/01-deploy-plesk.md`)

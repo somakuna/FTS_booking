@@ -43,3 +43,15 @@ Mail `booked` i `moved` imaju `.ics` privitak (bez imena pacijenta u opisu).
 
 ## Admin
 Editor predloška prikazuje popis varijabli, pregled renderiran na zadnjem stvarnom ili testnom terminu i gumb "Pošalji testni mail" na email prijavljenog korisnika.
+
+## Implementacija (Faza 6)
+- Zadani predlošci dolaze migracijom (`EmailTemplateSeeder`, idempotentno — postojeće ne dira). Neaktivni na početku: podsjetnik 24 h i "Pacijent potvrdio dolazak" (djelatniku).
+- `TemplateRenderer`: vrijednost → `e()` → backslash ispred markdown znakova → `strtr()` → CommonMark (`html_input: escape`, bez `javascript:` linkova) → fiksni layout `resources/views/mail/layout.blade.php`. Tekstualna verzija zadržava adrese linkova. `{agenda}` je jedina "sirova" varijabla (gradi je kod iz escapeanih vrijednosti). Dodana varijabla `{razlog_otkazivanja}`.
+- Naslov: zamjenjuju se samo `{datum}`, `{vrijeme}`, `{dan}`, `{ustanova}`; sve ostalo se briše.
+- Link se piše kao `[tekst]({link_termin})`. `{link_termin}` je dostupan u svakom mailu jer se manage token čuva i šifriran (`appointments.manage_token_encrypted`, APP_KEY; pretraga i dalje po hashu) — odluka 18.
+- `AppointmentMailer` → `TemplateMail` (queue, `ShouldBeEncrypted` jer tijelo sadrži osobne podatke, `afterCommit`, 3 pokušaja 1/5/15 min). `mail_logs`: `queued` → `sent` (`MarkMailSent` na `MessageSent`, preko zaglavlja `X-Mail-Log-Id`) ili `failed` (greška bez email adresa); bez predloška ili adrese `skipped`.
+- Eventi → mailovi: `App\Listeners\SendAppointmentMails` (nakon commita). `notify_new_booking` / `notify_cancellation` korisnika se poštuju; "Pacijent potvrdio dolazak" ide djelatniku ako je predložak aktivan.
+- `booking:daily-agenda` radi svakih 5 min i šalje jednom dnevno nakon `daily_agenda_time` (provjera u `mail_logs`), samo ako djelatnik ima termina. Pacijent u tablici je "Prezime I.".
+- Admin: Postavke → Predlošci mailova (`/admin/predlosci-mailova`, pomak podsjetnika u satima), Mail log (`/admin/mail-log`, samo čitanje), "Poslani mailovi" na pacijentu i terminu, akcija "Pošalji mail" na terminu (predlošci vrste `manual`).
+- Anonimizacija briše adresu iz `mail_logs`.
+- Lokalno `MAIL_MAILER=array` (ne `log`: log bi zapisao tijelo maila s osobnim podacima); za pregled mailova koristi Mailpit.

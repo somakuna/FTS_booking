@@ -19,7 +19,9 @@
 | 14 | GDPR izvoz je JSON, bez internih komentara | dovoljno za pravo na pristup; komentari ovise o otvorenom pitanju 3 |
 | 15 | Tagovi se ne brišu, samo preimenuju i boje | pravilo "brisanje = soft delete", a spatie tags nema soft delete |
 | 16 | Potvrda online rezervacije gumbom (POST na `/potvrda/{token}`), ne samim otvaranjem linka | Outlook Safe Links i slični skeneri otvaraju linkove iz maila i potvrdili bi svaku rezervaciju; dosljedno pravilu "akcije preko POST-a" |
-| 17 | Manage token se izdaje ponovno pri verifikaciji | u bazi su samo hashevi; prvi mail s linkom za upravljanje je `booked` |
+| 17 | Manage token se izdaje ponovno pri verifikaciji | prvi mail s linkom za upravljanje je `booked`; token iz faze čekanja nikad nije poslan |
+| 18 | Manage token se uz hash čuva i šifriran (`manage_token_encrypted`, APP_KEY) | podsjetnici, premještanje i ručni mailovi moraju imati link za otkazivanje; dump baze bez APP_KEY i dalje ne otkriva tokene, pretraga ide po hashu |
+| 19 | Queue poslovi s mailovima su šifrirani (`ShouldBeEncrypted`) | tablica `jobs` bi inače sadržavala tijelo maila s osobnim podacima |
 
 Nove odluke dodaj na kraj tablice.
 

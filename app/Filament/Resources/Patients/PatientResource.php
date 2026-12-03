@@ -3,6 +3,7 @@
 namespace App\Filament\Resources\Patients;
 
 use App\Filament\RelationManagers\CommentsRelationManager;
+use App\Filament\RelationManagers\MailLogsRelationManager;
 use App\Filament\Resources\Patients\Pages\CreatePatient;
 use App\Filament\Resources\Patients\Pages\EditPatient;
 use App\Filament\Resources\Patients\Pages\ListPatients;
@@ -64,6 +65,7 @@ class PatientResource extends Resource
         return [
             AppointmentsRelationManager::class,
             CommentsRelationManager::class,
+            MailLogsRelationManager::class,
         ];
     }
 

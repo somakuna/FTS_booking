@@ -147,6 +147,14 @@ class Patient extends Model implements CipherSweetEncrypted
     }
 
     /**
+     * @return HasMany<MailLog, $this>
+     */
+    public function mailLogs(): HasMany
+    {
+        return $this->hasMany(MailLog::class);
+    }
+
+    /**
      * @return MorphMany<Comment, $this>
      */
     public function comments(): MorphMany

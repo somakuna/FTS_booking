@@ -106,6 +106,7 @@ final class CreateAppointment
                     'verification_token_hash' => $verificationHash,
                     'verification_expires_at' => $public ? $now->addMinutes($this->settings->verification_ttl_minutes) : null,
                     'manage_token_hash' => $manageHash,
+                    'manage_token_encrypted' => $manageToken,
                     'followup_of_id' => $followupOf?->id,
                 ]);
 
