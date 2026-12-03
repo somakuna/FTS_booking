@@ -17,17 +17,28 @@ Pravila:
 
 ## Backup
 Dva neovisna sloja:
-1. **`spatie/laravel-backup`** — dnevno u 02:00 samo baza (`--only-db`), arhiva šifrirana (`BACKUP_ARCHIVE_PASSWORD`), na udaljeni S3-kompatibilni disk u EU (drugi server ili storage provider) + lokalno.
-   Zadržavanje: 7 dnevnih, 4 tjedna, 6 mjesečnih.
-   `backup:monitor` šalje mail ako je backup stariji od 1 dana ili prevelik.
+1. **`spatie/laravel-backup`** — dnevno u 02:00 samo baza (`--only-db`), arhiva šifrirana AES-256 (`BACKUP_ARCHIVE_PASSWORD`) i provjerena nakon izrade, na udaljeni S3-kompatibilni disk u EU (drugi server ili storage provider) + lokalno. Zakazano samo kad je `APP_ENV=production`.
+   Zadržavanje: svi backupi 7 dana, zatim jedan tjedno 4 tjedna i jedan mjesečno 6 mjeseci; najviše 5000 MB.
+   Mail ide samo kad nešto ne valja: neuspjeli backup/čišćenje ili `backup:monitor` (08:00) nađe backup stariji od 1 dana ili prevelik.
+   Dump ne sadrži tablice `sessions`, `cache`, `cache_locks` (ne trebaju za restore, a sesije sadrže IP adrese).
+
+   `.env`:
+   ```
+   BACKUP_ARCHIVE_PASSWORD=…          # u password manager, nikad u backup
+   BACKUP_DISKS=backup_remote,local   # udaljeni disk prvi; ako jedan ne radi, ostali se ipak pišu
+   BACKUP_NOTIFICATION_EMAIL=…        # adresa koju netko čita
+   DB_DUMP_BINARY_PATH=               # samo ako mysqldump nije na PATH-u
+   ```
+   Disk `backup_remote` dodaje se u `config/filesystems.php` kad bude poznat provider (S3-kompatibilan: endpoint, bucket, ključevi u `.env`). Ručno: `$PHP artisan backup:run --only-db`, popis: `$PHP artisan backup:list`.
 2. **Plesk backup** — tjedno, cijela pretplata (datoteke + baza), na udaljeni FTP/S3 repozitorij.
 
 Datoteke aplikacije su u Gitu; nema uploada, pa je baza jedini nenadomjestivi podatak (uz ključeve).
 
 ## Restore
 ```bash
-# 1. Preuzmi arhivu s udaljenog diska, raspakiraj (lozinka = BACKUP_ARCHIVE_PASSWORD)
-unzip -P "$BACKUP_ARCHIVE_PASSWORD" 2026-12-01-02-00-00.zip
+# 1. Preuzmi arhivu s udaljenog diska, raspakiraj (lozinka = BACKUP_ARCHIVE_PASSWORD).
+#    Arhiva je AES-256: obični `unzip` je ne zna otvoriti, koristi 7-Zip.
+7z x -p"$BACKUP_ARCHIVE_PASSWORD" 2026-12-01-02-00-00.zip
 # 2. Stavi aplikaciju u maintenance
 $PHP artisan down
 # 3. Uvezi dump (u praznu bazu ili preko postojeće)

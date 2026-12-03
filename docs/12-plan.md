@@ -61,6 +61,8 @@ Odluka korisnika (03.12.2026.): prvo se dovršava sve što ne traži server, dom
 - [ ] Deploy na Plesk (`odrzavanje/01-deploy-plesk.md`)
 - [ ] Cron i queue
 - [ ] Domena, SMTP, mail DNS (SPF/DKIM/DMARC) i testno slanje stvarnih mailova
-- [ ] Backup + prvi testni restore
+- [x] Backup u kodu: konfiguracija, raspored, šifrirana arhiva bez sesija/cachea (lokalno isprobano)
+- [x] `app:check-production` (završna provjera postavki)
+- [ ] Udaljeni disk za backup + prvi testni restore na serveru
 - [ ] Ključevi pohranjeni izvan servera
 - [ ] Završna provjera produkcijskih postavki (`APP_DEBUG=false`, HTTPS, `SESSION_SECURE_COOKIE`)

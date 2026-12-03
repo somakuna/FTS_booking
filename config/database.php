@@ -62,6 +62,12 @@ return [
             'options' => extension_loaded('pdo_mysql') ? array_filter([
                 Mysql::ATTR_SSL_CA => env('MYSQL_ATTR_SSL_CA'),
             ]) : [],
+            // spatie/laravel-backup: sessions and cache are not worth restoring (and hold IPs).
+            'dump' => [
+                'exclude_tables' => ['sessions', 'cache', 'cache_locks'],
+                'use_single_transaction',
+                'dump_binary_path' => env('DB_DUMP_BINARY_PATH'),
+            ],
         ],
 
         'mariadb' => [
@@ -82,6 +88,12 @@ return [
             'options' => extension_loaded('pdo_mysql') ? array_filter([
                 Mysql::ATTR_SSL_CA => env('MYSQL_ATTR_SSL_CA'),
             ]) : [],
+            // spatie/laravel-backup: sessions and cache are not worth restoring (and hold IPs).
+            'dump' => [
+                'exclude_tables' => ['sessions', 'cache', 'cache_locks'],
+                'use_single_transaction',
+                'dump_binary_path' => env('DB_DUMP_BINARY_PATH'),
+            ],
         ],
 
         'pgsql' => [

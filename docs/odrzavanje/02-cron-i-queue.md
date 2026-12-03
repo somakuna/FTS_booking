@@ -18,14 +18,13 @@ Uključi slanje obavijesti o greškama na svoj email.
 | `booking:daily-agenda` | svakih 5 min; šalje jednom dnevno nakon `daily_agenda_time` (Europe/Zagreb) | jutarnja agenda osoblju (propušteno se nadoknadi isti dan) |
 | `holidays:sync --next-year` | 1. studenog | blagdani za sljedeću godinu |
 | `patients:purge-expired` | 1. u mjesecu, 03:30 | GDPR anonimizacija |
-| `backup:clean` / `backup:run --only-db` / `backup:monitor` | 01:30 / 02:00 / 08:00 | backup |
+| `backup:clean` / `backup:run --only-db` / `backup:monitor` | 01:30 / 02:00 / 08:00, samo `APP_ENV=production` | backup (`04-backup-i-kljucevi.md`) |
 | `activitylog:clean` | nedjeljom 04:00 | audit stariji od 730 dana |
 | `queue:prune-failed --hours=720` | nedjeljom 04:10 | čišćenje neuspjelih jobova |
-| `model:prune` | dnevno | ako se koristi `Prunable` |
 
 ## Provjera
 ```bash
-$PHP artisan schedule:list           # što je zakazano i kad
+$PHP artisan schedule:list           # što je zakazano i kad (vremena su u UTC-u)
 $PHP artisan queue:monitor database:default --max=50
 $PHP artisan queue:failed            # neuspjeli jobovi
 $PHP artisan queue:retry all         # ponovi neuspjele

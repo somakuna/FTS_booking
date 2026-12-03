@@ -23,14 +23,14 @@ $PHP composer.phar install --no-dev --optimize-autoloader
 cp .env.example .env
 $PHP artisan key:generate
 $PHP artisan ciphersweet:generate-key   # upiši u .env kao CIPHERSWEET_KEY
-$PHP artisan migrate --force
-$PHP artisan db:seed --class=ProductionSeeder   # predlošci mailova, zadane postavke
+$PHP artisan migrate --force   # upisuje i zadane predloške mailova i postavke
 $PHP artisan holidays:sync $(date +%Y)
 $PHP artisan holidays:sync $(( $(date +%Y) + 1 ))
 $PHP artisan make:filament-user
 $PHP artisan storage:link
 $PHP artisan optimize
 $PHP artisan filament:optimize
+$PHP artisan app:check-production   # mora završiti bez GREŠKA redaka
 ```
 **Odmah** spremi `APP_KEY` i `CIPHERSWEET_KEY` u password manager (`04-backup-i-kljucevi.md`).
 
@@ -57,7 +57,8 @@ MAIL_FROM_NAME="Farmakoterapijsko savjetovalište"
 CIPHERSWEET_KEY=…
 TURNSTILE_SITE_KEY=… TURNSTILE_SECRET_KEY=…
 BACKUP_ARCHIVE_PASSWORD=…
-BACKUP_DISK_*=…   # udaljena lokacija
+BACKUP_DISKS=backup_remote,local
+BACKUP_NOTIFICATION_EMAIL=…
 ```
 `APP_TIMEZONE=UTC` je namjerno — prikaz i logika rasporeda koriste `Europe/Zagreb` eksplicitno.
 
@@ -73,6 +74,7 @@ $PHP artisan optimize
 $PHP artisan filament:optimize
 $PHP artisan queue:restart
 $PHP artisan up
+$PHP artisan app:check-production
 ```
 Prije migracije koja mijenja tablice `patients` ili `appointments` napravi ručni backup: `$PHP artisan backup:run --only-db`.
 
@@ -88,3 +90,6 @@ Svaki produkcijski deploy taggiraj (`v1.2.0`).
 
 ## Prava na datotekama
 Vlasnik je korisnik domene (Plesk). `storage/` i `bootstrap/cache/` moraju biti zapisivi. Nakon ručnih naredbi kao root: `chown -R KORISNIK:psacln storage bootstrap/cache`.
+
+## Završna provjera
+`$PHP artisan app:check-production` provjerava: `APP_ENV`, `APP_DEBUG`, HTTPS u `APP_URL`, `SESSION_SECURE_COOKIE`, razinu logiranja, dev pakete (Debugbar), keširanu konfiguraciju, `APP_KEY` i `CIPHERSWEET_KEY`, da se mail stvarno šalje i s prave adrese, prave (ne testne) Turnstile ključeve, lozinku i udaljeni disk backupa, adresu za upozorenja backupa, da queue nije zaglavljen, aktivnog korisnika i blagdane za tekuću godinu. Ispisuje samo je li nešto postavljeno, nikad vrijednosti. Izlazni kod 1 ako postoji ijedna GREŠKA.
