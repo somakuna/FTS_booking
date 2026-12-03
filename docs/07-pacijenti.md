@@ -32,7 +32,7 @@ public static function configureCipherSweet(EncryptedRow $row): void
 
 Implementacija:
 - Sva PII polja su `addOptionalTextField`, jer anonimizacija ih postavlja na `null`.
-- Datum rođenja se sprema kao `Y-m-d`; mutator prihvaća i `d.m.Y`.
+- Datum rođenja se sprema kao `Y-m-d`; mutator prihvaća i `d.m.Y`. Unos je kalendar: u adminu Filament `DatePicker` (kao svi datumi), na javnoj stranici `<input type="date">`; od 01.01.1900. do danas.
 - Blind indexi koriste spori hash (Argon2id): u produkciji je to oko 0,4 s za spremanje pacijenta i oko 55 ms po tokenu pretrage. Testovi koriste brzi hash (`config('booking.fast_blind_index')`). Promjena tog prekidača na živom sustavu traži `patients:reindex`.
 - Prefiks indeks pokriva cijelo ime ("Horvat Kovačić" → "hor"), pa "kov" takvo prezime ne nalazi.
 - `CreateAppointment` ažurira `last_activity_at` običnim upitom, jer bi spremanje modela ponovno šifriralo i hashiralo sva polja.

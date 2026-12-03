@@ -46,7 +46,7 @@ function person(array $overrides = []): array
         'last_name' => 'Horvat',
         'email' => 'marko@example.com',
         'phone' => '091 234 5678',
-        'date_of_birth' => '04.05.1980.',
+        'date_of_birth' => '1980-05-04', // what the browser's date input sends
         ...$overrides,
     ];
 }
@@ -162,6 +162,16 @@ describe('wizard', function () {
             ->and($patient->privacy_consent_at)->not->toBeNull();
 
         Event::assertDispatched(AppointmentCreated::class, fn ($e) => $e->verificationToken !== null && ! $e->notifyPatient);
+    });
+
+    it('asks for the date of birth with the browser date picker (user request 03.12.2026.)', function () {
+        wizardAtDetails()
+            ->assertSeeHtml('type="date" wire:model="person.date_of_birth" min="1900-01-01"')
+            ->set('person', person(['date_of_birth' => now()->addDay()->toDateString()]))
+            ->set('consent', true)
+            ->set('turnstile', Turnstile::dummy())
+            ->call('submit')
+            ->assertHasErrors(['person.date_of_birth']);
     });
 
     it('validates the form and the extra questions', function () {

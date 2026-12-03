@@ -47,7 +47,6 @@ return [
         'phone' => 'Telefon',
         'phone_help' => 'Za slučaj da vas trebamo kontaktirati. Primjer: 091 234 5678.',
         'date_of_birth' => 'Datum rođenja',
-        'date_of_birth_placeholder' => 'dd.mm.gggg.',
         'consent' => 'Pristajem na obradu osobnih podataka radi naručivanja.',
         'privacy_policy' => 'Politika privatnosti',
         'submit' => 'Rezerviraj',

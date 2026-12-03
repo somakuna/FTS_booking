@@ -7,7 +7,7 @@ Livewire komponenta `BookingWizard` na `/`. Samo hrvatski jezik u MVP-u.
 2. **Usluga** — usluge dostupne na lokaciji, s opisom i trajanjem.
 3. **Datum** — mjesečni kalendar; omogućeni su samo dani s barem jednim slotom (`availableDays`).
 4. **Vrijeme** — popis slobodnih početaka.
-5. **Podaci** — ime, prezime, email, telefon, datum rođenja (obavezno), dodatna polja za uslugu, kućica privole (s linkom na politiku privatnosti), Turnstile.
+5. **Podaci** — ime, prezime, email, telefon, datum rođenja (obavezno; preglednikov kalendar `type="date"`, šalje `Y-m-d`), dodatna polja za uslugu, kućica privole (s linkom na politiku privatnosti), Turnstile.
 6. **Provjerite email** — poruka da je poslan link za potvrdu rezervacije; prikazuje rok (`verification_ttl_minutes`).
 
 Prije koraka 6 radi se ponovna provjera slota (`CreateAppointment`). Ako je slot u međuvremenu zauzet, korisnik se vraća na korak 4 s porukom.

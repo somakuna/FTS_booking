@@ -7,8 +7,7 @@ use App\Filament\Support\Tags;
 use App\Models\Patient;
 use App\Models\Tag;
 use App\Services\Patients\DuplicateFinder;
-use Carbon\CarbonImmutable;
-use Closure;
+use Filament\Forms\Components\DatePicker;
 use Filament\Forms\Components\Field;
 use Filament\Forms\Components\TextInput;
 use Filament\Schemas\Components\Callout;
@@ -52,19 +51,14 @@ class PatientForm
                     ->required()
                     ->maxLength(100)
                     ->live(onBlur: true),
-                TextInput::make('date_of_birth')
-                    ->tip('Datum rođenja kao dd.mm.gggg. Pomaže razlikovati pacijente istog imena. Primjer: 04.05.1980.')
+                // Same calendar picker as every other date field (user request 03.12.2026.).
+                DatePicker::make('date_of_birth')
+                    ->tip('Datum rođenja. Pomaže razlikovati pacijente istog imena. Primjer: 04.05.1980.')
                     ->label('Datum rođenja')
                     ->placeholder('dd.mm.gggg.')
-                    ->formatStateUsing(fn (?string $state) => ($date = Patient::parseDate((string) $state))
-                        ? CarbonImmutable::createFromFormat('!Y-m-d', $date)->format('d.m.Y.')
-                        : $state)
-                    ->rule(fn (): Closure => function (string $attribute, mixed $value, Closure $fail) {
-                        if (filled($value) && Patient::parseDate((string) $value) === null) {
-                            $fail('Upiši datum kao dd.mm.gggg.');
-                        }
-                    })
-                    ->live(onBlur: true),
+                    ->minDate('1900-01-01')
+                    ->maxDate(fn () => now(config('booking.timezone'))->toDateString())
+                    ->live(),
                 TextInput::make('phone')
                     ->tip('Broj u bilo kojem obliku; pretraga ga nalazi i bez razmaka. Primjer: 091 234 5678.')
                     ->label('Telefon')

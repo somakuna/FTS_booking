@@ -16,6 +16,7 @@ use App\Models\Tag;
 use App\Models\User;
 use App\Services\Patients\PatientExport;
 use App\Services\Patients\PatientSearch;
+use Filament\Forms\Components\DatePicker;
 use Illuminate\Support\Facades\DB;
 use Livewire\Livewire;
 use Spatie\Activitylog\Models\Activity;
@@ -61,7 +62,7 @@ it('creates a patient with tags and shows possible duplicates while typing', fun
         ->fillForm(['first_name' => 'Ivo', 'last_name' => 'Ivić', 'phone' => '+385 91 234 5678'])
         ->assertSee('Postoji sličan pacijent')
         ->assertSee('Horvat Marko')
-        ->fillForm(['date_of_birth' => '15.1.1990', 'tags' => ['Polifarmacija']])
+        ->fillForm(['date_of_birth' => '1990-01-15', 'tags' => ['Polifarmacija']])
         ->call('create')
         ->assertHasNoFormErrors();
 
@@ -71,16 +72,17 @@ it('creates a patient with tags and shows possible duplicates while typing', fun
         ->and($ivo->tagsWithType(Tag::TYPE_PATIENT)->pluck('name')->all())->toBe(['Polifarmacija']);
 });
 
-it('rejects an invalid date of birth', function () {
+it('rejects a date of birth in the future', function () {
     Livewire::test(CreatePatient::class)
-        ->fillForm(['first_name' => 'Ivo', 'last_name' => 'Ivić', 'date_of_birth' => '31.2.1990'])
+        ->fillForm(['first_name' => 'Ivo', 'last_name' => 'Ivić', 'date_of_birth' => now()->addDay()->toDateString()])
         ->call('create')
         ->assertHasFormErrors(['date_of_birth']);
 });
 
-it('edits a patient and shows the date in Croatian format', function () {
+it('edits a patient with the same date picker as other date fields', function () {
     Livewire::test(EditPatient::class, ['record' => $this->marko->id])
-        ->assertSchemaStateSet(['date_of_birth' => '04.05.1980.'])
+        ->assertSchemaStateSet(['date_of_birth' => '1980-05-04'])
+        ->assertFormFieldExists('date_of_birth', fn ($field) => $field instanceof DatePicker && ! $field->isNative())
         ->fillForm(['phone' => '098 765 432'])
         ->call('save')
         ->assertHasNoFormErrors();

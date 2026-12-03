@@ -193,7 +193,8 @@
                     </label>
 
                     <label class="block text-sm font-medium">{{ __('booking.details.date_of_birth') }}
-                        <input type="text" inputmode="numeric" wire:model="person.date_of_birth" placeholder="{{ __('booking.details.date_of_birth_placeholder') }}" autocomplete="bday" class="{{ $input }}" required>
+                        {{-- Browser's own date picker (like the extra date fields): calendar on desktop, wheel on phones; value is Y-m-d. --}}
+                        <input type="date" wire:model="person.date_of_birth" min="1900-01-01" max="{{ now(config('booking.timezone'))->toDateString() }}" autocomplete="bday" class="{{ $input }}" required>
                         @error('person.date_of_birth') <span class="mt-1 block text-xs text-red-600">{{ $message }}</span> @enderror
                     </label>
                 </div>
