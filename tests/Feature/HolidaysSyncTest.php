@@ -59,3 +59,22 @@ it('schedules the next-year sync on 1 November', function () {
         ->and($event->expression)->toBe('0 3 1 11 *')
         ->and($event->timezone)->toBe('Europe/Zagreb');
 });
+
+it('deletes holidays and exceptions that ended over 2 years ago, monthly (user request 03.12.2026.)', function () {
+    $this->travelTo(CarbonImmutable::parse('2029-06-15 12:00', 'Europe/Zagreb'));
+
+    $old = ScheduleException::factory()->create(['date_from' => '2027-01-01', 'date_until' => '2027-01-01']);
+    $oldTrashed = ScheduleException::factory()->create(['date_from' => '2027-03-01', 'date_until' => '2027-03-05']);
+    $oldTrashed->delete();
+    $recent = ScheduleException::factory()->create(['date_from' => '2027-06-10', 'date_until' => '2027-06-20']);
+    $future = ScheduleException::factory()->create(['date_from' => '2029-12-25', 'date_until' => '2029-12-25']);
+
+    $this->artisan('model:prune', ['--model' => [ScheduleException::class]])->assertSuccessful();
+
+    expect(ScheduleException::withTrashed()->pluck('id')->sort()->values()->all())
+        ->toBe(collect([$recent->id, $future->id])->sort()->values()->all());
+
+    $scheduled = collect(app(Schedule::class)->events())
+        ->first(fn ($event) => str_contains((string) $event->command, 'model:prune'));
+    expect((string) $scheduled?->command)->toContain('ScheduleException');
+});

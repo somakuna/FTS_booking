@@ -14,6 +14,7 @@ use DateTimeInterface;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
+use Illuminate\Database\Eloquent\MassPrunable;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\SoftDeletes;
@@ -45,11 +46,26 @@ use InvalidArgumentException;
 class ScheduleException extends Model
 {
     /** @use HasFactory<ScheduleExceptionFactory> */
-    use BumpsAvailabilityVersion, HasFactory, LogsChanges, SoftDeletes;
+    use BumpsAvailabilityVersion, HasFactory, LogsChanges, MassPrunable, SoftDeletes;
 
     protected $attributes = [
         'source' => 'manual',
     ];
+
+    /**
+     * Long-past exceptions (also soft-deleted ones) go away for good, monthly
+     * via `model:prune` (config booking.schedule_exceptions_keep_years).
+     *
+     * @return Builder<static>
+     */
+    public function prunable(): Builder
+    {
+        $cutoff = CarbonImmutable::now(config('booking.timezone'))
+            ->subYears((int) config('booking.schedule_exceptions_keep_years'))
+            ->toDateString();
+
+        return static::withTrashed()->where('date_until', '<', $cutoff);
+    }
 
     protected static function booted(): void
     {

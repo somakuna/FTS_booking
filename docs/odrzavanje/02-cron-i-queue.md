@@ -20,6 +20,7 @@ Backup nije u scheduleru: radi ga Plesk (odluka 24, `04-backup-i-kljucevi.md`).
 | `booking:daily-agenda` | svakih 5 min; šalje jednom dnevno nakon `daily_agenda_time` (Europe/Zagreb) | jutarnja agenda osoblju (propušteno se nadoknadi isti dan) |
 | `holidays:sync --next-year` | 1. studenog | blagdani za sljedeću godinu |
 | `patients:purge-expired` | 1. u mjesecu, 03:30 | GDPR anonimizacija |
+| `model:prune --model=ScheduleException` | 1. u mjesecu, 03:45 | brisanje blagdana/iznimki starijih od 2 godine (`04-dostupnost.md`) |
 | `activitylog:clean` | nedjeljom 04:00 | audit stariji od 730 dana |
 | `queue:prune-failed --hours=720` | nedjeljom 04:10 | čišćenje neuspjelih jobova |
 

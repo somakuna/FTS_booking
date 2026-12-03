@@ -1,5 +1,6 @@
 <?php
 
+use App\Models\ScheduleException;
 use Illuminate\Support\Facades\Schedule;
 
 // docs/odrzavanje/02-cron-i-queue.md
@@ -26,6 +27,11 @@ Schedule::command('patients:purge-expired')
     ->monthlyOn(1, '03:30')
     ->timezone(config('booking.timezone'))
     ->withoutOverlapping();
+
+// Holidays/exceptions that ended over 2 years ago (config booking.schedule_exceptions_keep_years)
+Schedule::command('model:prune', ['--model' => [ScheduleException::class]])
+    ->monthlyOn(1, '03:45')
+    ->timezone(config('booking.timezone'));
 
 // Housekeeping (docs/odrzavanje/02-cron-i-queue.md)
 Schedule::command('activitylog:clean')

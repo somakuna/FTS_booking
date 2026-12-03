@@ -80,5 +80,8 @@ Implementacija:
 - Idempotentno (ključ: `source + date_from`). Ne dira ručne iznimke. Ako je blagdan ručno obrisan, ne vraća ga (pamti se u `deleted_at`).
 - Scheduler pokreće sync za sljedeću godinu 1. studenog. Popis treba ručno provjeriti (vidi `odrzavanje/06-periodicni-zadaci.md`).
 
+## Čišćenje starih iznimki
+Blagdani i iznimke koji su završili prije više od 2 godine (`config/booking.php` → `schedule_exceptions_keep_years`) trajno se brišu 1. u mjesecu (`model:prune` za `ScheduleException`, `MassPrunable`; i soft-obrisani). Na termine ne utječu; noviji ostaju kao povijest. Popis u adminu ionako zadano prikazuje samo trenutne i buduće (filter).
+
 ## Dijagnostika
 `php artisan booking:diagnose --service= --location= --date= [--user=]` ispisuje za svaki korak algoritma što je oduzeto i zašto (prekidač, nema rasporeda, iznimka, zauzeto, pravilo najave). Ovo je prvi alat kod prijave "nema termina".
