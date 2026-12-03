@@ -4,6 +4,7 @@ namespace App\Filament\Resources\WorkSchedules\Tables;
 
 use App\Enums\Weekday;
 use App\Filament\Resources\WorkSchedules\WorkScheduleResource;
+use App\Models\User;
 use App\Models\WorkSchedule;
 use Filament\Actions\Action;
 use Filament\Actions\BulkActionGroup;
@@ -17,6 +18,7 @@ use Filament\Tables\Filters\SelectFilter;
 use Filament\Tables\Grouping\Group;
 use Filament\Tables\Table;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Support\HtmlString;
 
 class WorkSchedulesTable
 {
@@ -24,7 +26,9 @@ class WorkSchedulesTable
     {
         return $table
             ->modifyQueryUsing(fn (Builder $query) => $query->with(['user', 'location']))
-            ->defaultGroup(Group::make('user.name')->label('Korisnik'))
+            ->defaultGroup(Group::make('user.name')
+                ->label('Korisnik')
+                ->getTitleFromRecordUsing(fn (WorkSchedule $record) => self::userTitle($record->user)))
             ->defaultSort(fn (Builder $query) => $query->orderBy('weekday')->orderBy('starts_at'))
             ->columns([
                 TextColumn::make('weekday')
@@ -83,5 +87,21 @@ class WorkSchedulesTable
                     DeleteBulkAction::make(),
                 ]),
             ]);
+    }
+
+    /** Group heading in the staff member's calendar colour (user request 03.12.2026.). */
+    public static function userTitle(?User $user): HtmlString
+    {
+        $name = e($user?->name ?? '');
+        $color = $user?->color;
+
+        if (! is_string($color) || ! preg_match('/^#[0-9a-fA-F]{3,8}$/', $color)) {
+            return new HtmlString($name);
+        }
+
+        return new HtmlString(
+            '<span style="display:inline-block;width:0.75rem;height:0.75rem;border-radius:0.2rem;margin-inline-end:0.3rem;vertical-align:-0.05rem;background:'.$color.'"></span>'
+            .'<span style="color:'.$color.'">'.$name.'</span>'
+        );
     }
 }

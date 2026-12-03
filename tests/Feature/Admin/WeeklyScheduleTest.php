@@ -2,6 +2,7 @@
 
 use App\Actions\Schedules\SaveWeeklySchedule;
 use App\Enums\Weekday;
+use App\Filament\Resources\WorkSchedules\Pages\ListWorkSchedules;
 use App\Filament\Resources\WorkSchedules\Pages\WeeklySchedule;
 use App\Models\Location;
 use App\Models\User;
@@ -264,4 +265,15 @@ describe('page', function () {
         $page->set('data.period', WeeklySchedule::NEW_PERIOD)
             ->assertSchemaStateSet(['valid_from' => null, 'end_previous' => true]);
     });
+});
+
+it('shows each staff group in the list in the staff member\'s colour, escaped and only with a valid colour', function () {
+    $ana = User::factory()->create(['name' => 'Ana <b>Horvat</b>', 'color' => '#7c3aed']);
+    $ivo = User::factory()->create(['name' => 'Ivo', 'color' => 'red;background:url(x)']);
+    WorkSchedule::factory()->create(['user_id' => $ana->id]);
+    WorkSchedule::factory()->create(['user_id' => $ivo->id]);
+
+    Livewire::test(ListWorkSchedules::class)
+        ->assertSeeHtml('<span style="color:#7c3aed">Ana &lt;b&gt;Horvat&lt;/b&gt;</span>')
+        ->assertDontSeeHtml('url(x)');
 });
