@@ -60,6 +60,6 @@ Potvrdio dolazak · Došao · Završen · Nije došao · Otkaži (razlog, "obavi
 Dozvoljene akcije ovise o statusu (`09-statusi.md`); nedozvoljene se ne prikazuju.
 
 ## Komentari i tagovi
-- Komentari: relation manager na terminu i pacijentu; autor i vrijeme; tekst šifriran. Uređivanje samo vlastitih komentara (jedina iznimka od "svi sve" — autorstvo, ne permisija).
+- Komentari: relation manager na terminu i pacijentu, prikazan kao chat (`resources/views/filament/comments/thread.blade.php`): najstariji gore, najnoviji dolje, polje za pisanje ispod (Ctrl+Enter šalje); inicijali, autor, vrijeme, "(uređeno)", spomenuti kao @Ime, komentari u kojima je prijavljeni spomenut su istaknuti; tekst šifriran. Uređivanje samo vlastitih komentara (jedina iznimka od "svi sve" — autorstvo, ne permisija).
 - **Obavijesti osoblje** (polje u komentaru): odabrani djelatnici (tablica `comment_mentions`) dobiju obavijest na zvoncu u adminu (Filament database notifications, osvježavanje svakih 30 s) s linkom na termin ili pacijenta. Obavještavaju se samo novododani i aktivni, nikad autor. Obavijest je u tablici `notifications` nešifrirana, pa sadrži samo autora i termin ("Ivo · termin 01.03.2027. 09:00" ili "pacijent #ID"), bez imena pacijenta i teksta komentara (`App\Actions\Comments\NotifyMentions`).
 - Tagovi: slobodan unos s prijedlozima postojećih; boja taga u postavkama.

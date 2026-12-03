@@ -23,13 +23,59 @@ beforeEach(function () {
         ->create();
 });
 
+function chat(Appointment $appointment)
+{
+    return Livewire::test(CommentsRelationManager::class, ['ownerRecord' => $appointment, 'pageClass' => ViewAppointment::class]);
+}
+
+it('shows comments as a chat, oldest first, with author, 24h time and tagged staff', function () {
+    $this->travelTo('2027-02-20 14:05');
+    $first = $this->appointment->comments()->create(['body' => 'Prva poruka']);
+    $first->mentions()->attach($this->ana->id);
+    $this->travelTo('2027-02-20 16:30');
+    $this->actingAs($this->ana);
+    $this->appointment->comments()->create(['body' => 'Druga poruka']);
+
+    chat($this->appointment)
+        ->assertSeeInOrder(['Ivo', '20.02.2027. 15:05', 'Prva poruka', '@Ana', 'Ana', '20.02.2027. 17:30', 'Druga poruka'])
+        ->assertDontSeeHtml('<table');
+});
+
+it('requires text and sends with the composer', function () {
+    chat($this->appointment)->call('send')->assertHasErrors(['composer.body' => 'required']);
+
+    expect(Comment::count())->toBe(0);
+});
+
+it('lets only the author edit or delete, re-notifying newly tagged staff', function () {
+    $mine = $this->appointment->comments()->create(['body' => 'Moj']);
+    $this->actingAs($this->ana);
+    $theirs = $this->appointment->comments()->create(['body' => 'Anin']);
+    $this->actingAs($this->author);
+
+    chat($this->appointment)
+        ->assertActionVisible(TestAction::make('editComment')->arguments(['comment' => $mine->id]))
+        ->callAction(TestAction::make('editComment')->arguments(['comment' => $mine->id]), data: ['body' => 'Moj ispravljeni', 'mentions' => [$this->marta->id]])
+        ->assertHasNoErrors()
+        ->callAction(TestAction::make('deleteComment')->arguments(['comment' => $theirs->id]))
+        ->assertStatus(403);
+
+    expect($mine->fresh()->body)->toBe('Moj ispravljeni')
+        ->and($theirs->fresh())->not->toBeNull()
+        ->and(DatabaseNotification::query()->where('notifiable_id', $this->marta->id)->count())->toBe(1);
+
+    chat($this->appointment)->callAction(TestAction::make('deleteComment')->arguments(['comment' => $mine->id]));
+
+    expect(Comment::query()->find($mine->id))->toBeNull();
+});
+
 it('notifies tagged staff from the comment form, without patient data', function () {
-    Livewire::test(CommentsRelationManager::class, ['ownerRecord' => $this->appointment, 'pageClass' => ViewAppointment::class])
-        ->callAction(TestAction::make('create')->table(), data: [
-            'body' => 'Nazvati pacijenta zbog nalaza.',
-            'mentions' => [$this->ana->id],
-        ])
-        ->assertHasNoErrors();
+    chat($this->appointment)
+        ->set('composer.body', 'Nazvati pacijenta zbog nalaza.')
+        ->set('composer.mentions', [$this->ana->id])
+        ->call('send')
+        ->assertHasNoErrors()
+        ->assertSet('composer.body', null);
 
     $comment = Comment::sole();
     $notification = DatabaseNotification::query()->sole();
