@@ -17,6 +17,7 @@
 | Iz | U | Tko | Postavlja | Mail |
 |---|---|---|---|---|
 | pending_verification | booked | pacijent (link) | `verified_at` | `booked`, `new_booking_staff` |
+| pending_verification, expired | booked | admin ("Potvrdi rezervaciju", npr. telefonom; uz provjeru slota) | `verified_at` | `booked` samo uz "pošalji mail"; `new_booking_staff` i zvonce osim kad djelatnik potvrđuje svoj termin |
 | pending_verification | expired | sustav | — | — |
 | booked | patient_confirmed | pacijent (link) / admin | `patient_confirmed_at` | `patient_confirmed_staff` (samo link) |
 | booked, patient_confirmed | arrived | admin | `arrived_at` | — |
@@ -33,5 +34,6 @@ Implementacija: `Appointment::transitionTo(AppointmentStatus $to, Actor $actor =
 - Context: `now`, `reason` (otkazivanje od strane ustanove), `force` (vraćanje otkazanog termina u zauzet slot postavlja `outside_policy`), `notify_patient` (ide u event).
 - Izravna promjena `status` (`update(['status' => …])`) baca `LogicException`. `MoveAppointment` koristi `resetStatusAfterMove()`.
 - Ispravak `completed → arrived` briše `completed_at`.
+- Ručna potvrda (zahtjev korisnika 04.12.2026., za pacijente koji ne koriste mail): context `notify_patient`, `confirmed_by`, `force`. Slot se provjerava kao kod vraćanja otkazanog (nakon isteka je bio oslobođen); zauzet ili izvan rasporeda samo uz `force` → `outside_policy`.
 
 `Premještanje` nije promjena statusa (`MoveAppointment`); briše `patient_confirmed_at` i vraća status na `booked`.

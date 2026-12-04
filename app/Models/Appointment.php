@@ -100,7 +100,7 @@ class Appointment extends Model
             match ($to) {
                 AppointmentStatus::Booked => $from === AppointmentStatus::Cancelled
                     ? $this->restoreFromCancelled((bool) ($context['force'] ?? false), $now)
-                    : $this->verified_at = $now,
+                    : $this->markVerified($actor, (bool) ($context['force'] ?? false), $now),
                 AppointmentStatus::PatientConfirmed => $this->patient_confirmed_at = $now,
                 AppointmentStatus::Arrived => $this->markArrived($from, $now),
                 AppointmentStatus::Completed => $this->markCompleted($now),
@@ -176,7 +176,34 @@ class Appointment extends Model
         $this->cancellation_reason = $reason;
     }
 
+    /**
+     * pending_verification / expired → booked. The patient's link keeps the
+     * held slot; staff confirming by hand (also after expiry, when the slot
+     * was released) re-check it like a restore.
+     */
+    private function markVerified(Actor $actor, bool $force, CarbonImmutable $now): void
+    {
+        if ($actor === Actor::Clinic) {
+            $this->claimSlot($force, $now);
+        }
+
+        $this->verified_at = $now;
+    }
+
     private function restoreFromCancelled(bool $force, CarbonImmutable $now): void
+    {
+        $this->claimSlot($force, $now);
+
+        $this->cancelled_at = null;
+        $this->cancelled_by = null;
+        $this->cancellation_reason = null;
+    }
+
+    /**
+     * The appointment's own time must still be free (other appointments,
+     * schedule); otherwise only with $force, marked outside_policy.
+     */
+    private function claimSlot(bool $force, CarbonImmutable $now): void
     {
         $free = app(AvailabilityService::class)->isSlotFree(
             $this->user,
@@ -195,10 +222,6 @@ class Appointment extends Model
         if (! $free) {
             $this->outside_policy = true;
         }
-
-        $this->cancelled_at = null;
-        $this->cancelled_by = null;
-        $this->cancellation_reason = null;
     }
 
     /** @var array<int, string> */

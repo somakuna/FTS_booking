@@ -13,6 +13,7 @@ class ViewAppointment extends ViewRecord
     protected function getHeaderActions(): array
     {
         return [
+            AppointmentActions::verify(),
             AppointmentActions::confirm(),
             AppointmentActions::arrived(),
             AppointmentActions::completed(),

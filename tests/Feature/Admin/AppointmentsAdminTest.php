@@ -1,8 +1,10 @@
 <?php
 
+use App\Enums\Actor;
 use App\Enums\AppointmentSource;
 use App\Enums\AppointmentStatus;
 use App\Enums\FieldType;
+use App\Enums\MailEvent;
 use App\Events\AppointmentCreated;
 use App\Events\AppointmentMoved;
 use App\Filament\Resources\Appointments\Pages\BookAppointment;
@@ -11,6 +13,7 @@ use App\Filament\Resources\Appointments\Pages\ViewAppointment;
 use App\Models\Appointment;
 use App\Models\BookingField;
 use App\Models\Location;
+use App\Models\MailLog;
 use App\Models\Patient;
 use App\Models\Service;
 use App\Models\Tag;
@@ -19,6 +22,7 @@ use App\Models\WorkSchedule;
 use App\Support\AppointmentCsv;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\Event;
+use Illuminate\Support\Facades\Mail;
 use Livewire\Livewire;
 use Spatie\Activitylog\Models\Activity;
 
@@ -343,5 +347,62 @@ describe('appointments table', function () {
         Livewire::test(ListAppointments::class)->callAction('exportCsv')->assertFileDownloaded();
 
         expect(Activity::query()->where('log_name', 'export')->sole()->properties['rows'])->toBe(1);
+    });
+});
+
+describe('manual confirmation of an online booking (user request 04.12.2026.)', function () {
+    beforeEach(function () {
+        Mail::fake();
+        $this->pending = Appointment::factory()->at('2027-03-01 09:00', $this->service)
+            ->pendingUntil(CarbonImmutable::parse('2027-02-22 09:00', 'Europe/Zagreb'))
+            ->create(['patient_id' => $this->patient->id, 'user_id' => $this->ana->id, 'location_id' => $this->location->id]);
+    });
+
+    it('confirms by hand: booked, patient mail on request, bell for the staff member', function () {
+        Livewire::test(ViewAppointment::class, ['record' => $this->pending->id])
+            ->assertActionVisible('verify')
+            ->assertActionHidden('restore')
+            ->assertActionHidden('confirm')
+            ->callAction('verify', data: ['notify_patient' => true])
+            ->assertNotified('Rezervacija je potvrđena.');
+
+        $a = $this->pending->fresh();
+
+        expect($a->status)->toBe(AppointmentStatus::Booked)
+            ->and($a->verified_at)->not->toBeNull()
+            ->and($a->outside_policy)->toBeFalse()
+            ->and(MailLog::query()->where('event', MailEvent::Booked->value)->count())->toBe(1)
+            ->and($this->ana->notifications()->count())->toBe(1); // admin confirmed Ana's booking
+
+        Livewire::test(ViewAppointment::class, ['record' => $a->id])->assertActionHidden('verify');
+    });
+
+    it('sends nothing when the patient mail is off and the staff member confirms their own booking', function () {
+        $this->actingAs($this->ana);
+
+        Livewire::test(ViewAppointment::class, ['record' => $this->pending->id])
+            ->callAction('verify', data: ['notify_patient' => false]);
+
+        expect($this->pending->fresh()->status)->toBe(AppointmentStatus::Booked)
+            ->and(MailLog::query()->where('event', MailEvent::Booked->value)->count())->toBe(0)
+            ->and($this->ana->notifications()->count())->toBe(0);
+    });
+
+    it('confirms an expired booking, with the checkbox when the slot was taken meanwhile', function () {
+        $this->pending->transitionTo(AppointmentStatus::Expired, Actor::System);
+        Appointment::factory()->at('2027-03-01 09:00', $this->service)->create(['user_id' => $this->ana->id, 'location_id' => $this->location->id]);
+
+        Livewire::test(ViewAppointment::class, ['record' => $this->pending->id])
+            ->callAction('verify', data: ['notify_patient' => false])
+            ->assertHasActionErrors(['force' => 'accepted']);
+
+        expect($this->pending->fresh()->status)->toBe(AppointmentStatus::Expired);
+
+        Livewire::test(ViewAppointment::class, ['record' => $this->pending->id])
+            ->callAction('verify', data: ['notify_patient' => false, 'force' => true]);
+
+        $a = $this->pending->fresh();
+        expect($a->status)->toBe(AppointmentStatus::Booked)
+            ->and($a->outside_policy)->toBeTrue();
     });
 });

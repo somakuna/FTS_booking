@@ -18,6 +18,7 @@ use Spatie\Activitylog\Models\Activity;
 /** docs/09-statusi.md, the full table. */
 const ALLOWED = [
     ['pending_verification', 'booked', 'patient'],
+    ['pending_verification', 'booked', 'clinic'], // confirmed by phone (user request 04.12.2026.)
     ['pending_verification', 'expired', 'system'],
     ['pending_verification', 'cancelled', 'clinic'],
     ['booked', 'patient_confirmed', 'patient'],
@@ -37,6 +38,7 @@ const ALLOWED = [
     ['no_show', 'completed', 'clinic'],
     ['completed', 'arrived', 'clinic'],
     ['cancelled', 'booked', 'clinic'],
+    ['expired', 'booked', 'clinic'],
 ];
 
 beforeEach(function () {
@@ -205,6 +207,6 @@ it('records the status change in the activity log', function () {
 
 it('lists the next statuses for the UI', function () {
     expect(S::Booked->nextFor())->toBe([S::PatientConfirmed, S::Arrived, S::Completed, S::NoShow, S::Cancelled])
-        ->and(S::Expired->nextFor())->toBe([])
+        ->and(S::Expired->nextFor())->toBe([S::Booked])
         ->and(S::Booked->nextFor(Actor::Patient))->toBe([S::PatientConfirmed, S::Cancelled]);
 });

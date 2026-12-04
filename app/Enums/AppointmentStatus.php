@@ -51,7 +51,8 @@ enum AppointmentStatus: string implements HasColor, HasLabel
 
         return match ($this) {
             self::PendingVerification => [
-                self::Booked->value => [Actor::Patient],
+                // Clinic: confirmed by phone, for people who don't manage the mail.
+                self::Booked->value => [Actor::Patient, Actor::Clinic],
                 self::Expired->value => [Actor::System],
                 self::Cancelled->value => $clinic,
             ],
@@ -82,7 +83,10 @@ enum AppointmentStatus: string implements HasColor, HasLabel
             self::Cancelled => [
                 self::Booked->value => $clinic,
             ],
-            self::Expired => [],
+            // The link was not clicked in time: staff may still confirm it.
+            self::Expired => [
+                self::Booked->value => $clinic,
+            ],
         };
     }
 

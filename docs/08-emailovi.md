@@ -4,7 +4,7 @@
 | Event | Primatelj | Okidač |
 |---|---|---|
 | `verification` | pacijent | online rezervacija (link za potvrdu) |
-| `booked` | pacijent | verificiran online termin ili ručni unos s "pošalji potvrdu" |
+| `booked` | pacijent | verificiran online termin, ručni unos s "pošalji potvrdu" ili ručna potvrda rezervacije s "pošalji mail" |
 | `new_booking_staff` | korisnik | novi online termin (ako `notify_new_booking`) |
 | `reminder` | pacijent | `offset_minutes` prije početka (više predložaka = više podsjetnika) |
 | `patient_confirmed_staff` | korisnik | pacijent potvrdio dolazak preko linka |

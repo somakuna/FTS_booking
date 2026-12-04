@@ -50,9 +50,20 @@ class SendAppointmentMails implements ShouldHandleEventsAfterCommit
         $staff = $appointment->user;
 
         match (true) {
-            // Verified online booking
-            $event->to === AppointmentStatus::Booked && $event->from === AppointmentStatus::PendingVerification => (function () use ($appointment, $staff) {
-                $this->mailer->toPatient(MailEvent::Booked, $appointment);
+            // Verified online booking: by the patient's link, or confirmed by
+            // staff in the admin (patient mail only when asked for; no bell
+            // or mail to the staff member who confirmed it themselves).
+            $event->to === AppointmentStatus::Booked && in_array($event->from, [AppointmentStatus::PendingVerification, AppointmentStatus::Expired], true) => (function () use ($event, $appointment, $staff) {
+                $byPatient = $event->actor === Actor::Patient;
+
+                if ($byPatient || ($event->context['notify_patient'] ?? false)) {
+                    $this->mailer->toPatient(MailEvent::Booked, $appointment);
+                }
+
+                if (! $byPatient && $staff && ($event->context['confirmed_by'] ?? null) === $staff->id) {
+                    return;
+                }
+
                 ($this->notifyStaff)($appointment);
 
                 if ($staff?->notify_new_booking) {

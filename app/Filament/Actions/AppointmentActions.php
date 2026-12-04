@@ -54,6 +54,7 @@ final class AppointmentActions
     public static function all(): array
     {
         return [
+            self::verify(),
             self::confirm(),
             self::arrived(),
             self::completed(),
@@ -136,6 +137,45 @@ final class AppointmentActions
     }
 
     /**
+     * Online booking confirmed by staff instead of the mail link, e.g. by
+     * phone for patients who don't manage the mail; also after the link
+     * expired (docs/09-statusi.md). A slot taken meanwhile needs the checkbox.
+     */
+    public static function verify(): Action
+    {
+        return Action::make('verify')
+            ->label('Potvrdi rezervaciju')
+            ->icon(Heroicon::OutlinedCheckBadge)
+            ->color('primary')
+            ->visible(fn (Appointment $record) => in_array($record->status, [AppointmentStatus::PendingVerification, AppointmentStatus::Expired], true))
+            ->modalHeading('Potvrdi rezervaciju')
+            ->modalDescription(fn (Appointment $record) => $record->status === AppointmentStatus::Expired
+                ? 'Pacijent nije na vrijeme kliknuo link iz maila. Ako je rezervaciju potvrdio drugim putem (npr. telefonom), termin postaje "Rezerviran".'
+                : 'Umjesto klika na link iz maila, npr. kad je pacijent potvrdio telefonom. Termin postaje "Rezerviran".')
+            ->modalSubmitActionLabel('Potvrdi')
+            ->modalCancelActionLabel('Odustani')
+            ->schema(fn (Appointment $record) => [
+                ...(self::slotIsFree($record, $record->starts_at, $record->user_id, $record->location_id) ? [] : [
+                    Callout::make('Vrijeme je u međuvremenu zauzeto ili izvan rasporeda.')->warning(),
+                    Checkbox::make('force')->label('Svjesno potvrđujem izvan rasporeda')->accepted()
+                        ->tip('Potvrda da termin ostaje iako je vrijeme u međuvremenu zauzeto ili izvan rasporeda; označi se kao izvan pravila.'),
+                ]),
+                Toggle::make('notify_patient')
+                    ->tip('Pacijent dobiva mail s potvrdom termina i linkom za otkazivanje. Primjer: isključi ako ne koristi mail.')
+                    ->label('Pošalji pacijentu mail s potvrdom')
+                    ->default(fn () => filled($record->patient?->email))
+                    ->disabled(fn () => blank($record->patient?->email)),
+            ])
+            ->action(function (Appointment $record, array $data) {
+                self::run(fn () => $record->transitionTo(AppointmentStatus::Booked, Actor::Clinic, [
+                    'force' => (bool) ($data['force'] ?? false),
+                    'notify_patient' => (bool) ($data['notify_patient'] ?? false),
+                    'confirmed_by' => auth()->id(),
+                ]), 'Rezervacija je potvrđena.');
+            });
+    }
+
+    /**
      * Back from cancelled to booked; a slot taken meanwhile needs the
      * checkbox (outside_policy).
      */
@@ -145,7 +185,7 @@ final class AppointmentActions
             ->label('Vrati termin')
             ->icon(Heroicon::OutlinedArrowUturnLeft)
             ->color('gray')
-            ->visible(fn (Appointment $record) => $record->status->canTransitionTo(AppointmentStatus::Booked, Actor::Clinic))
+            ->visible(fn (Appointment $record) => $record->status === AppointmentStatus::Cancelled)
             ->modalHeading('Vrati otkazani termin')
             ->modalSubmitActionLabel('Vrati')
             ->schema(fn (Appointment $record) => self::slotIsFree($record, $record->starts_at, $record->user_id, $record->location_id) ? [] : [

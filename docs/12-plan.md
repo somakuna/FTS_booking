@@ -60,6 +60,7 @@ Odluka korisnika (03.12.2026.): prvo se dovršava sve što ne traži server, dom
 - [x] Padeži u gumbima i naslovima ("Dodaj lokaciju"), kompaktni bočni izbornik (zahtjev korisnika 03.12.2026.)
 - [x] Kalendar: lokacija na terminima, radno vrijeme kao pozadina, lokacija kao bedž u popisima (zahtjev korisnika 04.12.2026.)
 - [x] Pretplata na kalendar za mobitel, ICS link bez podataka o pacijentu (zahtjev korisnika 04.12.2026., opcija 1)
+- [x] Ručna potvrda online rezervacije u adminu (i nakon isteka linka), zahtjev korisnika 04.12.2026.
 - [ ] Ostale obavijesti iz prijedloga 9 (otkazivanje od pacijenta, web push) — po dogovoru
 
 ## Faza 8 — Produkcija (na kraju; traži domenu, SMTP providera i pristup serveru)
