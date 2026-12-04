@@ -87,7 +87,9 @@ class BookingWizard extends Component
 
     public function chooseLocation(int $id): void
     {
-        abort_unless($this->locations->firstWhere('id', $id) && $this->gate()->isLocationOpen(Location::query()->findOrFail($id), $this->now()), 404);
+        $location = $this->locations->firstWhere('id', $id);
+
+        abort_unless($location && $this->gate()->isLocationOpen($location, $this->now()), 404);
 
         $this->locationId = $id;
         $this->serviceId = $this->date = $this->time = null;

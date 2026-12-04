@@ -11,6 +11,7 @@ use App\Models\User;
 use App\Models\WorkSchedule;
 use Carbon\CarbonImmutable;
 use Closure;
+use Illuminate\Database\Eloquent\Collection as EloquentCollection;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Cache;
 
@@ -109,8 +110,10 @@ final class AvailabilityService
         /** @var array<int, list<int>> $byStart timestamp => user ids */
         $byStart = [];
 
+        $contexts = $this->loadContexts($candidates, $location, $firstDate, $lastDate, null, $now);
+
         foreach ($candidates as $candidate) {
-            $context = $this->loadContext($candidate, $location, $firstDate, $lastDate, null, $now);
+            $context = $contexts[$candidate->id];
 
             foreach ($this->dates($firstDate, $lastDate) as $date) {
                 $free = $this->freeIntervalsFromContext($context, $date, $trace, $candidate);
@@ -304,40 +307,70 @@ final class AvailabilityService
     }
 
     /**
-     * Everything needed for one user/location over a date range, in 3 queries.
+     * Everything needed for one user/location over a date range.
      *
      * @return array{location: Location, schedules: Collection<int, WorkSchedule>, exceptions: Collection<int, ScheduleException>, busy: Collection<int, Appointment>}
      */
     private function loadContext(User $user, Location $location, string $firstDate, string $lastDate, ?int $ignoreAppointmentId, CarbonImmutable $now): array
     {
+        return $this->loadContexts(collect([$user]), $location, $firstDate, $lastDate, $ignoreAppointmentId, $now)[$user->id];
+    }
+
+    /**
+     * Contexts for several users at once: 3 queries in total, not 3 per user.
+     *
+     * @param  Collection<int, User>  $users
+     * @return array<int, array{location: Location, schedules: Collection<int, WorkSchedule>, exceptions: Collection<int, ScheduleException>, busy: Collection<int, Appointment>}>
+     */
+    private function loadContexts(Collection $users, Location $location, string $firstDate, string $lastDate, ?int $ignoreAppointmentId, CarbonImmutable $now): array
+    {
         $tz = $this->tz();
         $rangeStart = CarbonImmutable::parse($firstDate.' 00:00', $tz);
         $rangeEnd = CarbonImmutable::parse($lastDate.' 00:00', $tz)->addDay();
+        $ids = $users->pluck('id')->all();
 
-        return [
-            'location' => $location,
-            'schedules' => WorkSchedule::query()
-                ->where('user_id', $user->id)
-                ->where('location_id', $location->id)
-                ->get(),
-            'exceptions' => ScheduleException::query()
-                ->where('date_from', '<=', $lastDate)
-                ->where('date_until', '>=', $firstDate)
-                ->where(fn ($q) => $q
-                    ->where(fn ($q) => $q->where('type', ExceptionType::Closed->value)->appliesTo($user->id, $location->id))
-                    ->orWhere(fn ($q) => $q->where('type', ExceptionType::ExtraOpen->value)
-                        ->where('user_id', $user->id)
-                        ->where('location_id', $location->id)))
-                ->get(),
-            // Occupancy counts on ALL locations: a person can't be in two places.
-            'busy' => Appointment::query()
-                ->where('user_id', $user->id)
-                ->occupying($now)
-                ->blockingBetween($rangeStart, $rangeEnd)
-                ->when($ignoreAppointmentId, fn ($q) => $q->whereKeyNot($ignoreAppointmentId))
-                ->with('location:id,name')
-                ->get(['id', 'location_id', 'blocked_from', 'blocked_until', 'status']),
-        ];
+        $schedules = WorkSchedule::query()
+            ->whereIn('user_id', $ids)
+            ->where('location_id', $location->id)
+            ->get()
+            ->groupBy('user_id');
+
+        // Closed: for everyone or one of these users, here or everywhere;
+        // extra_open: always one user at this location.
+        $exceptions = ScheduleException::query()
+            ->where('date_from', '<=', $lastDate)
+            ->where('date_until', '>=', $firstDate)
+            ->where(fn ($q) => $q
+                ->where(fn ($q) => $q->where('type', ExceptionType::Closed->value)
+                    ->where(fn ($q) => $q->whereNull('user_id')->orWhereIn('user_id', $ids))
+                    ->where(fn ($q) => $q->whereNull('location_id')->orWhere('location_id', $location->id)))
+                ->orWhere(fn ($q) => $q->where('type', ExceptionType::ExtraOpen->value)
+                    ->whereIn('user_id', $ids)
+                    ->where('location_id', $location->id)))
+            ->get();
+
+        // Occupancy counts on ALL locations: a person can't be in two places.
+        $busy = Appointment::query()
+            ->whereIn('user_id', $ids)
+            ->occupying($now)
+            ->blockingBetween($rangeStart, $rangeEnd)
+            ->when($ignoreAppointmentId, fn ($q) => $q->whereKeyNot($ignoreAppointmentId))
+            ->with('location:id,name')
+            ->get(['id', 'user_id', 'location_id', 'blocked_from', 'blocked_until', 'status'])
+            ->groupBy('user_id');
+
+        $contexts = [];
+
+        foreach ($ids as $id) {
+            $contexts[$id] = [
+                'location' => $location,
+                'schedules' => $schedules->get($id, new EloquentCollection),
+                'exceptions' => $exceptions->filter(fn (ScheduleException $e) => $e->user_id === null || (int) $e->user_id === $id)->values(),
+                'busy' => $busy->get($id, new EloquentCollection),
+            ];
+        }
+
+        return $contexts;
     }
 
     /**

@@ -47,7 +47,7 @@ Za kalendar na javnoj stranici postoji `availableDays(service, location, month)`
 - `slots(service, location, from, until, ?user, public = true)`: `public = false` je interni unos, bez prekidača i bez pravila najave i horizonta; prošla vremena se ne nude nikome. `isSlotFree(user, location, service, start, enforcePolicy, ignoreAppointmentId)`: uz `enforcePolicy` provjerava i poravnanje na korak. `freeIntervals(user, location, date)`.
 - `IntervalSet` radi na apsolutnom vremenu (Unix sekunde), pa za DST nema posebnih slučajeva. Lokalna vremena koja ne postoje (proljetni skok 02:00–03:00) se preskaču.
 - Redoslijed je kao u algoritmu: `closed` pobjeđuje `extra_open` istog dana. Ako treba raditi na blagdan, uredi ili obriši blagdan.
-- Po korisniku se za cijeli raspon rade 3 upita (raspored, iznimke, termini), ne upiti po danu.
+- Za sve kandidate zajedno i cijeli raspon rade se 3 upita (raspored, iznimke, termini; `whereIn user_id`), ne upiti po danu ni po korisniku. Broj upita ne raste s brojem djelatnika (test "same number of queries").
 - Verzija cachea (`availability:version`) mijenja se na `saved`/`deleted` modela `Appointment`, `WorkSchedule`, `ScheduleException`, `Service`, `Location` i `User` (trait `BumpsAvailabilityVersion`) te pri spremanju postavki. Promjene pivota (dodjele usluga) vide se nakon isteka TTL-a od 60 s.
 - Neaktivni korisnici nemaju slotove ni interno. Za javni booking usluga i lokacija moraju biti aktivne.
 

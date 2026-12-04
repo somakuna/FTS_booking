@@ -14,6 +14,7 @@ use App\Services\Availability\Slot;
 use App\Settings\BookingSettings;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\DB;
 
 const TZ = 'Europe/Zagreb';
 
@@ -479,5 +480,71 @@ describe('availableDays', function () {
         settings(['online_booking_enabled' => false]);
 
         expect(availability()->availableDays($this->service, $this->location, 2027, 3))->toBe([]);
+    });
+});
+
+/**
+ * @return list<User> $count more users with the same Monday 08:00–12:00
+ */
+function moreUsers(int $count): array
+{
+    return collect(range(1, $count))->map(function () {
+        $user = User::factory()->create();
+        test()->service->users()->attach($user);
+        WorkSchedule::factory()->create([
+            'user_id' => $user->id,
+            'location_id' => test()->location->id,
+            'weekday' => Weekday::Monday,
+            'starts_at' => '08:00',
+            'ends_at' => '12:00',
+        ]);
+
+        return $user;
+    })->all();
+}
+
+describe('several users', function () {
+    it('keeps exceptions and appointments of one user away from the others', function () {
+        [$onLeave, $busy, $extra] = moreUsers(3);
+
+        ScheduleException::factory()->create(['user_id' => $onLeave->id, 'date_from' => '2027-03-01']);
+        Appointment::factory()->at('2027-03-01 09:00', $this->service)->create([
+            'user_id' => $busy->id, 'location_id' => $this->location->id,
+        ]);
+        ScheduleException::factory()->create([
+            'type' => ExceptionType::ExtraOpen,
+            'user_id' => $extra->id,
+            'location_id' => $this->location->id,
+            'date_from' => '2027-03-01',
+            'time_from' => '13:00',
+            'time_until' => '14:00',
+        ]);
+
+        $usersAt = fn (string $time) => slotsOn('2027-03-01')
+            ->first(fn (Slot $s) => $s->start->format('H:i') === $time)
+            ?->userIds ?? [];
+
+        expect($usersAt('08:00'))->toBe([$this->user->id, $busy->id, $extra->id])
+            ->and($usersAt('09:00'))->toBe([$this->user->id, $extra->id])
+            ->and($usersAt('13:00'))->toBe([$extra->id]);
+    });
+
+    it('loads the day with the same number of queries for 1 or 6 users', function () {
+        $count = function (): int {
+            DB::flushQueryLog();
+            DB::enableQueryLog();
+            slotsOn('2027-03-01');
+            $queries = count(DB::getQueryLog());
+            DB::disableQueryLog();
+
+            return $queries;
+        };
+
+        slotsOn('2027-03-01'); // settings are loaded once per request
+        $single = $count();
+        moreUsers(5);
+
+        expect(slotsOn('2027-03-01')->first()->userIds)->toHaveCount(6)
+            ->and($count())->toBe($single);
     });
 });
