@@ -42,6 +42,8 @@
 
 /* Working hours: grey background events (AppointmentsCalendar::workingHourEvents). */
 .ec-bg-event.fts-working-hours { opacity: 1; }
+/* Black 5 % is invisible on a dark background: white 5 % there. */
+.dark .ec-bg-event.fts-working-hours { background-color: rgb(255 255 255 / 0.05) !important; }
 
 /* Events fill their column (EventCalendar leaves .375rem on the right). */
 .ec { --ec-event-col-gap: 2px !important; }
@@ -52,8 +54,10 @@
     width: 1.5rem;
     height: 0.75rem;
     border-radius: 0.125rem;
-    background: rgb(156 163 175 / 0.25);
+    background: rgb(0 0 0 / 0.05);
+    box-shadow: 0 0 0 1px rgb(0 0 0 / 0.06);
 }
+.dark .fts-working-hours-legend { background: rgb(255 255 255 / 0.05); }
 
 /*
  * Compact sidebar on desktop so the whole menu fits without scrolling

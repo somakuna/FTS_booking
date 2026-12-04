@@ -64,7 +64,7 @@ class AppointmentsCalendar extends CalendarWidget
      * in the colour, the event itself is opaque (theme.css), so the location
      * stripe keeps its full colour.
      */
-    public const WORKING_HOURS_COLOR = 'rgb(156 163 175 / 0.25)';
+    public const WORKING_HOURS_COLOR = 'rgb(0 0 0 / 0.05)';
 
     /** Memo: more than one location → events name their location. */
     private ?bool $severalLocations = null;
