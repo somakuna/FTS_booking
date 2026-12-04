@@ -3,6 +3,7 @@
 namespace App\Providers\Filament;
 
 use App\Filament\InitialsAvatarProvider;
+use App\Filament\Pages\Auth\EditProfile;
 use App\Filament\Pages\Dashboard;
 use App\Http\Controllers\AgendaPrintController;
 use Filament\Auth\MultiFactor\App\AppAuthentication;
@@ -31,7 +32,8 @@ class AdminPanelProvider extends PanelProvider
             ->path('admin')
             ->viteTheme('resources/css/filament/admin/theme.css')
             ->login()
-            ->profile()
+            // Own page: adds the calendar subscription (docs/06-admin.md).
+            ->profile(EditProfile::class)
             ->multiFactorAuthentication([
                 AppAuthentication::make()->recoverable(),
             ])

@@ -74,7 +74,7 @@ Filament slaže natpise iz naziva modela u nominativu ("Dodaj :label"). Zato:
 
 ## Pretplata na kalendar (mobitel)
 Odluka korisnika 04.12.2026.: ICS pretplata (ne Google API ni CalDAV).
-- "Moj kalendar" → **Pretplata na mobitelu**: napravi tajni link `/kalendar/{token}.ics` (64 hex znaka), prikaže ga s uputama za Google, iPhone i Outlook; "Napravi novi link" poništava stari, "Isključi pretplatu" ga briše.
+- **Profil** (izbornik korisnika gore desno → Profil, `App\Filament\Pages\Auth\EditProfile`) → odjeljak "Pretplata na kalendar (mobitel)": "Napravi link" daje tajni link `/kalendar/{token}.ics` (64 hex znaka) s uputama za Google, iPhone i Outlook; "Napravi novi link" (uz potvrdu) poništava stari, "Isključi pretplatu" ga briše. U profilu je jer se postavlja jednom (zahtjev korisnika 04.12.2026.).
 - Token: `User::regenerateCalendarFeed()`; u bazi SHA-256 (provjera) i šifrirana kopija (prikaz). Ne ide u activity log ni u `toArray()`.
 - Sadržaj (`App\Services\Calendar\StaffCalendarFeed`): samo vlastiti termini, 30 dana unatrag do 90 unaprijed, bez otkazanih i isteklih. **Bez podataka o pacijentu** (Google/Apple dohvaćaju link sa svojih servera): naslov "Usluga · Lokacija", adresa lokacije, status i link na termin u adminu. "Čeka potvrdu" je `STATUS:TENTATIVE`.
 - Ruta bez sesije, kolačića i CSRF-a, `throttle:60,1`, `Cache-Control: no-store`, `X-Robots-Tag: noindex`. Nepoznat, zamijenjen ili isključen token i neaktivan korisnik: 404.

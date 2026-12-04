@@ -1,13 +1,14 @@
 <?php
 
 use App\Enums\AppointmentStatus;
-use App\Filament\Pages\MyCalendarPage;
+use App\Filament\Pages\Auth\EditProfile;
 use App\Models\Appointment;
 use App\Models\Location;
 use App\Models\Patient;
 use App\Models\Service;
 use App\Models\User;
 use Carbon\CarbonImmutable;
+use Filament\Actions\Testing\TestAction;
 use Illuminate\Support\Facades\DB;
 use Livewire\Livewire;
 use Spatie\Activitylog\Models\Activity;
@@ -103,29 +104,31 @@ it('stores only a hash and an encrypted copy, and keeps the token out of the act
         ->and(Activity::query()->get()->pluck('attribute_changes')->toJson())->not->toContain('calendar_feed');
 });
 
-it('creates and disables the link from Moj kalendar', function () {
+it('is set up in the profile, not above the calendar (user request 04.12.2026.)', function () {
     $this->actingAs($this->ana);
 
-    Livewire::test(MyCalendarPage::class)
-        ->callAction('calendarFeed')
+    $this->get('/admin/moj-kalendar')->assertOk()->assertDontSee('Pretplata na mobitelu');
+    $this->get('/admin/profile')->assertOk()->assertSee('Pretplata na kalendar (mobitel)');
+
+    Livewire::test(EditProfile::class)
+        ->assertDontSee('Isključi pretplatu')
+        ->callAction(TestAction::make('regenerateCalendarFeed')->schemaComponent(null, 'content'))
         ->assertNotified('Link je napravljen');
 
     $url = $this->ana->fresh()->calendarFeedUrl();
     expect($url)->not->toBeNull();
     $this->get(parse_url($url, PHP_URL_PATH))->assertOk();
 
-    Livewire::test(MyCalendarPage::class)
-        ->mountAction('calendarFeed')
-        ->assertActionDataSet(['url' => $url])
-        ->assertMountedActionModalSee('Tvoj link')
-        ->callMountedAction()
+    Livewire::test(EditProfile::class)
+        ->assertSee($url)
+        ->callAction(TestAction::make('regenerateCalendarFeed')->schemaComponent(null, 'content'))
         ->assertNotified('Napravljen je novi link');
 
     expect($this->ana->fresh()->calendarFeedUrl())->not->toBe($url);
     $this->get(parse_url($url, PHP_URL_PATH))->assertNotFound();
 
-    Livewire::test(MyCalendarPage::class)
-        ->callAction(['calendarFeed', 'disableCalendarFeed'])
+    Livewire::test(EditProfile::class)
+        ->callAction(TestAction::make('disableCalendarFeed')->schemaComponent(null, 'content'))
         ->assertNotified('Pretplata je isključena');
 
     expect($this->ana->fresh()->calendarFeedUrl())->toBeNull();
