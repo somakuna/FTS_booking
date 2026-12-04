@@ -97,6 +97,7 @@ describe('manual booking', function () {
         // Tuesday: no schedule, so the slot buttons are hidden
         Livewire::test(BookAppointment::class)
             ->fillForm(bookingForm(['date' => '2027-03-02']))
+            ->assertSee('Nema slobodnih termina') // warning callout, like "Izvan rasporeda"
             ->call('create')
             ->assertNotified('Odaberi slobodni termin');
 

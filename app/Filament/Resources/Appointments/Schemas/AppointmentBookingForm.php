@@ -36,7 +36,6 @@ use Filament\Schemas\Components\Callout;
 use Filament\Schemas\Components\Component;
 use Filament\Schemas\Components\Grid;
 use Filament\Schemas\Components\Section;
-use Filament\Schemas\Components\Text;
 use Filament\Schemas\Components\Utilities\Get;
 use Filament\Schemas\Components\Utilities\Set;
 use Filament\Support\Exceptions\Halt;
@@ -110,7 +109,9 @@ class AppointmentBookingForm
                     ->inline()
                     ->required(fn (Get $get) => ! $get('manual_time'))
                     ->visible(fn (Get $get) => ! $get('manual_time') && self::slotOptions($get) !== []),
-                Text::make('Za odabrani dan nema slobodnih termina. Odaberi drugi dan ili uključi "Ručno vrijeme".')
+                Callout::make('Nema slobodnih termina')
+                    ->warning()
+                    ->description('Za odabrani dan nema slobodnih termina. Odaberi drugi dan ili uključi "Ručno vrijeme".')
                     ->visible(fn (Get $get) => ! $get('manual_time') && self::isComplete($get) && self::slotOptions($get) === []),
                 Callout::make('Izvan rasporeda')
                     ->warning()
