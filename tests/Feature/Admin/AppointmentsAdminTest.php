@@ -93,6 +93,16 @@ describe('manual booking', function () {
         expect(Appointment::count())->toBe(1);
     });
 
+    it('asks for a slot instead of failing on a day without free slots (bug 04.12.2026.)', function () {
+        // Tuesday: no schedule, so the slot buttons are hidden
+        Livewire::test(BookAppointment::class)
+            ->fillForm(bookingForm(['date' => '2027-03-02']))
+            ->call('create')
+            ->assertNotified('Odaberi slobodni termin');
+
+        expect(Appointment::count())->toBe(0);
+    });
+
     it('requires the checkbox for a manual time outside the schedule', function () {
         $form = bookingForm(['manual_time' => true, 'time' => '14:00']);
 

@@ -160,6 +160,19 @@ class AppointmentBookingForm
     public static function save(array $data, ?User $by): Appointment
     {
         $manual = (bool) ($data['manual_time'] ?? false);
+
+        // A day without free slots hides the slot buttons, and Filament does
+        // not validate hidden fields: the slot is then missing.
+        if (! $manual && blank($data['slot'] ?? null)) {
+            Notification::make()
+                ->danger()
+                ->title('Odaberi slobodni termin')
+                ->body('Za odabrani dan nema slobodnih termina. Odaberi drugi dan ili uključi "Ručno vrijeme".')
+                ->send();
+
+            throw new Halt;
+        }
+
         $time = $manual ? substr((string) $data['time'], 0, 5) : (string) $data['slot'];
         $start = LocalDateTime::combine($data['date'], $time);
 
