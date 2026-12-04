@@ -6,6 +6,7 @@ use App\Enums\AppointmentStatus;
 use App\Filament\Actions\AppointmentActions;
 use App\Filament\Resources\Appointments\AppointmentResource;
 use App\Filament\Resources\Appointments\Tables\AppointmentsTable;
+use App\Filament\Support\LocationBadge;
 use App\Filament\Support\Tags;
 use App\Models\Appointment;
 use App\Models\Tag;
@@ -77,7 +78,7 @@ class Agenda extends Page implements HasTable
                     ->label('Pacijent')
                     ->description(fn (Appointment $record) => $record->patient?->phone),
                 TextColumn::make('service.name')->label('Usluga'),
-                TextColumn::make('location.name')->label('Lokacija'),
+                TextColumn::make('location.name')->label('Lokacija')->badge()->color(fn (Appointment $record) => LocationBadge::color($record->location)),
                 TextColumn::make('user.name')->label('Djelatnik'),
                 TextColumn::make('status')->label('Status')->badge(),
                 Tags::column(Tag::TYPE_APPOINTMENT),

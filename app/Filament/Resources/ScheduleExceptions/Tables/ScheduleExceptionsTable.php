@@ -4,6 +4,7 @@ namespace App\Filament\Resources\ScheduleExceptions\Tables;
 
 use App\Enums\ExceptionSource;
 use App\Enums\ExceptionType;
+use App\Filament\Support\LocationBadge;
 use App\Models\ScheduleException;
 use Filament\Actions\BulkActionGroup;
 use Filament\Actions\DeleteAction;
@@ -51,6 +52,8 @@ class ScheduleExceptionsTable
                     ->placeholder('Svi'),
                 TextColumn::make('location.name')
                     ->label('Lokacija')
+                    ->badge()
+                    ->color(fn (ScheduleException $record) => LocationBadge::color($record->location))
                     ->placeholder('Sve'),
                 TextColumn::make('source')
                     ->label('Izvor')

@@ -1,15 +1,21 @@
 <?php
 
 use App\Enums\AppointmentStatus;
+use App\Filament\Pages\Agenda;
+use App\Filament\Resources\Appointments\Pages\ListAppointments;
+use App\Filament\Resources\WorkSchedules\Pages\ListWorkSchedules;
+use App\Filament\Support\LocationBadge;
 use App\Filament\Widgets\AppointmentsCalendar;
 use App\Filament\Widgets\MyCalendar;
 use App\Models\Appointment;
 use App\Models\Location;
 use App\Models\Patient;
+use App\Models\ScheduleException;
 use App\Models\Service;
 use App\Models\User;
 use App\Models\WorkSchedule;
 use Carbon\CarbonImmutable;
+use Filament\Support\Colors\Color;
 use Livewire\Livewire;
 
 beforeEach(function () {
@@ -41,13 +47,19 @@ function fetchDay(string $date): array
     return ['startStr' => "{$date}T00:00:00", 'endStr' => CarbonImmutable::parse($date)->addDay()->format('Y-m-d').'T00:00:00', 'tzOffset' => 60];
 }
 
+/** Appointments only, without the grey working-hours background. */
+function appointmentEvents(array $events): array
+{
+    return array_values(array_filter($events, fn (array $e) => ($e['display'] ?? null) !== 'background'));
+}
+
 it('opens both calendar pages', function () {
     $this->get('/admin/kalendar')->assertOk();
     $this->get('/admin/moj-kalendar')->assertOk();
 });
 
 it('shows appointments in Zagreb time in the column of the user', function () {
-    $events = Livewire::test(AppointmentsCalendar::class)->instance()->getEventsJs(fetchDay('2027-03-01'));
+    $events = appointmentEvents(Livewire::test(AppointmentsCalendar::class)->instance()->getEventsJs(fetchDay('2027-03-01')));
 
     expect($events)->toHaveCount(1)
         ->and($events[0]['title'])->toBe('Horvat M. · '.$this->service->name)
@@ -56,11 +68,11 @@ it('shows appointments in Zagreb time in the column of the user', function () {
         ->and($events[0]['backgroundColor'])->toBe('#dc2626')
         ->and($events[0]['extendedProps']['url'])->toEndWith("/admin/termini/{$this->appointment->id}");
 
-    expect(Livewire::test(AppointmentsCalendar::class)->instance()->getEventsJs(fetchDay('2027-03-02')))->toBe([]);
+    expect(appointmentEvents(Livewire::test(AppointmentsCalendar::class)->instance()->getEventsJs(fetchDay('2027-03-02'))))->toBe([]);
 });
 
 it('marks the status in the corner (CSS class) and shows a legend', function () {
-    $event = Livewire::test(AppointmentsCalendar::class)->instance()->getEventsJs(fetchDay('2027-03-01'))[0];
+    $event = appointmentEvents(Livewire::test(AppointmentsCalendar::class)->instance()->getEventsJs(fetchDay('2027-03-01')))[0];
 
     expect($event['classNames'])->toBe('fts-status fts-status-booked');
 
@@ -73,7 +85,7 @@ it('marks the status in the corner (CSS class) and shows a legend', function () 
 
 it('opens an appointment on click (event click enabled, url in the same tab)', function () {
     $calendar = Livewire::test(AppointmentsCalendar::class)->instance();
-    $event = $calendar->getEventsJs(fetchDay('2027-03-01'))[0];
+    $event = appointmentEvents($calendar->getEventsJs(fetchDay('2027-03-01')))[0];
 
     expect($calendar->isEventClickEnabled())->toBeTrue()
         ->and(Livewire::test(MyCalendar::class)->instance()->isEventClickEnabled())->toBeTrue()
@@ -84,10 +96,10 @@ it('hides cancelled appointments unless filtered for and locks them against drag
     $this->appointment->transitionTo(AppointmentStatus::Cancelled);
 
     $calendar = Livewire::test(AppointmentsCalendar::class);
-    expect($calendar->instance()->getEventsJs(fetchDay('2027-03-01')))->toBe([]);
+    expect(appointmentEvents($calendar->instance()->getEventsJs(fetchDay('2027-03-01'))))->toBe([]);
 
     $calendar->callAction('filters', data: ['statuses' => [AppointmentStatus::Cancelled->value], 'color_by' => 'service']);
-    $events = $calendar->instance()->getEventsJs(fetchDay('2027-03-01'));
+    $events = appointmentEvents($calendar->instance()->getEventsJs(fetchDay('2027-03-01')));
 
     expect($events)->toHaveCount(1)
         ->and($events[0]['startEditable'])->toBeFalse()
@@ -119,7 +131,7 @@ it('opens a new appointment when an empty spot is clicked', function () {
 
 it('moves an appointment by drag and drop after confirmation', function () {
     $calendar = Livewire::test(AppointmentsCalendar::class);
-    $event = $calendar->instance()->getEventsJs(fetchDay('2027-03-01'))[0];
+    $event = appointmentEvents($calendar->instance()->getEventsJs(fetchDay('2027-03-01')))[0];
 
     // dropped on the 10:00 slot of Ivo's column, in a UTC+1 browser
     $dropped = [...$event, 'start' => '2027-03-01T09:00:00.000Z', 'end' => '2027-03-01T09:30:00.000Z'];
@@ -149,12 +161,86 @@ it('shows only my appointments in Moj kalendar', function () {
     Appointment::factory()->at('2027-03-01 10:00', $this->service)->create(['user_id' => $this->admin->id, 'location_id' => $this->location->id]);
 
     $calendar = Livewire::test(MyCalendar::class);
-    $events = $calendar->instance()->getEventsJs(fetchDay('2027-03-01'));
+    $events = appointmentEvents($calendar->instance()->getEventsJs(fetchDay('2027-03-01')));
 
     expect($events)->toHaveCount(1)
         ->and($events[0]['start'])->toBe('2027-03-01T10:00:00+01:00');
 
     // a staff filter cannot widen it
     $calendar->set('filters', ['user_ids' => [$this->ana->id]]);
-    expect($calendar->instance()->getEventsJs(fetchDay('2027-03-01')))->toHaveCount(1);
+    expect(appointmentEvents($calendar->instance()->getEventsJs(fetchDay('2027-03-01'))))->toHaveCount(1);
+});
+
+describe('locations and working hours (user request 04.12.2026.)', function () {
+    beforeEach(function () {
+        $this->west = Location::factory()->create(['name' => 'Zapad', 'color' => '#7c3aed']);
+        $this->service->locations()->attach($this->west);
+        // Ana: Centar in the morning (beforeEach), Zapad in the afternoon
+        WorkSchedule::factory()->create(['user_id' => $this->ana->id, 'location_id' => $this->west->id, 'starts_at' => '14:00', 'ends_at' => '18:00']);
+        Appointment::factory()->at('2027-03-01 15:00', $this->service)->create(['user_id' => $this->ana->id, 'location_id' => $this->west->id]);
+    });
+
+    it('names the location and marks it with a stripe in its colour', function () {
+        $events = appointmentEvents(Livewire::test(AppointmentsCalendar::class)->instance()->getEventsJs(fetchDay('2027-03-01')));
+        $afternoon = collect($events)->firstWhere('start', '2027-03-01T15:00:00+01:00');
+
+        expect($afternoon['title'])->toEndWith(' · Zapad')
+            ->and($afternoon['backgroundColor'])->toBe('#dc2626') // still Ana's colour
+            ->and($afternoon['styles'])->toContain('box-shadow: inset 5px 0 0 #7c3aed');
+    });
+
+    it('colours by location in Moj kalendar, without the stripe', function () {
+        $this->actingAs($this->ana);
+        $events = appointmentEvents(Livewire::test(MyCalendar::class)->instance()->getEventsJs(fetchDay('2027-03-01')));
+        $afternoon = collect($events)->firstWhere('start', '2027-03-01T15:00:00+01:00');
+
+        expect($afternoon['backgroundColor'])->toBe('#7c3aed')
+            ->and($afternoon['styles'])->not->toContain('box-shadow');
+    });
+
+    it('shows working hours per location as a grey background, appointments not cut out', function () {
+        $this->actingAs($this->ana);
+        $background = collect(Livewire::test(MyCalendar::class)->instance()->getEventsJs(fetchDay('2027-03-01')))
+            ->where('display', 'background')->values();
+
+        expect($background->map(fn ($e) => [substr($e['start'], 11, 5), substr($e['end'], 11, 5), $e['title']])->all())->toBe([
+            ['08:00', '12:00', 'Radno vrijeme · '.$this->location->name],
+            ['14:00', '18:00', 'Radno vrijeme · Zapad'],
+        ])
+            ->and($background[0]['backgroundColor'])->toBe(AppointmentsCalendar::WORKING_HOURS_COLOR)
+            ->and($background[1]['styles'])->toContain('#7c3aed');
+    });
+
+    it('leaves holidays and the month view without working hours', function () {
+        $this->actingAs($this->ana);
+        ScheduleException::factory()->holiday()->create(['date_from' => '2027-03-01', 'date_until' => '2027-03-01']);
+        $calendar = Livewire::test(MyCalendar::class)->instance();
+        $month = ['startStr' => '2027-02-22T00:00:00', 'endStr' => '2027-04-05T00:00:00', 'tzOffset' => 60];
+
+        expect(collect($calendar->getEventsJs(fetchDay('2027-03-01')))->where('display', 'background'))->toBeEmpty()
+            ->and(collect($calendar->getEventsJs($month))->where('display', 'background'))->toBeEmpty();
+    });
+
+    it('lists the location colours and the working hours in the legend', function () {
+        $this->get('/admin/moj-kalendar')->assertSee('Radno vrijeme')->assertSee('Zapad')->assertSee('#7c3aed', false);
+    });
+});
+
+it('shows the location as a badge in its colour in the lists (user request 04.12.2026.)', function () {
+    $this->location->update(['color' => '#7c3aed']);
+    $palette = LocationBadge::color($this->location->fresh());
+
+    expect($palette)->toBe(Color::hex('#7c3aed'))
+        ->and(LocationBadge::color(new Location(['color' => 'red; x'])))->toBe('gray')
+        ->and(LocationBadge::color(null))->toBe('gray');
+
+    $column = fn (string $component, string $name = 'location.name') => Livewire::test($component)->instance()
+        ->getTable()->getColumn($name)->record($this->appointment->fresh(['location']));
+
+    expect($column(ListAppointments::class)->getColor('x'))->toBe($palette)
+        ->and($column(Agenda::class)->getColor('x'))->toBe($palette);
+
+    $schedule = Livewire::test(ListWorkSchedules::class)->instance()
+        ->getTable()->getColumn('location.name')->record(WorkSchedule::query()->with('location')->first());
+    expect($schedule->getColor('x'))->toBe($palette);
 });

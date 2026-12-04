@@ -4,6 +4,7 @@ namespace App\Filament\Resources\WorkSchedules\Tables;
 
 use App\Enums\Weekday;
 use App\Filament\Resources\WorkSchedules\WorkScheduleResource;
+use App\Filament\Support\LocationBadge;
 use App\Models\User;
 use App\Models\WorkSchedule;
 use Filament\Actions\Action;
@@ -43,7 +44,7 @@ class WorkSchedulesTable
                 TextColumn::make('location.name')
                     ->label('Lokacija')
                     ->badge()
-                    ->color('gray'),
+                    ->color(fn (WorkSchedule $record) => LocationBadge::color($record->location)),
                 TextColumn::make('valid_from')
                     ->label('Vrijedi od')
                     ->date()

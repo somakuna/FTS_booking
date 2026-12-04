@@ -40,6 +40,17 @@
     box-shadow: 0 0 0 1px rgb(0 0 0 / 0.12);
 }
 
+/* Working hours: grey background events (AppointmentsCalendar::workingHourEvents). */
+.ec-bg-event.fts-working-hours { opacity: 1; }
+
+.fts-working-hours-legend {
+    display: inline-block;
+    width: 1.5rem;
+    height: 0.75rem;
+    border-radius: 0.125rem;
+    background: rgb(156 163 175 / 0.25);
+}
+
 /*
  * Compact sidebar on desktop so the whole menu fits without scrolling
  * (user request 03.12.2026.). Mobile keeps Filament's larger touch targets.

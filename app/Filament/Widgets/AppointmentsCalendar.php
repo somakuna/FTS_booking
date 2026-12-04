@@ -10,6 +10,7 @@ use App\Models\Location;
 use App\Models\Service;
 use App\Models\Tag;
 use App\Models\User;
+use App\Services\Availability\AvailabilityService;
 use App\Support\AppointmentFilters;
 use Carbon\CarbonImmutable;
 use Filament\Actions\Action;
@@ -55,8 +56,18 @@ class AppointmentsCalendar extends CalendarWidget
     /** @var array<string, mixed> AppointmentFilters keys (without dates). */
     public array $filters = [];
 
-    /** user | service */
+    /** user | service | location */
     public string $colorBy = 'user';
+
+    /**
+     * Neutral background for working hours (day/week views). Transparency is
+     * in the colour, the event itself is opaque (theme.css), so the location
+     * stripe keeps its full colour.
+     */
+    public const WORKING_HOURS_COLOR = 'rgb(156 163 175 / 0.25)';
+
+    /** Memo: more than one location → events name their location. */
+    private ?bool $severalLocations = null;
 
     /**
      * @return array<string, mixed>
@@ -135,7 +146,7 @@ class AppointmentsCalendar extends CalendarWidget
     public function eventsQuery(CarbonImmutable $from, CarbonImmutable $until): Builder
     {
         $query = Appointment::query()
-            ->with(['patient', 'service', 'user'])
+            ->with(['patient', 'service', 'user', 'location'])
             ->where('starts_at', '<', $until->utc()->format('Y-m-d H:i:s'))
             ->where('ends_at', '>', $from->utc()->format('Y-m-d H:i:s'))
             ->orderBy('starts_at');
@@ -157,21 +168,72 @@ class AppointmentsCalendar extends CalendarWidget
     protected function getEvents(FetchInfo $info): Collection
     {
         return $this->eventsQuery($info->start, $info->end)->get()
-            ->map(fn (Appointment $a) => $this->toEvent($a));
+            ->map(fn (Appointment $a) => $this->toEvent($a))
+            ->concat($this->workingHourEvents($info));
+    }
+
+    /**
+     * Working hours as a grey background, with a stripe in the location's
+     * colour (user request 04.12.2026.). Only day/week views: in the month
+     * view a background would shade whole days.
+     *
+     * @return Collection<int, CalendarEvent>
+     */
+    protected function workingHourEvents(FetchInfo $info): Collection
+    {
+        $tz = config('booking.timezone');
+        $first = $info->start->setTimezone($tz)->toDateString();
+        $last = $info->end->setTimezone($tz)->subSecond()->toDateString();
+
+        if (CarbonImmutable::parse($first)->diffInDays(CarbonImmutable::parse($last)) > 7) {
+            return collect();
+        }
+
+        $users = $this->staffQuery()->get();
+
+        return collect(app(AvailabilityService::class)->workingHours($users, $first, $last))
+            ->map(fn (array $h) => CalendarEvent::make()
+                ->title('Radno vrijeme · '.$h['location']->name)
+                ->start($h['start'])
+                ->end($h['end'])
+                ->resourceId($h['user_id'])
+                ->displayBackground()
+                ->backgroundColor(self::WORKING_HOURS_COLOR)
+                ->styles(['box-shadow: inset 4px 0 0 '.$this->locationColor($h['location']) => $this->hasSeveralLocations()])
+                ->classNames(['fts-working-hours']));
+    }
+
+    protected function hasSeveralLocations(): bool
+    {
+        return $this->severalLocations ??= Location::query()->count() > 1;
+    }
+
+    protected function locationColor(?Location $location): string
+    {
+        $color = (string) $location?->color;
+
+        return preg_match('/^#[0-9a-fA-F]{6}$/', $color) ? $color : '#059669';
     }
 
     protected function toEvent(Appointment $a): CalendarEvent
     {
         $movable = in_array($a->status, [AppointmentStatus::Booked, AppointmentStatus::PatientConfirmed], true);
         $faded = in_array($a->status, [AppointmentStatus::Cancelled, AppointmentStatus::Expired, AppointmentStatus::NoShow], true);
-        $color = ($this->colorBy === 'service' ? $a->service?->color : $a->user?->color) ?? '#059669';
+        $color = match ($this->colorBy) {
+            'service' => $a->service?->color,
+            'location' => $a->location?->color,
+            default => $a->user?->color,
+        } ?? '#059669';
+        $showLocation = $this->hasSeveralLocations();
         $patient = $a->patient;
         $name = $patient?->isAnonymized() || ! $patient
             ? 'Pacijent'
             : trim($patient->last_name.' '.mb_substr((string) $patient->first_name, 0, 1).'.');
 
         return CalendarEvent::make($a)
-            ->title($name.' · '.$a->service?->name.($a->status === AppointmentStatus::PendingVerification ? ' (čeka potvrdu)' : ''))
+            ->title($name.' · '.$a->service?->name
+                .($showLocation && $a->location ? ' · '.$a->location->name : '')
+                .($a->status === AppointmentStatus::PendingVerification ? ' (čeka potvrdu)' : ''))
             ->start($a->starts_at)
             ->end($a->ends_at)
             ->resourceId($a->user_id)
@@ -183,6 +245,8 @@ class AppointmentsCalendar extends CalendarWidget
                 'opacity: 0.5' => $faded,
                 'text-decoration: line-through' => $a->status === AppointmentStatus::Cancelled,
                 'outline: 2px dashed #f59e0b' => $a->outside_policy,
+                // Location stripe, unless the colour already shows the location.
+                'box-shadow: inset 5px 0 0 '.$this->locationColor($a->location) => $showLocation && $this->colorBy !== 'location',
             ])
             ->classNames(['fts-status', 'fts-status-'.$a->status->value]) // corner mark, CSS in admin theme
             ->extendedProp('status', $a->status->value)
@@ -274,9 +338,9 @@ class AppointmentsCalendar extends CalendarWidget
                 ->options(fn () => Tag::getWithType(Tag::TYPE_APPOINTMENT)->mapWithKeys(fn (Tag $t) => [$t->id => $t->name]))
                 ->tip('Samo termini s barem jednim od odabranih tagova. Primjer: "Hitno".'),
             ToggleButtons::make('color_by')->label('Boja termina')->inline()
-                ->options(['user' => 'Djelatnik', 'service' => 'Usluga'])
-                ->default('user')
-                ->tip('Bojaj termine po boji djelatnika ili usluge (boje se postavljaju u Postavkama).'),
+                ->options(['user' => 'Djelatnik', 'service' => 'Usluga', 'location' => 'Lokacija'])
+                ->default($this->colorBy)
+                ->tip('Bojaj termine po boji djelatnika, usluge ili lokacije (boje se postavljaju u Postavkama). Primjer: "Lokacija" kad radiš na dvije lokacije.'),
         ];
     }
 }

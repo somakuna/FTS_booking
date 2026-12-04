@@ -230,6 +230,59 @@ final class AvailabilityService
     }
 
     /**
+     * Working hours per user and location (schedule + extra hours − closures,
+     * appointments NOT subtracted), for the calendar background. 3 queries.
+     *
+     * @param  Collection<int, User>  $users
+     * @return list<array{user_id: int, location: Location, start: CarbonImmutable, end: CarbonImmutable}>
+     */
+    public function workingHours(Collection $users, string $firstDate, string $lastDate): array
+    {
+        if ($users->isEmpty() || $lastDate < $firstDate) {
+            return [];
+        }
+
+        $tz = $this->tz();
+        $ids = $users->pluck('id')->all();
+        $schedules = WorkSchedule::query()->whereIn('user_id', $ids)->get();
+        $exceptions = ScheduleException::query()
+            ->where('date_from', '<=', $lastDate)
+            ->where('date_until', '>=', $firstDate)
+            ->where(fn ($q) => $q->whereNull('user_id')->orWhereIn('user_id', $ids))
+            ->get();
+        $locations = Location::query()
+            ->whereKey($schedules->pluck('location_id')->merge($exceptions->where('type', ExceptionType::ExtraOpen)->pluck('location_id'))->unique()->all())
+            ->get();
+        $noTrace = static function (string $line): void {};
+        $hours = [];
+
+        foreach ($users as $user) {
+            foreach ($locations as $location) {
+                // extra_open always has user and location; closed may be null = all.
+                $context = [
+                    'location' => $location,
+                    'schedules' => $schedules->filter(fn (WorkSchedule $s) => (int) $s->user_id === $user->id && (int) $s->location_id === $location->id),
+                    'exceptions' => $exceptions->filter(fn (ScheduleException $e) => ($e->user_id === null || (int) $e->user_id === $user->id)
+                        && ($e->location_id === null || (int) $e->location_id === $location->id)),
+                    'busy' => new EloquentCollection,
+                ];
+
+                if ($context['schedules']->isEmpty() && $context['exceptions']->where('type', ExceptionType::ExtraOpen)->isEmpty()) {
+                    continue;
+                }
+
+                foreach ($this->dates($firstDate, $lastDate) as $date) {
+                    foreach ($this->freeIntervalsFromContext($context, $date, $noTrace, $user)->toCarbon($tz) as [$start, $end]) {
+                        $hours[] = ['user_id' => $user->id, 'location' => $location, 'start' => $start, 'end' => $end];
+                    }
+                }
+            }
+        }
+
+        return $hours;
+    }
+
+    /**
      * Users who may get this service at this location.
      *
      * @param  Closure(string): void  $trace

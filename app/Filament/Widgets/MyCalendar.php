@@ -14,6 +14,9 @@ class MyCalendar extends AppointmentsCalendar
 {
     protected CalendarViewType $calendarView = CalendarViewType::TimeGridWeek;
 
+    /** Own colour is the same everywhere; the location says more here. */
+    public string $colorBy = 'location';
+
     protected function viewButtons(): string
     {
         return 'timeGridDay,timeGridWeek,dayGridMonth';

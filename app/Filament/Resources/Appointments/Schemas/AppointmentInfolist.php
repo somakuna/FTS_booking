@@ -5,6 +5,7 @@ namespace App\Filament\Resources\Appointments\Schemas;
 use App\Enums\AppointmentStatus;
 use App\Filament\Resources\Appointments\AppointmentResource;
 use App\Filament\Resources\Patients\PatientResource;
+use App\Filament\Support\LocationBadge;
 use App\Filament\Support\Tags;
 use App\Models\Appointment;
 use App\Models\Tag;
@@ -28,7 +29,7 @@ class AppointmentInfolist
                     TextEntry::make('starts_at')->label('Početak')->dateTime('l, d.m.Y. H:i'),
                     TextEntry::make('ends_at')->label('Kraj')->dateTime('H:i'),
                     TextEntry::make('service.name')->label('Usluga'),
-                    TextEntry::make('location.name')->label('Lokacija'),
+                    TextEntry::make('location.name')->label('Lokacija')->badge()->color(fn (Appointment $record) => LocationBadge::color($record->location)),
                     TextEntry::make('user.name')->label('Djelatnik'),
                     TextEntry::make('status')->label('Status')->badge(),
                     TextEntry::make('source')->label('Izvor'),

@@ -5,6 +5,7 @@ namespace App\Filament\Widgets;
 use App\Enums\AppointmentStatus;
 use App\Filament\Actions\AppointmentActions;
 use App\Filament\Resources\Appointments\AppointmentResource;
+use App\Filament\Support\LocationBadge;
 use App\Models\Appointment;
 use Carbon\CarbonImmutable;
 use Filament\Tables\Columns\TextColumn;
@@ -40,7 +41,7 @@ class MyTodayAppointments extends TableWidget
                     ->label('Pacijent')
                     ->description(fn (Appointment $record) => $record->patient?->phone),
                 TextColumn::make('service.name')->label('Usluga'),
-                TextColumn::make('location.name')->label('Lokacija'),
+                TextColumn::make('location.name')->label('Lokacija')->badge()->color(fn (Appointment $record) => LocationBadge::color($record->location)),
                 TextColumn::make('status')->label('Status')->badge(),
             ])
             ->recordUrl(fn (Appointment $record) => AppointmentResource::getUrl('view', ['record' => $record]))

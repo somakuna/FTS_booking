@@ -5,6 +5,7 @@ namespace App\Filament\Resources\Appointments\Tables;
 use App\Enums\AppointmentSource;
 use App\Enums\AppointmentStatus;
 use App\Filament\Actions\AppointmentActions;
+use App\Filament\Support\LocationBadge;
 use App\Filament\Support\Tags;
 use App\Models\Appointment;
 use App\Models\Tag;
@@ -71,6 +72,8 @@ class AppointmentsTable
                 ->sortable(),
             TextColumn::make('location.name')
                 ->label('Lokacija')
+                ->badge()
+                ->color(fn (Appointment $record) => LocationBadge::color($record->location))
                 ->toggleable(),
             TextColumn::make('user.name')
                 ->label('Djelatnik')
