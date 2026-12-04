@@ -5,6 +5,7 @@ namespace App\Models;
 use App\Models\Concerns\BumpsAvailabilityVersion;
 use App\Models\Concerns\HasOnlineBookingSwitch;
 use App\Models\Concerns\LogsChanges;
+use App\Support\Token;
 use Database\Factories\UserFactory;
 use Filament\Auth\MultiFactor\App\Contracts\HasAppAuthentication;
 use Filament\Auth\MultiFactor\App\Contracts\HasAppAuthenticationRecovery;
@@ -30,7 +31,7 @@ use SensitiveParameter;
     'notify_cancellation',
     'notify_daily_agenda',
 ])]
-#[Hidden(['password', 'remember_token', 'app_authentication_secret', 'app_authentication_recovery_codes'])]
+#[Hidden(['password', 'remember_token', 'app_authentication_secret', 'app_authentication_recovery_codes', 'calendar_feed_token_hash', 'calendar_feed_token_encrypted'])]
 class User extends Authenticatable implements FilamentUser, HasAppAuthentication, HasAppAuthenticationRecovery
 {
     /** @use HasFactory<UserFactory> */
@@ -49,7 +50,7 @@ class User extends Authenticatable implements FilamentUser, HasAppAuthentication
     protected array $activityRedacted = ['password', 'app_authentication_secret', 'app_authentication_recovery_codes'];
 
     /** @var array<int, string> */
-    protected array $activityIgnored = ['remember_token'];
+    protected array $activityIgnored = ['remember_token', 'calendar_feed_token_hash', 'calendar_feed_token_encrypted'];
 
     /**
      * Get the attributes that should be cast.
@@ -67,7 +68,41 @@ class User extends Authenticatable implements FilamentUser, HasAppAuthentication
             'notify_daily_agenda' => 'boolean',
             'app_authentication_secret' => 'encrypted',
             'app_authentication_recovery_codes' => 'encrypted:array',
+            'calendar_feed_token_encrypted' => 'encrypted',
         ];
+    }
+
+    /**
+     * New secret link for the calendar subscription; the old one stops
+     * working at once (docs/06-admin.md → Pretplata na kalendar).
+     */
+    public function regenerateCalendarFeed(): string
+    {
+        [$plain, $hash] = Token::generate();
+
+        $this->forceFill(['calendar_feed_token_hash' => $hash, 'calendar_feed_token_encrypted' => $plain])->save();
+
+        return $plain;
+    }
+
+    public function disableCalendarFeed(): void
+    {
+        $this->forceFill(['calendar_feed_token_hash' => null, 'calendar_feed_token_encrypted' => null])->save();
+    }
+
+    public function calendarFeedUrl(): ?string
+    {
+        return $this->calendar_feed_token_encrypted
+            ? route('calendar.feed', ['token' => $this->calendar_feed_token_encrypted])
+            : null;
+    }
+
+    public static function findByCalendarFeedToken(string $plain): ?self
+    {
+        return static::query()
+            ->where('calendar_feed_token_hash', Token::hash($plain))
+            ->where('is_active', true)
+            ->first();
     }
 
     /**

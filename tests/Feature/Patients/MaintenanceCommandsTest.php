@@ -111,7 +111,7 @@ describe('app:reencrypt', function () {
             Appointment::class => ['custom_fields', 'manage_token_encrypted'],
             Comment::class => ['body'],
             MailLog::class => ['recipient_email'],
-            User::class => ['app_authentication_secret', 'app_authentication_recovery_codes'],
+            User::class => ['app_authentication_secret', 'app_authentication_recovery_codes', 'calendar_feed_token_encrypted'],
         ]);
     });
 

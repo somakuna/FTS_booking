@@ -45,19 +45,19 @@ final class IcsCalendar
         return implode("\r\n", array_map(self::fold(...), $lines))."\r\n";
     }
 
-    private static function utc(CarbonImmutable $time): string
+    public static function utc(CarbonImmutable $time): string
     {
         return $time->utc()->format('Ymd\THis\Z');
     }
 
     /** RFC 5545 text escaping. */
-    private static function text(string $value): string
+    public static function text(string $value): string
     {
         return str_replace(['\\', ';', ',', "\r\n", "\n"], ['\\\\', '\;', '\,', '\n', '\n'], $value);
     }
 
     /** Lines longer than 75 octets are folded. */
-    private static function fold(string $line): string
+    public static function fold(string $line): string
     {
         if (strlen($line) <= 75) {
             return $line;

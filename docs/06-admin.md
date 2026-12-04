@@ -71,3 +71,11 @@ Filament slaže natpise iz naziva modela u nominativu ("Dodaj :label"). Zato:
 - "Dodaj …" (gumb, naslov prozora i stranice) koristi akuzativ iz `App\Support\CroatianNoun` ("Dodaj lokaciju", "Dodaj korisnika"); prazna tablica genitiv množine ("Nema lokacija").
 - Natpisi s imenom zapisa imaju dvotočku jer se imena ne dekliniraju: "Uredi: Centar", "Obriši: Centar", "Pregled: …" (`lang/vendor/filament-*`).
 - Novi resource ili relation manager mora upisati svoj `modelLabel` i `pluralModelLabel` u `CroatianNoun` (test `CroatianCasesTest` to provjerava).
+
+## Pretplata na kalendar (mobitel)
+Odluka korisnika 04.12.2026.: ICS pretplata (ne Google API ni CalDAV).
+- "Moj kalendar" → **Pretplata na mobitelu**: napravi tajni link `/kalendar/{token}.ics` (64 hex znaka), prikaže ga s uputama za Google, iPhone i Outlook; "Napravi novi link" poništava stari, "Isključi pretplatu" ga briše.
+- Token: `User::regenerateCalendarFeed()`; u bazi SHA-256 (provjera) i šifrirana kopija (prikaz). Ne ide u activity log ni u `toArray()`.
+- Sadržaj (`App\Services\Calendar\StaffCalendarFeed`): samo vlastiti termini, 30 dana unatrag do 90 unaprijed, bez otkazanih i isteklih. **Bez podataka o pacijentu** (Google/Apple dohvaćaju link sa svojih servera): naslov "Usluga · Lokacija", adresa lokacije, status i link na termin u adminu. "Čeka potvrdu" je `STATUS:TENTATIVE`.
+- Ruta bez sesije, kolačića i CSRF-a, `throttle:60,1`, `Cache-Control: no-store`, `X-Robots-Tag: noindex`. Nepoznat, zamijenjen ili isključen token i neaktivan korisnik: 404.
+- Osvježavanje određuje aplikacija na mobitelu: Apple i Outlook češće, **Google svakih 8–24 h**. Lokalno se ne može spojiti (Google ne vidi `localhost`): radi tek na produkciji.

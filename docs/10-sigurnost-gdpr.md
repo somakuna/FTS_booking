@@ -22,6 +22,8 @@ Dolazak u farmakoterapijsko savjetovalište je zdravstveni podatak (posebna kate
 - CSP: skripte samo s vlastite domene i Turnstilea; `'unsafe-inline'`/`'unsafe-eval'` su potrebni jer Livewire/Alpine izvršavaju izraze. Zabranjeno: uokvirivanje s drugih domena, `object`, strani `form-action` i `<base>`. Dok radi Vite dev server, CSP se ne šalje. Novi vanjski servis (npr. karta, analitika) traži izmjenu `SecurityHeaders::policy()`.
 - Login: Filament ograničava na 5 pokušaja u minuti; lozinke `Password::min(12)->uncompromised()` (`AppServiceProvider`); MFA (aplikacija za autentikaciju) uključuje svaki korisnik u profilu.
 
+- Pretplata na kalendar (`/kalendar/{token}.ics`, `06-admin.md`): tajni token po djelatniku (u bazi hash), bez podataka o pacijentu jer link dohvaćaju Google/Apple serveri; može se poništiti u "Moj kalendar".
+
 ## Ključevi
 `APP_KEY` i `CIPHERSWEET_KEY` — gubitak znači trajni gubitak šifriranih podataka. Postupak: `odrzavanje/04-backup-i-kljucevi.md`.
 
