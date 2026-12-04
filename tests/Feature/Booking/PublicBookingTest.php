@@ -19,6 +19,7 @@ use App\Models\WorkSchedule;
 use App\Settings\BookingSettings;
 use App\Support\Token;
 use Carbon\CarbonImmutable;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\RateLimiter;
 use Livewire\Livewire;
@@ -165,6 +166,26 @@ describe('wizard', function () {
             ->and($patient->privacy_consent_at)->not->toBeNull();
 
         Event::assertDispatched(AppointmentCreated::class, fn ($e) => $e->verificationToken !== null && ! $e->notifyPatient);
+    });
+
+    it('books without needless queries (user request 04.12.2026.)', function () {
+        $wizard = wizardAtDetails()
+            ->set('person', person())
+            ->set('consent', true)
+            ->set('turnstile', Turnstile::dummy());
+
+        DB::flushQueryLog();
+        DB::enableQueryLog();
+        $wizard->call('submit')->assertSet('step', 6);
+        $queries = array_column(DB::getQueryLog(), 'query');
+        DB::disableQueryLog();
+
+        // No column lookup ($guarded), no re-read after insert, no reload
+        // of relations already in memory for the mails.
+        expect(implode("\n", $queries))->not->toContain('pragma_table_xinfo')
+            ->and(array_filter($queries, fn ($q) => preg_match('/^select \* from "(patients|appointments)" where "id" = \?/', $q)))->toBeEmpty()
+            ->and(array_filter($queries, fn ($q) => preg_match('/from "(patients|services|locations|users)" where "\w+"\."id" in/', $q)))->toBeEmpty()
+            ->and(count($queries))->toBeLessThanOrEqual(35);
     });
 
     it('asks for the date of birth with the browser date picker (user request 03.12.2026.)', function () {

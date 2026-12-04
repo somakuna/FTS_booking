@@ -136,4 +136,4 @@ Grupe `booking` i `clinic`; zadane vrijednosti u `database/settings/` (pokreće 
 
 ## activity_log
 `spatie/laravel-activitylog` na: Appointment, Patient, WorkSchedule, ScheduleException, Service, Location, User, EmailTemplate, settings. Za Patient i šifrirana polja bilježi se **samo naziv polja**, nikad vrijednost.
-Implementacija: trait `App\Models\Concerns\LogsChanges` (samo promijenjena polja, u koloni `attribute_changes`). Polja iz `$activityRedacted` bilježe se s vrijednošću `[redacted]`, a polja iz `$activityIgnored` se ne bilježe uopće. Za User su redacted `password` i MFA polja, a ignored `remember_token`.
+Implementacija: trait `App\Models\Concerns\LogsChanges` (samo promijenjena polja, u koloni `attribute_changes`). Polja iz `$activityRedacted` bilježe se s vrijednošću `[redacted]`, a polja iz `$activityIgnored` se ne bilježe uopće. Za User su redacted `password` i MFA polja, a ignored `remember_token`. Kod `created` model se ne čita ponovno iz baze (paket inače radi `fresh()`); kod izmjena se čita, zbog šifriranih polja.

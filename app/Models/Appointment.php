@@ -46,7 +46,22 @@ class Appointment extends Model
     /** @use HasFactory<AppointmentFactory> */
     use BumpsAvailabilityVersion, HasFactory, HasTags, LogsChanges, SoftDeletes;
 
-    protected $guarded = ['id'];
+    /**
+     * Explicit list instead of $guarded: with $guarded Laravel reads the
+     * table's columns from the database on the first fill() of a request.
+     *
+     * @var list<string>
+     */
+    protected $fillable = [
+        'patient_id', 'user_id', 'location_id', 'service_id',
+        'starts_at', 'ends_at', 'blocked_from', 'blocked_until',
+        'status', 'source', 'created_by', 'custom_fields', 'outside_policy',
+        'verification_token_hash', 'verification_expires_at',
+        'manage_token_hash', 'manage_token_encrypted',
+        'verified_at', 'patient_confirmed_at', 'arrived_at', 'completed_at',
+        'cancelled_at', 'cancelled_by', 'cancellation_reason', 'followup_of_id',
+        'created_at', 'updated_at', 'deleted_at',
+    ];
 
     /** Set only inside transitionTo() / resetStatusAfterMove(). */
     private bool $statusChangeAllowed = false;

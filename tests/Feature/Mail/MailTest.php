@@ -335,6 +335,7 @@ describe('booking:send-reminders', function () {
 
         $this->travelTo(CarbonImmutable::parse('2027-02-28 10:00', 'Europe/Zagreb'));
         $this->artisan('booking:send-reminders')->expectsOutput('Podsjetnika: 2');
+        expect(MailLog::query()->where('event', MailEvent::Reminder->value)->count())->toBe(2);
     });
 
     it('skips cancelled appointments and ones booked after the reminder time', function () {

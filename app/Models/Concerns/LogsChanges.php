@@ -19,6 +19,7 @@ trait LogsChanges
 {
     use LogsActivity {
         buildChanges as protected buildActivityChanges;
+        resolveModelForLogging as protected resolveActivityModelForLogging;
     }
 
     public const REDACTED = '[redacted]';
@@ -48,6 +49,17 @@ trait LogsChanges
     public function activityIgnoredAttributes(): array
     {
         return property_exists($this, 'activityIgnored') ? $this->activityIgnored : [];
+    }
+
+    /**
+     * The package re-reads the row (fresh()) after every save. On "created"
+     * there is nothing to compare, so the model as saved is enough (one query
+     * less per insert). Updates keep fresh(): encrypted attributes would
+     * otherwise all look changed.
+     */
+    protected function resolveModelForLogging(string $processingEvent): static
+    {
+        return $processingEvent === 'created' ? $this : $this->resolveActivityModelForLogging($processingEvent);
     }
 
     protected function buildChanges(string $processingEvent): array

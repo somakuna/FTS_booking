@@ -113,6 +113,14 @@ final class CreateAppointment
                 // Plain update: saving the model would re-encrypt and re-hash all PII.
                 Patient::query()->whereKey($patient->id)->update(['last_activity_at' => $now->utc()->format('Y-m-d H:i:s')]);
 
+                // Already in memory: mail listeners need not load them again.
+                $appointment->setRelations([
+                    'patient' => $patient,
+                    'service' => $service,
+                    'location' => $location,
+                    'user' => $locked,
+                ]);
+
                 return new CreatedAppointment($appointment, $manageToken, $verificationToken);
             });
 
