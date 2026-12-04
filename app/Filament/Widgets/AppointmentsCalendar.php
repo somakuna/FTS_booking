@@ -173,7 +173,7 @@ class AppointmentsCalendar extends CalendarWidget
     }
 
     /**
-     * Working hours as a grey background, with a stripe in the location's
+     * Working hours as a grey background, with a top edge in the location's
      * colour (user request 04.12.2026.). Only day/week views: in the month
      * view a background would shade whole days.
      *
@@ -199,7 +199,7 @@ class AppointmentsCalendar extends CalendarWidget
                 ->resourceId($h['user_id'])
                 ->displayBackground()
                 ->backgroundColor(self::WORKING_HOURS_COLOR)
-                ->styles(['box-shadow: inset 4px 0 0 '.$this->locationColor($h['location']) => $this->hasSeveralLocations()])
+                ->styles(['box-shadow: inset 0 3px 0 '.$this->locationColor($h['location']) => $this->hasSeveralLocations()])
                 ->classNames(['fts-working-hours']));
     }
 
@@ -246,7 +246,8 @@ class AppointmentsCalendar extends CalendarWidget
                 'text-decoration: line-through' => $a->status === AppointmentStatus::Cancelled,
                 'outline: 2px dashed #f59e0b' => $a->outside_policy,
                 // Location stripe, unless the colour already shows the location.
-                'box-shadow: inset 5px 0 0 '.$this->locationColor($a->location) => $showLocation && $this->colorBy !== 'location',
+                // A border (not a shadow) so the text starts after the stripe.
+                'border-inline-start: 5px solid '.$this->locationColor($a->location) => $showLocation && $this->colorBy !== 'location',
             ])
             ->classNames(['fts-status', 'fts-status-'.$a->status->value]) // corner mark, CSS in admin theme
             ->extendedProp('status', $a->status->value)

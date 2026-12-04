@@ -186,7 +186,7 @@ describe('locations and working hours (user request 04.12.2026.)', function () {
 
         expect($afternoon['title'])->toEndWith(' · Zapad')
             ->and($afternoon['backgroundColor'])->toBe('#dc2626') // still Ana's colour
-            ->and($afternoon['styles'])->toContain('box-shadow: inset 5px 0 0 #7c3aed');
+            ->and($afternoon['styles'])->toContain('border-inline-start: 5px solid #7c3aed');
     });
 
     it('colours by location in Moj kalendar, without the stripe', function () {
@@ -195,7 +195,7 @@ describe('locations and working hours (user request 04.12.2026.)', function () {
         $afternoon = collect($events)->firstWhere('start', '2027-03-01T15:00:00+01:00');
 
         expect($afternoon['backgroundColor'])->toBe('#7c3aed')
-            ->and($afternoon['styles'])->not->toContain('box-shadow');
+            ->and($afternoon['styles'])->not->toContain('border-inline-start');
     });
 
     it('shows working hours per location as a grey background, appointments not cut out', function () {
