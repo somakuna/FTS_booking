@@ -9,6 +9,7 @@ use App\Enums\AppointmentStatus;
 use App\Exceptions\InvalidStatusTransition;
 use App\Models\Appointment;
 use App\Services\Availability\BookingPolicy;
+use App\Services\Mail\IcsCalendar;
 use App\Support\Token;
 use Carbon\CarbonImmutable;
 use Illuminate\Http\RedirectResponse;
@@ -71,9 +72,32 @@ class AppointmentLinkController extends Controller
 
         return $this->page('manage', $appointment, [
             'token' => $token,
+            'canAddToCalendar' => $this->isUpcoming($appointment),
             'canConfirm' => $appointment->status->canTransitionTo(AppointmentStatus::PatientConfirmed, Actor::Patient),
             'canCancel' => $this->canCancel($appointment),
             'cancelLocked' => $appointment->status->canTransitionTo(AppointmentStatus::Cancelled, Actor::Patient) && ! $this->canCancel($appointment),
+        ]);
+    }
+
+    /**
+     * "Dodaj u kalendar" on the manage page: the same .ics as the mail
+     * attachment (same UID, so adding it twice updates one event).
+     * Only service, place and time, no patient data.
+     */
+    public function calendar(string $token, IcsCalendar $ics): Response
+    {
+        $appointment = $this->findManaged($token);
+
+        if (! $appointment || ! $this->isUpcoming($appointment)) {
+            return $this->page('invalid', status: 404);
+        }
+
+        return response($ics->forAppointment($appointment), 200, [
+            'Content-Type' => 'text/calendar; charset=utf-8',
+            'Content-Disposition' => 'attachment; filename="termin.ics"',
+            'Cache-Control' => 'no-store, private',
+            'Referrer-Policy' => 'no-referrer',
+            'X-Robots-Tag' => 'noindex, nofollow',
         ]);
     }
 
@@ -125,6 +149,13 @@ class AppointmentLinkController extends Controller
     private function isPast(Appointment $appointment): bool
     {
         return CarbonImmutable::now()->gt($appointment->starts_at->addDay());
+    }
+
+    /** Still ahead and not cancelled: worth putting into a calendar. */
+    private function isUpcoming(Appointment $appointment): bool
+    {
+        return in_array($appointment->status, [AppointmentStatus::Booked, AppointmentStatus::PatientConfirmed], true)
+            && $appointment->ends_at->isFuture();
     }
 
     private function canCancel(Appointment $appointment): bool

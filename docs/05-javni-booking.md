@@ -23,6 +23,7 @@ Prije koraka 6 radi se ponovna provjera slota (`CreateAppointment`). Ako je slot
 - **Verifikacija:** `GET /potvrda/{token}` prikazuje termin i gumb "Potvrđujem rezervaciju" → `POST /potvrda/{token}` → ako vrijedi i nije istekao: status `booked`, `verified_at`, mail "Termin potvrđen" pacijentu, obavijest korisniku. Ako je istekao: poruka "Rezervacija je istekla, rezervirajte ponovno" + link na početnu.
 - **Upravljanje:** `GET /termin/{token}` prikazuje datum, vrijeme, lokaciju (adresa, karta, upute), uslugu i status.
   - "Potvrđujem dolazak" → `patient_confirmed`.
+  - "Dodaj u kalendar" → `GET /termin/{token}/kalendar.ics`: isti .ics kao privitak maila (isti UID, pa ponovno dodavanje ažurira događaj), bez podataka o pacijentu; samo za `booked`/`patient_confirmed` koji još nije završio, inače 404.
   - "Otkazujem" → samo ako je `starts_at − now ≥ minCancelNotice`; inače poruka "Za otkazivanje nazovite {telefon_lokacije}".
   - Link vrijedi do `starts_at + 1 dan`; nakon toga prikazuje "Termin je prošao".
 - Akcije su `POST` (CSRF), ne `GET`, da ih skeneri linkova u mailu ne aktiviraju.

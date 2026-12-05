@@ -83,6 +83,7 @@ return [
         'cancelled' => 'Termin je otkazan.',
         'confirm_button' => 'Potvrđujem dolazak',
         'cancel_button' => 'Otkazujem termin',
+        'calendar_button' => 'Dodaj u kalendar',
         'cancel_confirm' => 'Sigurno želite otkazati termin?',
         'cancel_locked' => 'Termin se više ne može otkazati online. Za otkazivanje nazovite :phone.',
         'status' => 'Status',

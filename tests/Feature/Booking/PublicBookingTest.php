@@ -492,6 +492,40 @@ describe('links', function () {
             ->and($a->cancelled_by->value)->toBe('patient');
     });
 
+    it('offers the appointment as an .ics file on the manage page (user request 05.12.2026.)', function () {
+        $token = verifyLink($this->created->verificationToken);
+
+        $this->get("/termin/{$token}")->assertSee('Dodaj u kalendar')->assertSee("/termin/{$token}/kalendar.ics");
+
+        $response = $this->get("/termin/{$token}/kalendar.ics")
+            ->assertOk()
+            ->assertHeader('Content-Type', 'text/calendar; charset=utf-8')
+            ->assertHeader('Content-Disposition', 'attachment; filename="termin.ics"')
+            ->assertHeader('Cache-Control', 'no-store, private');
+
+        $ics = $response->getContent();
+        $person = person();
+
+        // Same UID as the mail attachment; time in UTC (09:00 Zagreb = 08:00Z).
+        expect($ics)->toContain('UID:appointment-'.$this->appointment->id.'@')
+            ->toContain('DTSTART:20270301T080000Z')
+            ->toContain('SUMMARY:'.$this->service->name)
+            ->not->toContain($person['first_name'])
+            ->not->toContain($person['last_name'])
+            ->not->toContain($person['email']);
+    });
+
+    it('does not offer the .ics for a cancelled appointment or an unknown token', function () {
+        $token = verifyLink($this->created->verificationToken);
+        $this->post("/termin/{$token}/otkazi");
+
+        $this->get("/termin/{$token}")->assertDontSee('Dodaj u kalendar');
+        $this->get("/termin/{$token}/kalendar.ics")->assertNotFound();
+        $this->get('/termin/'.str_repeat('a', 64).'/kalendar.ics')->assertNotFound();
+        // The verification token is not a manage token.
+        $this->get('/termin/'.$this->created->verificationToken.'/kalendar.ics')->assertNotFound();
+    });
+
     it('does not cancel online after the deadline', function () {
         $token = verifyLink($this->created->verificationToken);
 

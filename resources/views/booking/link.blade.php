@@ -79,6 +79,9 @@
                                     <button type="submit" class="{{ $btn }} bg-emerald-700 text-white hover:bg-emerald-800">{{ __('booking.manage.confirm_button') }}</button>
                                 </form>
                             @endif
+                            @if ($canAddToCalendar)
+                                <a href="{{ route('appointment.calendar', $token) }}" class="{{ $btn }} border border-slate-300 text-slate-800 hover:bg-slate-50 dark:border-slate-600 dark:text-slate-100 dark:hover:bg-slate-800">{{ __('booking.manage.calendar_button') }}</a>
+                            @endif
                             @if ($canCancel)
                                 <form method="POST" action="{{ route('appointment.cancel', $token) }}" onsubmit="return confirm(@js(__('booking.manage.cancel_confirm')))">
                                     @csrf
