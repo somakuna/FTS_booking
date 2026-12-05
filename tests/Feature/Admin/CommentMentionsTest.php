@@ -2,7 +2,10 @@
 
 use App\Actions\Comments\NotifyMentions;
 use App\Filament\RelationManagers\CommentsRelationManager;
+use App\Filament\Resources\Appointments\AppointmentResource;
 use App\Filament\Resources\Appointments\Pages\ViewAppointment;
+use App\Filament\Resources\Patients\Pages\ViewPatient;
+use App\Filament\Resources\Patients\PatientResource;
 use App\Models\Appointment;
 use App\Models\Comment;
 use App\Models\Patient;
@@ -120,4 +123,24 @@ it('does not notify inactive staff', function () {
 
 it('shows the bell in the admin', function () {
     $this->get('/admin')->assertOk()->assertSee('fi-topbar-database-notifications-btn', false);
+});
+
+it('shows comments always open on the appointment and patient pages, not in a tab (user request 05.12.2026.)', function () {
+    $this->appointment->comments()->create(['body' => 'Nazvati prije dolaska']);
+
+    foreach ([
+        ViewAppointment::class => $this->appointment,
+        ViewPatient::class => $this->appointment->patient,
+    ] as $page => $record) {
+        Livewire::test($page, ['record' => $record->getKey()])
+            ->assertSeeLivewire(CommentsRelationManager::class)
+            ->assertSee('Komentari');
+    }
+
+    // Not a relation manager tab any more (it is embedded by the page itself).
+    expect(AppointmentResource::getRelations())->not->toContain(CommentsRelationManager::class)
+        ->and(PatientResource::getRelations())->not->toContain(CommentsRelationManager::class);
+
+    $this->get(AppointmentResource::getUrl('view', ['record' => $this->appointment]))->assertOk();
+    $this->get(PatientResource::getUrl('view', ['record' => $this->appointment->patient]))->assertOk();
 });

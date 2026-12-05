@@ -40,7 +40,7 @@ Pristup: `User::canAccessPanel()` → `is_active`. MFA opcionalna (korisnik je u
 - Termini: pretraga po pacijentu kroz `PatientSearch`, zadano od danas. Grupne akcije: promjena statusa (nedozvoljeni se preskaču) i tag. CSV (`;`, UTF-8 BOM, zaštita od formula) — izvoz se bilježi u activity log (samo broj redaka).
 - Pacijenti: tablica i globalna pretraga (Ctrl+K) kroz `PatientSearch`; sortiranje po imenu nije moguće (šifrirano), zadano najnoviji. Forma odmah prikazuje moguće duplikate.
 - Moj dan: moji današnji termini (Došao / Završen / Nije došao), sutrašnji nepotvrđeni (svi djelatnici, "Potvrdio dolazak"), brojke.
-- Komentari: `App\Filament\RelationManagers\CommentsRelationManager` na terminu i pacijentu.
+- Komentari: `App\Filament\RelationManagers\CommentsRelationManager` na terminu i pacijentu, uvijek otvoren ispod podataka (trait `App\Filament\Concerns\ShowsComments` na stranici; NIJE u `getRelations()`, inače bi bio i tab).
 - Svako polje ima tooltip `->tip('Opis. Primjer: …')` (svijetlo sivi upitnik); vrijeme je 24-satno.
 - Napomena za kod: Filament closure parametre ubacuje po imenu — u `modifyQueryUsing`/`queries` parametar mora biti `$query`.
 
@@ -62,7 +62,7 @@ Potvrdi rezervaciju (online termin koji čeka potvrdu maila ili je istekao, npr.
 Dozvoljene akcije ovise o statusu (`09-statusi.md`); nedozvoljene se ne prikazuju.
 
 ## Komentari i tagovi
-- Komentari: relation manager na terminu i pacijentu, prikazan kao chat (`resources/views/filament/comments/thread.blade.php`): najstariji gore, najnoviji dolje, polje za pisanje ispod (Ctrl+Enter šalje); inicijali, autor, vrijeme, "(uređeno)", spomenuti kao @Ime, komentari u kojima je prijavljeni spomenut su istaknuti; tekst šifriran. Uređivanje samo vlastitih komentara (jedina iznimka od "svi sve" — autorstvo, ne permisija).
+- Komentari: relation manager na terminu i pacijentu, uvijek vidljiv u sekciji "Komentari" odmah ispod podataka (ne u tabu: glavni kanal komunikacije, zahtjev korisnika 05.12.2026.), prikazan kao chat (`resources/views/filament/comments/thread.blade.php`): najstariji gore, najnoviji dolje, polje za pisanje ispod (Ctrl+Enter šalje); inicijali, autor, vrijeme, "(uređeno)", spomenuti kao @Ime, komentari u kojima je prijavljeni spomenut su istaknuti; tekst šifriran. Uređivanje samo vlastitih komentara (jedina iznimka od "svi sve" — autorstvo, ne permisija).
 - **Obavijesti osoblje** (polje u komentaru): odabrani djelatnici (tablica `comment_mentions`) dobiju obavijest na zvoncu u adminu (Filament database notifications, osvježavanje svakih 30 s) s linkom na termin ili pacijenta. Obavještavaju se samo novododani i aktivni, nikad autor. Obavijest je u tablici `notifications` nešifrirana, pa sadrži samo autora i termin ("Ivo · termin 01.03.2027. 09:00" ili "pacijent #ID"), bez imena pacijenta i teksta komentara (`App\Actions\Comments\NotifyMentions`).
 - **Nova online rezervacija:** kad pacijent potvrdi online rezervaciju (link iz maila), djelatnik kojem je termin dodijeljen dobije obavijest na zvoncu: "Nova online rezervacija" s uslugom, lokacijom, datumom i vremenom te linkom na termin; bez podataka pacijenta (`App\Actions\Appointments\NotifyStaffOfOnlineBooking`). Ne ovisi o prekidaču za mail "Nova rezervacija". Termini koje unese osoblje ne zvone.
 - Tagovi: slobodan unos s prijedlozima postojećih; boja taga u postavkama.

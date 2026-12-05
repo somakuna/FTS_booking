@@ -2,7 +2,6 @@
 
 namespace App\Filament\Resources\Appointments;
 
-use App\Filament\RelationManagers\CommentsRelationManager;
 use App\Filament\RelationManagers\MailLogsRelationManager;
 use App\Filament\Resources\Appointments\Pages\BookAppointment;
 use App\Filament\Resources\Appointments\Pages\ListAppointments;
@@ -66,7 +65,6 @@ class AppointmentResource extends Resource
     public static function getRelations(): array
     {
         return [
-            CommentsRelationManager::class,
             MailLogsRelationManager::class,
         ];
     }
