@@ -11,8 +11,8 @@ use Filament\Forms\Components\Textarea;
 use Filament\Resources\RelationManagers\RelationManager;
 use Filament\Schemas\Components\Actions;
 use Filament\Schemas\Components\EmbeddedSchema;
+use Filament\Schemas\Components\Flex;
 use Filament\Schemas\Components\Form;
-use Filament\Schemas\Components\Grid;
 use Filament\Schemas\Components\View;
 use Filament\Schemas\Schema;
 use Filament\Support\Icons\Heroicon;
@@ -61,15 +61,7 @@ class CommentsRelationManager extends RelationManager
             View::make('filament.comments.thread'),
             Form::make([EmbeddedSchema::make('composerForm')])
                 ->id('comment-composer')
-                ->livewireSubmitHandler('send')
-                ->footer([
-                    Actions::make([
-                        Action::make('send')
-                            ->label('Pošalji')
-                            ->icon(Heroicon::OutlinedPaperAirplane)
-                            ->submit('send'),
-                    ]),
-                ]),
+                ->livewireSubmitHandler('send'),
         ]);
     }
 
@@ -78,19 +70,25 @@ class CommentsRelationManager extends RelationManager
         return $schema
             ->statePath('composer')
             ->components([
-                Grid::make(['default' => 1, 'lg' => 3])->schema([
-                    Textarea::make('body')
-                        ->tip('Interna bilješka, vidi je samo osoblje; šifrirana je. Ctrl+Enter šalje. Primjer: Pacijent preferira jutarnje termine.')
-                        ->label('Novi komentar')
-                        ->placeholder('Napišite komentar…')
-                        ->required()
-                        ->rows(2)
-                        ->autosize()
-                        ->maxLength(5000)
-                        ->extraInputAttributes(['wire:keydown.ctrl.enter' => 'send'])
-                        ->columnSpan(['lg' => 2]),
+                // Comment full width; below it, in one row, whom to notify and Send.
+                Textarea::make('body')
+                    ->tip('Interna bilješka, vidi je samo osoblje; šifrirana je. Ctrl+Enter šalje. Primjer: Pacijent preferira jutarnje termine.')
+                    ->label('Novi komentar')
+                    ->placeholder('Napišite komentar…')
+                    ->required()
+                    ->rows(2)
+                    ->autosize()
+                    ->maxLength(5000)
+                    ->extraInputAttributes(['wire:keydown.ctrl.enter' => 'send']),
+                Flex::make([
                     self::mentionsField(),
-                ]),
+                    Actions::make([
+                        Action::make('send')
+                            ->label('Pošalji')
+                            ->icon(Heroicon::OutlinedPaperAirplane)
+                            ->submit('send'),
+                    ])->grow(false),
+                ])->from('sm')->verticallyAlignEnd(),
             ]);
     }
 

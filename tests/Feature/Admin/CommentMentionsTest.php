@@ -144,3 +144,9 @@ it('shows comments always open on the appointment and patient pages, not in a ta
     $this->get(AppointmentResource::getUrl('view', ['record' => $this->appointment]))->assertOk();
     $this->get(PatientResource::getUrl('view', ['record' => $this->appointment->patient]))->assertOk();
 });
+
+it('lays out the composer: comment full width, then staff to notify and Send in one row (user request 05.12.2026.)', function () {
+    $html = chat($this->appointment)->html();
+
+    expect($html)->toMatch('/<form[^>]*id="comment-composer"[\s\S]*Novi komentar[\s\S]*Obavijesti osoblje[\s\S]*type="submit"[\s\S]*Pošalji[\s\S]*<\/form>/');
+});
