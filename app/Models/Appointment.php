@@ -202,9 +202,15 @@ class Appointment extends Model
     /**
      * The appointment's own time must still be free (other appointments,
      * schedule); otherwise only with $force, marked outside_policy.
+     *
+     * Runs inside transitionTo()'s transaction. The staff row is locked like
+     * in CreateAppointment / MoveAppointment, so a concurrent online booking
+     * of the same released slot waits and then sees it taken.
      */
     private function claimSlot(bool $force, CarbonImmutable $now): void
     {
+        User::query()->whereKey($this->user_id)->lockForUpdate()->first();
+
         $free = app(AvailabilityService::class)->isSlotFree(
             $this->user,
             $this->location,

@@ -66,6 +66,8 @@ Pacijent ne bira korisnika. Kad je više korisnika slobodno za isti slot, `App\S
 
 `MoveAppointment` radi isto, uz isključenje samog termina iz zauzetosti.
 
+Isti lock uzima i `transitionTo(Booked)` kad ponovno zauzima vrijeme: kod "Vrati termin" (`cancelled`) i kod ručne potvrde "Potvrdi rezervaciju" (`pending_verification`/`expired`). Zato online rezervacija u isto vrijeme ne može uzeti oslobođeni termin.
+
 Implementacija:
 - `CreateAppointment` vraća `CreatedAppointment`, koji nosi termin i plain tokene za linkove; u bazi su samo hashevi (`App\Support\Token`).
 - Online: kandidati se poredaju preko `StaffAssigner` (`least_busy`) i pokušavaju redom, svaki u svojoj transakciji s lockom. Ako je prvoga u međuvremenu netko zauzeo, dobiva ga sljedeći slobodni. Tek kad nitko nije slobodan, baca se `SlotTakenException`.

@@ -22,6 +22,7 @@ use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\RateLimiter;
+use Illuminate\Support\Facades\Schema;
 use Livewire\Livewire;
 use RyanChandler\LaravelCloudflareTurnstile\Facades\Turnstile;
 
@@ -186,6 +187,13 @@ describe('wizard', function () {
             ->and(array_filter($queries, fn ($q) => preg_match('/^select \* from "(patients|appointments)" where "id" = \?/', $q)))->toBeEmpty()
             ->and(array_filter($queries, fn ($q) => preg_match('/from "(patients|services|locations|users)" where "\w+"\."id" in/', $q)))->toBeEmpty()
             ->and(count($queries))->toBeLessThanOrEqual(35);
+    });
+
+    it('keeps every appointments column fillable', function () {
+        // $fillable replaced $guarded (no column lookup): a new column that
+        // is not added there would be dropped by create() without an error.
+        expect((new Appointment)->getFillable())
+            ->toEqualCanonicalizing(array_values(array_diff(Schema::getColumnListing('appointments'), ['id'])));
     });
 
     it('asks for the date of birth with the browser date picker (user request 03.12.2026.)', function () {
