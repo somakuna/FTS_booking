@@ -12,6 +12,7 @@ use App\Models\Tag;
 use App\Models\User;
 use App\Services\Availability\AvailabilityService;
 use App\Support\AppointmentFilters;
+use App\Support\HexColor;
 use Carbon\CarbonImmutable;
 use Filament\Actions\Action;
 use Filament\Forms\Components\Field;
@@ -125,7 +126,7 @@ class AppointmentsCalendar extends CalendarWidget
         return $this->staffQuery()->get()
             ->map(fn (User $user) => CalendarResource::make($user->id)
                 ->title($user->name)
-                ->eventBackgroundColor($user->color ?? '#059669'));
+                ->eventBackgroundColor(HexColor::orDefault($user->color)));
     }
 
     /**
@@ -199,7 +200,7 @@ class AppointmentsCalendar extends CalendarWidget
                 ->resourceId($h['user_id'])
                 ->displayBackground()
                 ->backgroundColor(self::WORKING_HOURS_COLOR)
-                ->styles(['box-shadow: inset 0 3px 0 '.$this->locationColor($h['location']) => $this->hasSeveralLocations()])
+                ->styles(['box-shadow: inset 0 3px 0 '.HexColor::orDefault($h['location']->color) => $this->hasSeveralLocations()])
                 ->classNames(['fts-working-hours']));
     }
 
@@ -208,22 +209,15 @@ class AppointmentsCalendar extends CalendarWidget
         return $this->severalLocations ??= Location::query()->count() > 1;
     }
 
-    protected function locationColor(?Location $location): string
-    {
-        $color = (string) $location?->color;
-
-        return preg_match('/^#[0-9a-fA-F]{6}$/', $color) ? $color : '#059669';
-    }
-
     protected function toEvent(Appointment $a): CalendarEvent
     {
         $movable = in_array($a->status, [AppointmentStatus::Booked, AppointmentStatus::PatientConfirmed], true);
         $faded = in_array($a->status, [AppointmentStatus::Cancelled, AppointmentStatus::Expired, AppointmentStatus::NoShow], true);
-        $color = match ($this->colorBy) {
+        $color = HexColor::orDefault(match ($this->colorBy) {
             'service' => $a->service?->color,
             'location' => $a->location?->color,
             default => $a->user?->color,
-        } ?? '#059669';
+        });
         $showLocation = $this->hasSeveralLocations();
         $patient = $a->patient;
         $name = $patient?->isAnonymized() || ! $patient
@@ -247,7 +241,7 @@ class AppointmentsCalendar extends CalendarWidget
                 'outline: 2px dashed #f59e0b' => $a->outside_policy,
                 // Location stripe, unless the colour already shows the location.
                 // A border (not a shadow) so the text starts after the stripe.
-                'border-inline-start: 5px solid '.$this->locationColor($a->location) => $showLocation && $this->colorBy !== 'location',
+                'border-inline-start: 5px solid '.HexColor::orDefault($a->location?->color) => $showLocation && $this->colorBy !== 'location',
             ])
             ->classNames(['fts-status', 'fts-status-'.$a->status->value]) // corner mark, CSS in admin theme
             ->extendedProp('status', $a->status->value)

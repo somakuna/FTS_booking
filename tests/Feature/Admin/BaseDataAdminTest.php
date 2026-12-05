@@ -12,6 +12,7 @@ use App\Filament\Resources\Users\Pages\CreateUser;
 use App\Filament\Resources\Users\Pages\EditUser;
 use App\Filament\Resources\WorkSchedules\Pages\CreateWorkSchedule;
 use App\Filament\Resources\WorkSchedules\Pages\EditWorkSchedule;
+use App\Filament\Support\LocationBadge;
 use App\Models\Location;
 use App\Models\ScheduleException;
 use App\Models\Service;
@@ -19,6 +20,7 @@ use App\Models\User;
 use App\Models\WorkSchedule;
 use App\Settings\BookingSettings;
 use App\Settings\ClinicSettings;
+use App\Support\HexColor;
 use Illuminate\Support\Facades\Hash;
 use Livewire\Livewire;
 
@@ -62,6 +64,24 @@ it('creates a location with a generated slug', function () {
         ->assertHasNoFormErrors();
 
     expect(Location::firstWhere('name', 'Savjetovalište Centar')->slug)->toBe('savjetovaliste-centar');
+});
+
+it('accepts only #rrggbb colours (they go into inline CSS)', function (string $page, array $data) {
+    Livewire::test($page)
+        ->fillForm([...$data, 'color' => 'red;background:url(x)'])
+        ->call('create')
+        ->assertHasFormErrors(['color' => 'regex']);
+})->with([
+    'location' => [CreateLocation::class, ['name' => 'Lokacija']],
+    'service' => [CreateService::class, ['name' => 'Usluga']],
+    'user' => [CreateUser::class, ['name' => 'Ana']],
+]);
+
+it('falls back to the default colour for a bad stored value', function () {
+    expect(HexColor::orDefault('#0891b2'))->toBe('#0891b2')
+        ->and(HexColor::orDefault('red;x'))->toBe(HexColor::DEFAULT)
+        ->and(HexColor::orDefault(null, '#334155'))->toBe('#334155')
+        ->and(LocationBadge::color(new Location(['color' => 'red;x'])))->toBe('gray');
 });
 
 it('rejects a pause end before its start', function () {

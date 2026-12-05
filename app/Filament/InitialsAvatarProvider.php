@@ -2,6 +2,7 @@
 
 namespace App\Filament;
 
+use App\Support\HexColor;
 use Filament\AvatarProviders\Contracts\AvatarProvider;
 use Filament\Facades\Filament;
 use Illuminate\Contracts\Auth\Authenticatable;
@@ -24,7 +25,7 @@ class InitialsAvatarProvider implements AvatarProvider
             ->take(2)
             ->join('');
 
-        $color = preg_match('/^#[0-9a-fA-F]{6}$/', (string) ($record->color ?? '')) ? $record->color : '#334155';
+        $color = HexColor::orDefault($record->color ?? null, '#334155');
 
         $svg = '<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 64 64">'
             .'<rect width="64" height="64" fill="'.$color.'"/>'

@@ -7,6 +7,7 @@ use App\Filament\Resources\WorkSchedules\WorkScheduleResource;
 use App\Filament\Support\LocationBadge;
 use App\Models\User;
 use App\Models\WorkSchedule;
+use App\Support\HexColor;
 use Filament\Actions\Action;
 use Filament\Actions\BulkActionGroup;
 use Filament\Actions\DeleteAction;
@@ -96,7 +97,7 @@ class WorkSchedulesTable
         $name = e($user?->name ?? '');
         $color = $user?->color;
 
-        if (! is_string($color) || ! preg_match('/^#[0-9a-fA-F]{3,8}$/', $color)) {
+        if (! HexColor::isValid($color)) {
             return new HtmlString($name);
         }
 

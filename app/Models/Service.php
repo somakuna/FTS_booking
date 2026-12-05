@@ -4,6 +4,7 @@ namespace App\Models;
 
 use App\Models\Concerns\BumpsAvailabilityVersion;
 use App\Models\Concerns\LogsChanges;
+use App\Support\HexColor;
 use Database\Factories\ServiceFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Builder;
@@ -39,7 +40,7 @@ class Service extends Model
     protected $attributes = [
         'buffer_before_minutes' => 0,
         'buffer_after_minutes' => 0,
-        'color' => '#059669',
+        'color' => HexColor::DEFAULT,
         'is_active' => true,
         'sort' => 0,
     ];

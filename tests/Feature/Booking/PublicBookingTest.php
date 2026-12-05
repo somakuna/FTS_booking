@@ -451,13 +451,11 @@ describe('links', function () {
             ->and($a->verified_at)->not->toBeNull()
             ->and($a->manage_token_hash)->not->toBe($oldManageHash);
 
-        $manageToken = null;
-        Event::assertDispatched(AppointmentStatusChanged::class, function ($e) use (&$manageToken) {
-            $manageToken = $e->context['manage_token'] ?? null;
+        // The plain token is not in the event (queued listeners would store it).
+        Event::assertDispatched(AppointmentStatusChanged::class, fn ($e) => $e->to === AppointmentStatus::Booked
+            && ! array_key_exists('manage_token', $e->context));
 
-            return $e->to === AppointmentStatus::Booked;
-        });
-
+        $manageToken = $a->manage_token_encrypted;
         expect(Token::hash($manageToken))->toBe($a->manage_token_hash);
         $response->assertRedirect(route('appointment.manage', $manageToken));
 

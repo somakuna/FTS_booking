@@ -4,6 +4,7 @@ namespace App\Filament\Resources\Users\Schemas;
 
 use App\Filament\Schemas\OnlineBookingSection;
 use App\Models\User;
+use App\Support\HexColor;
 use Filament\Forms\Components\CheckboxList;
 use Filament\Forms\Components\ColorPicker;
 use Filament\Forms\Components\TextInput;
@@ -51,7 +52,8 @@ class UserForm
                             ->tip('Boja djelatnika u kalendaru. Primjer: crvena za Anu, zelena za Ivu.')
                             ->label('Boja u kalendaru')
                             ->required()
-                            ->default('#059669'),
+                            ->regex(HexColor::PATTERN)
+                            ->default(HexColor::DEFAULT),
                         Toggle::make('is_active')
                             ->tip('Neaktivan korisnik se ne može prijaviti ni primati termine; podaci ostaju. Primjer: djelatnik koji je otišao.')
                             ->label('Aktivan')

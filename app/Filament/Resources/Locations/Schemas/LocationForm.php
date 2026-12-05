@@ -3,6 +3,7 @@
 namespace App\Filament\Resources\Locations\Schemas;
 
 use App\Filament\Schemas\OnlineBookingSection;
+use App\Support\HexColor;
 use Filament\Forms\Components\ColorPicker;
 use Filament\Forms\Components\Textarea;
 use Filament\Forms\Components\TextInput;
@@ -71,7 +72,8 @@ class LocationForm
                             ->tip('Boja lokacije u pregledima. Primjer: tirkizna za Centar, narančasta za Dubravu.')
                             ->label('Boja')
                             ->required()
-                            ->default('#059669'),
+                            ->regex(HexColor::PATTERN)
+                            ->default(HexColor::DEFAULT),
                         TextInput::make('sort')
                             ->tip('Manji broj je ranije na popisima. Primjer: 0 za glavnu lokaciju, 10 za ostale.')
                             ->label('Redoslijed')

@@ -3,6 +3,7 @@
 namespace App\Filament\Support;
 
 use App\Models\Location;
+use App\Support\HexColor;
 use Filament\Support\Colors\Color;
 
 /**
@@ -17,8 +18,8 @@ final class LocationBadge
      */
     public static function color(?Location $location): array|string
     {
-        $hex = (string) $location?->color;
+        $hex = $location?->color;
 
-        return preg_match('/^#[0-9a-fA-F]{6}$/', $hex) ? Color::hex($hex) : 'gray';
+        return HexColor::isValid($hex) ? Color::hex($hex) : 'gray';
     }
 }

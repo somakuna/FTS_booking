@@ -3,6 +3,7 @@
 namespace App\Filament\Resources\Services\Schemas;
 
 use App\Settings\BookingSettings;
+use App\Support\HexColor;
 use Filament\Forms\Components\CheckboxList;
 use Filament\Forms\Components\ColorPicker;
 use Filament\Forms\Components\Select;
@@ -147,7 +148,8 @@ class ServiceForm
                             ->tip('Boja usluge u kalendaru kad se boja po usluzi. Primjer: plava za prvi pregled.')
                             ->label('Boja')
                             ->required()
-                            ->default('#059669'),
+                            ->regex(HexColor::PATTERN)
+                            ->default(HexColor::DEFAULT),
                         TextInput::make('sort')
                             ->tip('Redoslijed na javnoj stranici, manji broj ide prvi. Primjer: 0.')
                             ->label('Redoslijed')

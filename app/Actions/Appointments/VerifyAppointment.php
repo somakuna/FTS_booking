@@ -13,9 +13,11 @@ use Illuminate\Support\Facades\DB;
  * Email verification of an online booking (docs/05-javni-booking.md →
  * Tokeni i linkovi): pending_verification → booked.
  *
- * The manage token is issued anew here: the database holds only hashes,
- * and the "booked" mail (Faza 6) is the first one with the manage link —
- * it gets the plain token from the status event context (`manage_token`).
+ * The manage token is issued anew here (hash for the lookup, encrypted
+ * copy for the links); the "booked" mail is the first one with the manage
+ * link and takes it from Appointment::manageUrl(). The plain token is not
+ * put into the status event: queued listeners would store it in the jobs
+ * table.
  */
 final class VerifyAppointment
 {
@@ -33,10 +35,7 @@ final class VerifyAppointment
             // "already confirmed"; the status allows the transition only once.
             $appointment->setManageToken($plain);
 
-            $appointment->transitionTo(AppointmentStatus::Booked, Actor::Patient, [
-                'now' => $now,
-                'manage_token' => $plain,
-            ]);
+            $appointment->transitionTo(AppointmentStatus::Booked, Actor::Patient, ['now' => $now]);
 
             return $plain;
         });
