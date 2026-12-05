@@ -13,7 +13,7 @@ Kolone s DB defaultom imaju isti default i u modelu (`$attributes`), da audit lo
 | online_booking_enabled | bool default 1 | prekidač na razini korisnika |
 | online_booking_paused_from / _until | date null | pauza; nakon `_until` se sama ukida |
 | online_booking_message | text null | |
-| notify_new_booking, notify_cancellation, notify_daily_agenda | bool | postavke obavijesti |
+| notify_new_booking, notify_cancellation, notify_daily_agenda | bool | postavke obavijesti mailom; zadano `false` za novo osoblje (manje mailova) |
 | calendar_feed_token_hash | char(64) null, unique | SHA-256 tokena za pretplatu na kalendar (`06-admin.md`) |
 | calendar_feed_token_encrypted | text null | isti token šifriran (`encrypted`), da se link može ponovno prikazati |
 | app_authentication_secret | text null (encrypted) | opcionalna Filament MFA |

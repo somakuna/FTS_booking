@@ -78,15 +78,15 @@ class UserForm
                         Toggle::make('notify_new_booking')
                             ->tip('Mail kad pacijent online rezervira termin kod vas. Primjer: uključi ako sami pratite svoj raspored.')
                             ->label('Nova rezervacija')
-                            ->default(true),
+                            ->default(false),
                         Toggle::make('notify_cancellation')
                             ->tip('Mail kad pacijent otkaže termin kod vas. Primjer: korisno kad zovete nekog s liste čekanja.')
                             ->label('Otkazivanje')
-                            ->default(true),
+                            ->default(false),
                         Toggle::make('notify_daily_agenda')
                             ->tip('Jutarnji mail s vašim današnjim terminima. Primjer: u 06:30 popis pacijenata za taj dan.')
                             ->label('Dnevni raspored')
-                            ->default(true),
+                            ->default(false),
                     ]),
                 OnlineBookingSection::make('Kad je isključeno, termini ovog korisnika se ne nude javno. Interni unos radi i dalje.'),
             ]);

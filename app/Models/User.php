@@ -42,9 +42,9 @@ class User extends Authenticatable implements FilamentUser, HasAppAuthentication
     protected $attributes = [
         'color' => HexColor::DEFAULT,
         'is_active' => true,
-        'notify_new_booking' => true,
-        'notify_cancellation' => true,
-        'notify_daily_agenda' => true,
+        'notify_new_booking' => false,
+        'notify_cancellation' => false,
+        'notify_daily_agenda' => false,
     ];
 
     /** @var array<int, string> */

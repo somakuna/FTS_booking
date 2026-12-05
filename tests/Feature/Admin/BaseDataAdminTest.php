@@ -21,6 +21,7 @@ use App\Models\WorkSchedule;
 use App\Settings\BookingSettings;
 use App\Settings\ClinicSettings;
 use App\Support\HexColor;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 use Livewire\Livewire;
 
@@ -137,6 +138,24 @@ describe('staff', function () {
 
         expect(Hash::check('dovoljno-duga-lozinka', $user->password))->toBeTrue()
             ->and($user->is_active)->toBeTrue();
+    });
+
+    it('creates staff with all notification mails off (user request 05.12.2026.)', function () {
+        Livewire::test(CreateUser::class)
+            ->assertSchemaStateSet(['notify_new_booking' => false, 'notify_cancellation' => false, 'notify_daily_agenda' => false])
+            ->fillForm(['name' => 'Ana Anić', 'email' => 'ana@example.com', 'password' => 'dovoljno-duga-lozinka', 'color' => '#0891b2'])
+            ->call('create')
+            ->assertHasNoFormErrors();
+
+        $user = User::firstWhere('email', 'ana@example.com');
+        expect($user->only(['notify_new_booking', 'notify_cancellation', 'notify_daily_agenda']))->toBe([
+            'notify_new_booking' => false, 'notify_cancellation' => false, 'notify_daily_agenda' => false,
+        ]);
+
+        // Also outside the form (DB default and model default agree).
+        $id = DB::table('users')->insertGetId(['name' => 'X', 'email' => 'x@example.com', 'password' => 'x', 'created_at' => now(), 'updated_at' => now()]);
+        expect((bool) DB::table('users')->where('id', $id)->value('notify_daily_agenda'))->toBeFalse()
+            ->and((new User)->notify_new_booking)->toBeFalse();
     });
 
     it('requires a strong password', function () {
