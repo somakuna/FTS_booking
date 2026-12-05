@@ -25,7 +25,7 @@ final class AnonymizePatient
         }
 
         return DB::transaction(function () use ($patient, $by, $now) {
-            foreach (Patient::PII as $field) {
+            foreach ([...Patient::PII, ...Patient::PENDING_CONTACT] as $field) {
                 $patient->{$field} = null;
             }
 

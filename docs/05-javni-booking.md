@@ -14,7 +14,7 @@ Prije koraka 6 radi se ponovna provjera slota (`CreateAppointment`). Ako je slot
 
 ## Pacijent pri online rezervaciji
 - Traži se postojeći pacijent: (`email_idx` I `dob_idx`) ILI (`phone_idx` I `dob_idx`) → termin se veže na njega.
-- Postojeći podaci pacijenta se **ne prepisuju** iz javne forme (sprječava preuzimanje tuđeg zapisa). Ako se kontakt razlikuje, termin dobiva interni komentar "Pacijent je pri rezervaciji naveo drugačiji kontakt" i tag `provjeri-kontakt`; novi kontakt ide u komentar (šifrirano).
+- Postojeći podaci pacijenta se **ne prepisuju** iz javne forme (sprječava preuzimanje tuđeg zapisa). Ako se kontakt razlikuje, novi kontakt čeka na **pacijentu** (šifrirana polja, tag `provjeri-kontakt`, komentar; akcija "Provjeri kontakt", `07-pacijenti.md`).
 - Inače se kreira novi pacijent.
 - Odgovor korisniku je **uvijek isti**, bez obzira postoji li pacijent (nema otkrivanja).
 
@@ -36,7 +36,7 @@ Prije koraka 6 radi se ponovna provjera slota (`CreateAppointment`). Ako je slot
 
 ## Implementacija (Faza 5)
 - `App\Livewire\Booking\BookingWizard` (`/`, layout `resources/views/layouts/public.blade.php`, Tailwind iz `resources/css/app.css`). Svaki odabir (lokacija, usluga, dan, vrijeme) ponovno se provjerava na serveru; nedozvoljen → 404.
-- Rezervacija: `App\Actions\Appointments\BookOnline` (pacijent preko `OnlinePatientResolver` + `CreateAppointment` u jednoj transakciji, pa zauzet slot ne ostavlja novog pacijenta). Drugačiji kontakt postojećeg pacijenta → šifrirani komentar (bez autora) i tag `provjeri-kontakt`.
+- Rezervacija: `App\Actions\Appointments\BookOnline` (pacijent preko `OnlinePatientResolver` + `CreateAppointment` u jednoj transakciji, pa zauzet slot ne ostavlja novog pacijenta). Drugačiji kontakt postojećeg pacijenta → `Patient::notePendingContact` (polja na čekanju, tag pacijenta) i šifrirani komentar na pacijentu (bez autora), samo kad je kontakt nov.
 - Isti odgovor ("Provjerite email") i za honeypot, i za prekoračen limit od 2 nepotvrđene rezervacije po emailu. Limit po IP-u (5/h) prikazuje poruku.
 - Turnstile je obavezan u produkciji; lokalno samo ako su ključevi postavljeni.
 - Turnstile se iscrtava **eksplicitno** (`?render=explicit`, `bookingTurnstile()` u layoutu), jer korak 5 nastaje bez ponovnog učitavanja stranice pa ga automatsko iscrtavanje ne vidi. Token vrijedi jednom: provjerava se tek kad su sva ostala polja ispravna, a nakon neuspjeha widget dobiva event `turnstile-reset`.

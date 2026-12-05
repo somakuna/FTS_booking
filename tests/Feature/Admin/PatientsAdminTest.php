@@ -235,3 +235,80 @@ it('shows the patient appointments in tabs', function () {
         ->assertCanSeeTableRecords([$past])
         ->assertCanNotSeeTableRecords([$upcoming]);
 });
+
+describe('different contact from an online booking (user request 05.12.2026.)', function () {
+    beforeEach(function () {
+        $this->marko->notePendingContact('marko.novi@example.com', '091 234 5678');
+        $this->marko->refresh();
+    });
+
+    it('shows it on the patient and offers "Provjeri kontakt"', function () {
+        expect($this->marko->pending_email)->toBe('marko.novi@example.com')
+            ->and($this->marko->pending_phone)->toBeNull() // same number: nothing pending
+            ->and($this->marko->tagsWithType(Tag::TYPE_PATIENT)->pluck('name')->all())->toBe([Patient::CHECK_CONTACT_TAG]);
+
+        Livewire::test(ViewPatient::class, ['record' => $this->marko->id])
+            ->assertSee('Drugačiji kontakt iz online rezervacije')
+            ->assertSee('marko.novi@example.com')
+            ->assertActionVisible('checkContact');
+    });
+
+    it('takes over the ticked contact and removes the tag', function () {
+        Livewire::test(ViewPatient::class, ['record' => $this->marko->id])
+            ->callAction('checkContact', data: ['take_email' => true])
+            ->assertHasNoActionErrors()
+            ->assertNotified('Kontakt je ažuriran.')
+            ->assertActionHidden('checkContact');
+
+        $marko = $this->marko->fresh();
+        expect($marko->email)->toBe('marko.novi@example.com')
+            ->and($marko->hasPendingContact())->toBeFalse()
+            ->and($marko->tagsWithType(Tag::TYPE_PATIENT))->toBeEmpty();
+    });
+
+    it('keeps the stored contact when nothing is ticked (a typo)', function () {
+        Livewire::test(ViewPatient::class, ['record' => $this->marko->id])
+            ->callAction('checkContact', data: ['take_email' => false])
+            ->assertNotified('Zadržan je postojeći kontakt.');
+
+        $marko = $this->marko->fresh();
+        expect($marko->email)->toBe('marko@example.com')
+            ->and($marko->hasPendingContact())->toBeFalse()
+            ->and($marko->tagsWithType(Tag::TYPE_PATIENT))->toBeEmpty();
+    });
+
+    it('is settled when staff edit the contact by hand, not by other edits', function () {
+        Livewire::test(EditPatient::class, ['record' => $this->marko->id])
+            ->fillForm(['first_name' => 'Marko Ivan'])
+            ->call('save')
+            ->assertHasNoFormErrors();
+        expect($this->marko->fresh()->hasPendingContact())->toBeTrue();
+
+        Livewire::test(EditPatient::class, ['record' => $this->marko->id])
+            ->fillForm(['email' => 'treci@example.com'])
+            ->call('save')
+            ->assertHasNoFormErrors();
+        $marko = $this->marko->fresh();
+        expect($marko->hasPendingContact())->toBeFalse()
+            ->and($marko->tagsWithType(Tag::TYPE_PATIENT))->toBeEmpty();
+    });
+
+    it('is shown on the appointment as a patient tag', function () {
+        $appointment = Appointment::factory()->for($this->marko)->create();
+
+        $this->get("/admin/termini/{$appointment->id}")->assertOk()->assertSee('Tagovi pacijenta')->assertSee(Patient::CHECK_CONTACT_TAG);
+    });
+
+    it('is encrypted, erased by anonymization and included in the GDPR export', function () {
+        expect((string) DB::table('patients')->where('id', $this->marko->id)->value('pending_email'))
+            ->not->toBe('')->not->toContain('marko.novi');
+
+        expect(app(PatientExport::class)->toArray($this->marko)['pacijent']['novi_kontakt_neprovjeren'])
+            ->toBe(['email' => 'marko.novi@example.com', 'telefon' => null]);
+
+        app(AnonymizePatient::class)($this->marko);
+
+        $raw = DB::table('patients')->where('id', $this->marko->id)->first();
+        expect($raw->pending_email)->toBeNull()->and($raw->pending_phone)->toBeNull();
+    });
+});

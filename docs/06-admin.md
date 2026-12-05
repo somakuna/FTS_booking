@@ -10,7 +10,7 @@ Pristup: `User::canAccessPanel()` → `is_active`. MFA opcionalna (korisnik je u
 - Boje djelatnika, usluga i lokacija: forme primaju samo `#rrggbb`; sve što boju stavlja u CSS ide kroz `App\Support\HexColor` (neispravna vrijednost → zadana smaragdna).
 - **Agenda**: popis po danima (filteri kao u kalendaru), stranica za ispis `/admin/agenda/print`.
 - **Termini**: tablica (datum, vrijeme, pacijent, usluga, lokacija, korisnik, status, tagovi). Filteri, grupne akcije (promjena statusa, tag), export CSV.
-- **Pacijenti**: vlastita pretraga (`PatientSearch`). Detalji: termini (nadolazeći / prošli / otkazani i nedolasci), komentari, tagovi, poslani mailovi, gumb "Novi termin", akcija "Spoji s…", "Izvoz podataka (GDPR)". Podstranica "Mogući duplikati".
+- **Pacijenti**: vlastita pretraga (`PatientSearch`). Detalji: termini (nadolazeći / prošli / otkazani i nedolasci), komentari, tagovi, poslani mailovi, gumb "Novi termin", "Provjeri kontakt" (drugačiji kontakt iz online rezervacije, `07-pacijenti.md`), akcija "Spoji s…", "Izvoz podataka (GDPR)". Podstranica "Mogući duplikati".
 
 **Postavke**
 - **Lokacije**, **Usluge** (s pravilima i dodjelom korisnika/lokacija), **Dodatna polja**.

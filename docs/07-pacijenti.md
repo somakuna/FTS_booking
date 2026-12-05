@@ -51,6 +51,14 @@ Implementacija:
 
 Filament: tablica Pacijenti koristi vlastiti query (`whereKey($ids)`) umjesto `->searchable()`; isto za globalnu pretragu (`getGlobalSearchResults`) i autocomplete u formi termina.
 
+## Drugačiji kontakt (online rezervacija)
+Kad se online rezervacija veže na postojećeg pacijenta (`05-javni-booking.md`), a mail ili telefon se razlikuju, karton se **ne mijenja**. Razlika čeka na **pacijentu** (ne na terminu, zahtjev korisnika 05.12.2026.):
+- `pending_email` / `pending_phone` (šifrirano; samo polja koja se razlikuju), tag pacijenta `provjeri-kontakt` (`Patient::CHECK_CONTACT_TAG`) i jedan komentar na pacijentu s terminom i novim kontaktom (`Patient::notePendingContact`).
+- Isti kontakt ponovno: ništa novo (ni komentar ni tag). Drugačiji novi kontakt zamjenjuje onaj na čekanju i dodaje komentar.
+- Na pacijentu: upozorenje (Callout) i akcija **"Provjeri kontakt"** — označena polja se preuzimaju u karton, ništa označeno = zadrži postojeći; u oba slučaja polja na čekanju i tag se brišu (`Patient::resolvePendingContact`).
+- Ručna izmjena maila ili telefona u "Uredi" također zatvara kontakt na čekanju. Na detaljima termina vide se "Tagovi pacijenta".
+- Anonimizacija briše i polja na čekanju; GDPR izvoz ih sadrži (`novi_kontakt_neprovjeren`).
+
 ## Duplikati (`DuplicateFinder`)
 Par je mogući duplikat ako dijeli: `phone_idx`, ili `email_idx`, ili (`first_name_idx` + `last_name_idx` + `dob_idx`). Stranica "Mogući duplikati" prikazuje parove nakon dešifriranja i provjere; par se može označiti "nije duplikat" (tablica `patient_not_duplicates`).
 

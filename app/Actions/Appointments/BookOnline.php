@@ -26,8 +26,6 @@ final class BookOnline
 {
     public const MAX_PENDING_PER_EMAIL = 2;
 
-    public const CHECK_CONTACT_TAG = 'provjeri-kontakt';
-
     public function __construct(
         private CreateAppointment $create,
         private OnlinePatientResolver $patients,
@@ -69,7 +67,7 @@ final class BookOnline
             );
 
             if ($resolved['contact_differs']) {
-                $this->flagDifferentContact($created->appointment, $person);
+                $this->flagDifferentContact($resolved['patient'], $created->appointment, $person);
             }
 
             return $created;
@@ -102,19 +100,29 @@ final class BookOnline
     }
 
     /**
-     * The stored contact is kept; the new one goes into an (encrypted)
-     * internal comment and the appointment gets a tag for staff.
+     * The stored contact is kept. The new one waits on the PATIENT (it is
+     * their data, not the appointment's): encrypted pending fields, the
+     * "provjeri-kontakt" tag and one comment saying where it came from.
+     * The same contact given again adds nothing.
      *
      * @param  array{email: string, phone: string}  $person
      */
-    private function flagDifferentContact(Appointment $appointment, array $person): void
+    private function flagDifferentContact(Patient $patient, Appointment $appointment, array $person): void
     {
-        $comment = new Comment([
-            'body' => "Pacijent je pri rezervaciji naveo drugačiji kontakt.\nEmail: {$person['email']}\nTelefon: {$person['phone']}",
-        ]);
-        $comment->commentable()->associate($appointment);
-        $comment->save();
+        if (! $patient->notePendingContact($person['email'], $person['phone'])) {
+            return;
+        }
 
-        $appointment->attachTag(self::CHECK_CONTACT_TAG, Tag::TYPE_APPOINTMENT);
+        $when = $appointment->starts_at->setTimezone(config('booking.timezone'))->format('d.m.Y. H:i');
+        $lines = array_filter([
+            "Kod online rezervacije (termin {$when}) naveden je drugačiji kontakt:",
+            $patient->pending_email ? "Email: {$patient->pending_email}" : null,
+            $patient->pending_phone ? "Telefon: {$patient->pending_phone}" : null,
+            'Preuzmi ga ili odbaci gumbom "Provjeri kontakt".',
+        ]);
+
+        $comment = new Comment(['body' => implode("\n", $lines)]);
+        $comment->commentable()->associate($patient);
+        $comment->save();
     }
 }

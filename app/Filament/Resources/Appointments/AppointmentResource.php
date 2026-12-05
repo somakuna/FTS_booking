@@ -59,7 +59,7 @@ class AppointmentResource extends Resource
 
     public static function getEloquentQuery(): Builder
     {
-        return parent::getEloquentQuery()->with(['patient', 'service', 'location', 'user', 'tags']);
+        return parent::getEloquentQuery()->with(['patient.tags', 'service', 'location', 'user', 'tags']);
     }
 
     public static function getRelations(): array

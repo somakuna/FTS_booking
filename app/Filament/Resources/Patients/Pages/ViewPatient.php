@@ -17,6 +17,7 @@ class ViewPatient extends ViewRecord
     protected function getHeaderActions(): array
     {
         return [
+            PatientActions::checkContact(),
             PatientActions::newAppointment(),
             EditAction::make(),
             PatientActions::merge(),

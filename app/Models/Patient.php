@@ -7,6 +7,7 @@ use App\Services\CipherSweet\NormalizeEmail;
 use App\Services\CipherSweet\NormalizeName;
 use App\Services\CipherSweet\NormalizePhone;
 use App\Services\CipherSweet\Prefix3;
+use App\Services\Patients\PhoneNormalizer;
 use Carbon\CarbonImmutable;
 use Database\Factories\PatientFactory;
 use DateTimeInterface;
@@ -51,8 +52,14 @@ class Patient extends Model implements CipherSweetEncrypted
         'last_activity_at',
     ];
 
+    /** Contact given at an online booking that differs from the stored one. */
+    public const PENDING_CONTACT = ['pending_email', 'pending_phone'];
+
+    /** Patient tag while a pending contact waits for staff. */
+    public const CHECK_CONTACT_TAG = 'provjeri-kontakt';
+
     /** Audit log: names of changed PII fields only, never values. */
-    protected array $activityRedacted = self::PII;
+    protected array $activityRedacted = [...self::PII, ...self::PENDING_CONTACT];
 
     public static function configureCipherSweet(EncryptedRow $encryptedRow): void
     {
@@ -68,7 +75,10 @@ class Patient extends Model implements CipherSweetEncrypted
             ->addOptionalTextField('phone')
             ->addBlindIndex('phone', new BlindIndex('phone_idx', [new NormalizePhone], 32, self::fastHash()))
             ->addOptionalTextField('date_of_birth')
-            ->addBlindIndex('date_of_birth', new BlindIndex('dob_idx', [], 32, self::fastHash()));
+            ->addBlindIndex('date_of_birth', new BlindIndex('dob_idx', [], 32, self::fastHash()))
+            // Contact from an online booking, waiting for staff (no search on it).
+            ->addOptionalTextField('pending_email')
+            ->addOptionalTextField('pending_phone');
     }
 
     /** Slow (Argon2id) unless explicitly switched off — see config/booking.php. */
@@ -131,6 +141,65 @@ class Patient extends Model implements CipherSweetEncrypted
     public function isAnonymized(): bool
     {
         return $this->anonymized_at !== null;
+    }
+
+    /**
+     * Contact given at an online booking that differs from the stored one:
+     * kept aside (the record is never overwritten from the public form) and
+     * the patient gets the "provjeri-kontakt" tag. Returns false when there
+     * is nothing new (same contact, or the same one already waiting).
+     */
+    public function notePendingContact(string $email, string $phone): bool
+    {
+        $email = trim($email);
+        $phone = trim($phone);
+        $pendingEmail = mb_strtolower($email) !== mb_strtolower((string) $this->email) && $email !== '' ? $email : null;
+        $pendingPhone = PhoneNormalizer::normalize($phone) !== PhoneNormalizer::normalize($this->phone) && $phone !== '' ? $phone : null;
+
+        if ($pendingEmail === null && $pendingPhone === null) {
+            return false;
+        }
+
+        $alreadyWaiting = mb_strtolower((string) $pendingEmail) === mb_strtolower((string) $this->pending_email)
+            && PhoneNormalizer::normalize($pendingPhone) === PhoneNormalizer::normalize($this->pending_phone);
+
+        if (! $alreadyWaiting) {
+            $this->forceFill(['pending_email' => $pendingEmail, 'pending_phone' => $pendingPhone])->save();
+        }
+
+        $this->attachTag(self::CHECK_CONTACT_TAG, Tag::TYPE_PATIENT);
+
+        return ! $alreadyWaiting;
+    }
+
+    public function hasPendingContact(): bool
+    {
+        return filled($this->pending_email) || filled($this->pending_phone);
+    }
+
+    /**
+     * Staff decided: take over the chosen fields ("email", "phone") from the
+     * pending contact, drop the rest, remove the tag.
+     *
+     * @param  list<string>  $takeOver
+     */
+    public function resolvePendingContact(array $takeOver = []): void
+    {
+        foreach (array_intersect($takeOver, ['email', 'phone']) as $field) {
+            if (filled($this->{"pending_{$field}"})) {
+                $this->{$field} = $this->{"pending_{$field}"};
+            }
+        }
+
+        if ($this->hasPendingContact()) {
+            $this->forceFill(['pending_email' => null, 'pending_phone' => null]);
+        }
+
+        if ($this->isDirty()) {
+            $this->save();
+        }
+
+        $this->detachTag(self::CHECK_CONTACT_TAG, Tag::TYPE_PATIENT);
     }
 
     public function dateOfBirthAsDate(): ?CarbonImmutable

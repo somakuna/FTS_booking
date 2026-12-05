@@ -382,11 +382,36 @@ describe('existing patients', function () {
             ->and($existing->fresh()->first_name)->toBe('Marko')
             ->and($existing->fresh()->phone)->toBe('098 111 222');
 
-        // different phone → comment for staff and a tag
+        // different phone → waits on the PATIENT: pending field, tag, one comment (user request 05.12.2026.)
+        $patient = $existing->fresh();
         $comment = Comment::sole();
-        expect($comment->body)->toContain('091 234 5678')
+        expect($patient->pending_phone)->toBe('091 234 5678')
+            ->and($patient->pending_email)->toBeNull()
+            ->and($patient->tagsWithType(Tag::TYPE_PATIENT)->pluck('name')->all())->toBe([Patient::CHECK_CONTACT_TAG])
+            ->and($comment->commentable->is($patient))->toBeTrue()
+            ->and($comment->body)->toContain('091 234 5678')->toContain('01.03.2027. 09:00')
             ->and($comment->user_id)->toBeNull()
-            ->and($created->appointment->tagsWithType(Tag::TYPE_APPOINTMENT)->pluck('name')->all())->toBe([BookOnline::CHECK_CONTACT_TAG]);
+            ->and($created->appointment->tagsWithType(Tag::TYPE_APPOINTMENT))->toBeEmpty();
+    });
+
+    it('notes the same different contact only once', function () {
+        $existing = Patient::factory()->create(['email' => 'marko@example.com', 'phone' => '098 111 222', 'date_of_birth' => '1980-05-04']);
+
+        $book = fn (string $time, array $person) => app(BookOnline::class)($this->service, $this->location, CarbonImmutable::parse("2027-03-01 {$time}", 'Europe/Zagreb'), person($person));
+
+        $book('08:00', []);
+        $book('08:30', ['phone' => '+385 91 234 5678']); // same number, other notation
+
+        expect(Comment::count())->toBe(1)
+            ->and($existing->fresh()->tagsWithType(Tag::TYPE_PATIENT))->toHaveCount(1);
+
+        // A third, again different contact is new information (the first two
+        // are confirmed meanwhile: max 2 unconfirmed bookings per email).
+        Appointment::query()->update(['status' => AppointmentStatus::Booked->value]);
+        $book('09:00', ['phone' => '095 999 888']);
+
+        expect(Comment::count())->toBe(2)
+            ->and($existing->fresh()->pending_phone)->toBe('095 999 888');
     });
 
     it('matches by phone and date of birth too, but not by name alone', function () {

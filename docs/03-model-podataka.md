@@ -68,6 +68,7 @@ Soft delete je potreban da ručno obrisani blagdan ostane obrisan (`holidays:syn
 | Kolona | Tip |
 |---|---|
 | first_name, last_name, email, phone, date_of_birth | text (E, CipherSweet) |
+| pending_email, pending_phone | text null (E, CipherSweet, bez blind indexa) — drugačiji kontakt iz online rezervacije dok ga osoblje ne preuzme ili odbaci (`07-pacijenti.md`) |
 | privacy_consent_at | datetime |
 | merged_into_id | FK patients null |
 | last_activity_at | datetime (za GDPR rok čuvanja) |

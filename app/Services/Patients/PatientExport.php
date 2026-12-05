@@ -33,6 +33,10 @@ final class PatientExport
                 'datum_rodenja' => $patient->date_of_birth,
                 'telefon' => $patient->phone,
                 'email' => $patient->email,
+                // Given at an online booking, not yet checked by staff.
+                'novi_kontakt_neprovjeren' => $patient->hasPendingContact()
+                    ? ['email' => $patient->pending_email, 'telefon' => $patient->pending_phone]
+                    : null,
                 'privola' => $local($patient->privacy_consent_at),
                 'tagovi' => $patient->tagsWithType(Tag::TYPE_PATIENT)->pluck('name')->all(),
             ],

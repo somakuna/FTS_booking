@@ -64,6 +64,7 @@ Odluka korisnika (03.12.2026.): prvo se dovršava sve što ne traži server, dom
 - [x] "Dodaj u kalendar" (.ics) na stranici "Vaš termin", zahtjev korisnika 05.12.2026.
 - [x] Novo osoblje: sve obavijesti mailom zadano isključene, zahtjev korisnika 05.12.2026.
 - [x] Komentari uvijek vidljivi ispod podataka termina i pacijenta (ne u tabu), zahtjev korisnika 05.12.2026.
+- [x] Drugačiji kontakt iz online rezervacije čeka na pacijentu (tag, "Provjeri kontakt"), zahtjev korisnika 05.12.2026.
 - [ ] Ostale obavijesti iz prijedloga 9 (otkazivanje od pacijenta, web push) — po dogovoru
 
 ## Faza 8 — Produkcija (na kraju; traži domenu, SMTP providera i pristup serveru)

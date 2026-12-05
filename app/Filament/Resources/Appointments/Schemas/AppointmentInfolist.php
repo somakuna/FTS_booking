@@ -54,6 +54,14 @@ class AppointmentInfolist
                         ->label('Datum rođenja')
                         ->state(fn (Appointment $record) => $record->patient?->dateOfBirthAsDate()?->format('d.m.Y.'))
                         ->placeholder('—'),
+                    // The patient's own tags (e.g. "provjeri-kontakt") seen from the appointment too.
+                    TextEntry::make('patient_tags')
+                        ->label('Tagovi pacijenta')
+                        ->badge()
+                        ->state(fn (Appointment $record) => $record->patient ? Tags::names($record->patient, Tag::TYPE_PATIENT) : [])
+                        ->color(fn (string $state) => Tags::color($state, Tag::TYPE_PATIENT))
+                        ->url(fn (Appointment $record) => $record->patient ? PatientResource::getUrl('view', ['record' => $record->patient]) : null)
+                        ->placeholder('—'),
                 ]),
             ]),
             Section::make('Dodatna polja')

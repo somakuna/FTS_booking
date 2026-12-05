@@ -11,6 +11,7 @@ use App\Models\Patient;
 use App\Services\Patients\PatientExport;
 use App\Services\Patients\PatientSearch;
 use Filament\Actions\Action;
+use Filament\Forms\Components\Checkbox;
 use Filament\Forms\Components\Radio;
 use Filament\Forms\Components\Select;
 use Filament\Forms\Components\TextInput;
@@ -85,6 +86,42 @@ final class PatientActions
                 app(MergePatients::class)($record, $duplicate, $data['choices'] ?? [], auth()->user());
 
                 Notification::make()->success()->title('Pacijenti su spojeni.')->send();
+            });
+    }
+
+    /**
+     * "Provjeri kontakt": the patient gave a different email/phone at an
+     * online booking (docs/07-pacijenti.md → Drugačiji kontakt). Ticked
+     * fields are taken over; the rest is dropped; the tag goes away.
+     */
+    public static function checkContact(): Action
+    {
+        $line = fn (?string $old, ?string $new) => ($new ?? '—').' (sada: '.($old ?: '—').')';
+
+        return Action::make('checkContact')
+            ->label('Provjeri kontakt')
+            ->icon(Heroicon::OutlinedExclamationTriangle)
+            ->color('warning')
+            ->visible(fn (Patient $record) => ! $record->isAnonymized() && $record->hasPendingContact())
+            ->modalHeading('Drugačiji kontakt iz online rezervacije')
+            ->modalDescription('Pacijent je kod naručivanja upisao kontakt koji se razlikuje od onoga u kartonu. Označi što preuzimaš; ništa označeno = zadrži postojeći (npr. tipfeler).')
+            ->modalSubmitActionLabel('Spremi')
+            ->modalCancelActionLabel('Odustani')
+            ->schema(fn (Patient $record) => array_values(array_filter([
+                filled($record->pending_email) ? Checkbox::make('take_email')
+                    ->label('Novi email: '.$line($record->email, $record->pending_email))
+                    ->tip('Označi ako je novi email ispravan; zamijenit će stari u kartonu. Primjer: pacijent je promijenio adresu.') : null,
+                filled($record->pending_phone) ? Checkbox::make('take_phone')
+                    ->label('Novi telefon: '.$line($record->phone, $record->pending_phone))
+                    ->tip('Označi ako je novi broj ispravan; zamijenit će stari u kartonu. Primjer: novi broj mobitela.') : null,
+            ])))
+            ->action(function (Patient $record, array $data) {
+                $takeOver = array_keys(array_filter(['email' => $data['take_email'] ?? false, 'phone' => $data['take_phone'] ?? false]));
+                $record->resolvePendingContact($takeOver);
+
+                Notification::make()->success()
+                    ->title($takeOver === [] ? 'Zadržan je postojeći kontakt.' : 'Kontakt je ažuriran.')
+                    ->send();
             });
     }
 

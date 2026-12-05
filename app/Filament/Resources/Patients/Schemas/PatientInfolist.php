@@ -18,6 +18,13 @@ class PatientInfolist
             Callout::make('Anonimizirani pacijent')
                 ->description(fn (Patient $record) => 'Osobni podaci obrisani '.$record->anonymized_at?->setTimezone(config('booking.timezone'))->format('d.m.Y.').'.')
                 ->visible(fn (Patient $record) => $record->isAnonymized()),
+            Callout::make('Drugačiji kontakt iz online rezervacije')
+                ->warning()
+                ->description(fn (Patient $record) => collect([
+                    $record->pending_email ? 'Email: '.$record->pending_email : null,
+                    $record->pending_phone ? 'Telefon: '.$record->pending_phone : null,
+                ])->filter()->implode(' · ').'. Preuzmi ga ili odbaci gumbom "Provjeri kontakt".')
+                ->visible(fn (Patient $record) => ! $record->isAnonymized() && $record->hasPendingContact()),
             Section::make()->columns(3)->schema([
                 TextEntry::make('first_name')->label('Ime')->placeholder('—'),
                 TextEntry::make('last_name')->label('Prezime')->placeholder('—'),
