@@ -480,6 +480,55 @@ final class AppointmentActions
             ->deselectRecordsAfterCompletion();
     }
 
+    /**
+     * Cancel many at once, e.g. the appointments of a sick staff member
+     * nobody can take over ("Riješi termine" from a closure). Not allowed
+     * ones (already past, cancelled…) are skipped and counted.
+     */
+    public static function bulkCancel(): BulkAction
+    {
+        return BulkAction::make('bulkCancel')
+            ->label('Otkaži')
+            ->icon(Heroicon::OutlinedXCircle)
+            ->color('danger')
+            ->modalHeading('Otkaži odabrane termine')
+            ->modalDescription('Termini se otkazuju i oslobađaju vrijeme. Pacijenti s mailom dobiju obavijest o otkazivanju s razlogom.')
+            ->modalSubmitActionLabel('Otkaži termine')
+            ->modalCancelActionLabel('Odustani')
+            ->schema([
+                Textarea::make('reason')
+                    ->tip('Kratko objašnjenje za pacijente, ide u mail o otkazivanju. Primjer: Bolest djelatnika, javit ćemo vam novi termin.')
+                    ->label('Razlog')
+                    ->helperText('Vidljiv pacijentima u mailu o otkazivanju.')
+                    ->maxLength(255),
+                Toggle::make('notify_patient')
+                    ->tip('Pacijenti s mailom dobiju obavijest; bez maila se preskaču (nazovite ih). Primjer: isključi ako ste ih već sve nazvali.')
+                    ->label('Obavijesti pacijente mailom')
+                    ->default(true),
+            ])
+            ->action(function (Collection $records, array $data) {
+                $done = 0;
+
+                foreach ($records as $record) {
+                    try {
+                        app(CancelAppointment::class)($record, Actor::Clinic, $data['reason'] ?? null, (bool) ($data['notify_patient'] ?? false));
+                        $done++;
+                    } catch (InvalidStatusTransition) {
+                        // not cancellable (e.g. already past or cancelled) — skipped
+                    }
+                }
+
+                $skipped = $records->count() - $done;
+
+                Notification::make()
+                    ->title("Otkazano: {$done}".($skipped ? ", preskočeno: {$skipped}" : ''))
+                    ->body($skipped ? 'Preskočeni su termini koji se više ne mogu otkazati.' : null)
+                    ->status($skipped ? 'warning' : 'success')
+                    ->send();
+            })
+            ->deselectRecordsAfterCompletion();
+    }
+
     public static function bulkTag(): BulkAction
     {
         return BulkAction::make('bulkTag')

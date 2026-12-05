@@ -4,16 +4,20 @@ namespace App\Filament\Resources\Appointments\Tables;
 
 use App\Enums\AppointmentSource;
 use App\Enums\AppointmentStatus;
+use App\Enums\ExceptionType;
 use App\Filament\Actions\AppointmentActions;
 use App\Filament\Support\LocationBadge;
 use App\Filament\Support\Tags;
 use App\Models\Appointment;
+use App\Models\ScheduleException;
 use App\Models\Tag;
+use App\Services\Availability\ClosureConflicts;
 use App\Services\Patients\PatientSearch;
 use Carbon\CarbonImmutable;
 use Filament\Actions\BulkActionGroup;
 use Filament\Actions\ViewAction;
 use Filament\Forms\Components\DatePicker;
+use Filament\Forms\Components\Select;
 use Filament\Support\Icons\Heroicon;
 use Filament\Tables\Columns\Column;
 use Filament\Tables\Columns\IconColumn;
@@ -49,6 +53,7 @@ class AppointmentsTable
                 BulkActionGroup::make([
                     AppointmentActions::bulkStatus(),
                     AppointmentActions::bulkChangeUser(),
+                    AppointmentActions::bulkCancel(),
                     AppointmentActions::bulkTag(),
                 ]),
             ]);
@@ -146,6 +151,32 @@ class AppointmentsTable
             Tags::filter(Tag::TYPE_APPOINTMENT),
             TernaryFilter::make('outside_policy')
                 ->label('Izvan pravila'),
+            // "Riješi termine" from a closure (sick leave) opens the list with this filter.
+            Filter::make('closure')
+                ->schema([
+                    Select::make('exception')
+                        ->tip('Termini koji još dolaze, a padaju u odabrano neradno vrijeme. Primjer: bolovanje Ane od 12.12.')
+                        ->label('U neradnom vremenu (zatvaranje)')
+                        ->options(fn () => ScheduleException::query()
+                            ->with(['user', 'location'])
+                            ->where('type', ExceptionType::Closed->value)
+                            ->where('date_until', '>=', CarbonImmutable::now(config('booking.timezone'))->toDateString())
+                            ->orderBy('date_from')
+                            ->limit(200)
+                            ->get()
+                            ->mapWithKeys(fn (ScheduleException $e) => [$e->id => ClosureConflicts::label($e)]))
+                        ->searchable(),
+                ])
+                ->columnSpanFull()
+                ->query(fn (Builder $query, array $data) => $query->when(
+                    filled($data['exception'] ?? null),
+                    fn (Builder $q) => $q->whereKey(($e = ScheduleException::query()->find($data['exception']))
+                        ? app(ClosureConflicts::class)->forException($e)->modelKeys()
+                        : []),
+                ))
+                ->indicateUsing(fn (array $data) => filled($data['exception'] ?? null) && ($e = ScheduleException::query()->with(['user', 'location'])->find($data['exception']))
+                    ? 'Zatvaranje: '.ClosureConflicts::label($e)
+                    : null),
         ];
     }
 

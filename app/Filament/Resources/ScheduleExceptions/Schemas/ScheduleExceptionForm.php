@@ -3,18 +3,26 @@
 namespace App\Filament\Resources\ScheduleExceptions\Schemas;
 
 use App\Enums\ExceptionType;
+use App\Models\Appointment;
+use App\Services\Availability\ClosureConflicts;
 use Filament\Forms\Components\DatePicker;
 use Filament\Forms\Components\Select;
 use Filament\Forms\Components\TextInput;
 use Filament\Forms\Components\TimePicker;
 use Filament\Forms\Components\ToggleButtons;
+use Filament\Schemas\Components\Callout;
 use Filament\Schemas\Components\Section;
 use Filament\Schemas\Components\Utilities\Get;
 use Filament\Schemas\Schema;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Collection;
+use Illuminate\Support\HtmlString;
 
 class ScheduleExceptionForm
 {
+    /** Conflicts listed in the form at most; the rest as "… i još N". */
+    public const SHOWN = 10;
+
     public static function configure(Schema $schema): Schema
     {
         $isExtraOpen = fn (Get $get): bool => self::type($get) === ExceptionType::ExtraOpen;
@@ -50,19 +58,22 @@ class ScheduleExceptionForm
                             ->tip('Zadnji dan, uključivo; prazno = samo jedan dan. Primjer: 15.08.2027.')
                             ->label('Do datuma (uključivo)')
                             ->helperText('Prazno = isti dan.')
-                            ->afterOrEqual('date_from'),
+                            ->afterOrEqual('date_from')
+                            ->live(onBlur: true),
                         TimePicker::make('time_from')
                             ->tip('Od kada u danu; prazno = cijeli dan. Primjer: 12:00 za slobodno poslijepodne.')
                             ->label('Od sata')
                             ->helperText(fn (Get $get) => $isExtraOpen($get) ? null : 'Prazno = cijeli dan.')
                             ->required($isExtraOpen)
-                            ->requiredWith('time_until'),
+                            ->requiredWith('time_until')
+                            ->live(onBlur: true),
                         TimePicker::make('time_until')
                             ->tip('Do kada u danu, 24-satno. Primjer: 16:00.')
                             ->label('Do sata')
                             ->required($isExtraOpen)
                             ->requiredWith('time_from')
-                            ->after('time_from'),
+                            ->after('time_from')
+                            ->live(onBlur: true),
                         Select::make('user_id')
                             ->tip('Na koga se odnosi; prazno = svi djelatnici. Primjer: samo Ana.')
                             ->label('Korisnik')
@@ -70,6 +81,7 @@ class ScheduleExceptionForm
                             ->placeholder('Svi korisnici')
                             ->searchable()
                             ->preload()
+                            ->live()
                             ->required($isExtraOpen),
                         Select::make('location_id')
                             ->tip('Na koju lokaciju; prazno = sve lokacije. Primjer: Centar zatvoren zbog radova.')
@@ -77,9 +89,56 @@ class ScheduleExceptionForm
                             ->relationship('location', 'name', fn (Builder $query) => $query->orderBy('sort'))
                             ->placeholder('Sve lokacije')
                             ->preload()
+                            ->live()
                             ->required($isExtraOpen),
                     ]),
+                Callout::make(fn (Get $get) => self::conflictsTitle(self::conflicts($get)))
+                    ->warning()
+                    ->description(fn (Get $get) => self::conflictsText(self::conflicts($get)))
+                    ->visible(fn (Get $get) => self::type($get) === ExceptionType::Closed && self::conflicts($get)->isNotEmpty()),
             ]);
+    }
+
+    /**
+     * Appointments still to come in the time being closed (user request
+     * 05.12.2026.): shown before saving, solved afterwards via "Riješi termine".
+     *
+     * @return Collection<int, Appointment>
+     */
+    public static function conflicts(Get $get): Collection
+    {
+        return app(ClosureConflicts::class)->find([
+            'date_from' => $get('date_from'),
+            'date_until' => $get('date_until'),
+            'time_from' => $get('time_from'),
+            'time_until' => $get('time_until'),
+            'user_id' => $get('user_id'),
+            'location_id' => $get('location_id'),
+        ]);
+    }
+
+    /**
+     * @param  Collection<int, Appointment>  $conflicts
+     */
+    public static function conflictsTitle(Collection $conflicts): string
+    {
+        return 'Termini u tom razdoblju: '.$conflicts->count().' (ne mijenjaju se sami)';
+    }
+
+    /**
+     * @param  Collection<int, Appointment>  $conflicts
+     */
+    public static function conflictsText(Collection $conflicts): HtmlString
+    {
+        $lines = $conflicts->take(self::SHOWN)->map(fn (Appointment $a) => e(ClosureConflicts::describe($a)));
+
+        if ($conflicts->count() > self::SHOWN) {
+            $lines->push('… i još '.($conflicts->count() - self::SHOWN));
+        }
+
+        $lines->push('<br>Nakon spremanja klikni "Riješi termine": prebaci ih na drugog djelatnika, premjesti ili otkaži (uz mail pacijentu).');
+
+        return new HtmlString($lines->implode('<br>'));
     }
 
     private static function type(Get $get): ?ExceptionType

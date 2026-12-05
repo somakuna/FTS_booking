@@ -9,13 +9,13 @@ Pristup: `User::canAccessPanel()` → `is_active`. MFA opcionalna (korisnik je u
 - **Moj kalendar**: tjedni prikaz samo za prijavljenog korisnika; zadana boja termina = lokacija.
 - Boje djelatnika, usluga i lokacija: forme primaju samo `#rrggbb`; sve što boju stavlja u CSS ide kroz `App\Support\HexColor` (neispravna vrijednost → zadana smaragdna).
 - **Agenda**: popis po danima (filteri kao u kalendaru), stranica za ispis `/admin/agenda/print`.
-- **Termini**: tablica (datum, vrijeme, pacijent, usluga, lokacija, korisnik, status, tagovi). Filteri, grupne akcije (promjena statusa, tag), export CSV.
+- **Termini**: tablica (datum, vrijeme, pacijent, usluga, lokacija, korisnik, status, tagovi). Filteri (i "U neradnom vremenu" za termine jednog zatvaranja), grupne akcije (promjena statusa, promjena djelatnika, otkazivanje s razlogom i mailom, tag), export CSV.
 - **Pacijenti**: vlastita pretraga (`PatientSearch`). Detalji: termini (nadolazeći / prošli / otkazani i nedolasci), komentari, tagovi, poslani mailovi, gumb "Novi termin", "Provjeri kontakt" (drugačiji kontakt iz online rezervacije, `07-pacijenti.md`), akcija "Spoji s…", "Izvoz podataka (GDPR)". Podstranica "Mogući duplikati".
 
 **Postavke**
 - **Lokacije**, **Usluge** (s pravilima i dodjelom korisnika/lokacija), **Dodatna polja**.
 - **Raspored**: po korisniku tjedna mreža po lokaciji i periodu valjanosti; validacija preklapanja.
-- **Neradni dani i iznimke**: popis + kalendar; gumb "Uvezi blagdane za godinu".
+- **Neradni dani i iznimke**: popis + kalendar; gumb "Uvezi blagdane za godinu". Zatvaranje preko postojećih termina: upozorenje u formi i "Riješi termine" (`04-dostupnost.md` → Zatvaranje s postojećim terminima).
 - **Predlošci mailova**: editor, popis varijabli, pregled na testnom terminu, "Pošalji testni mail".
 - **Osoblje**: CRUD, prekidač online bookinga, postavke obavijesti. Korisnici se deaktiviraju, ne brišu.
 - **Opće postavke**: pravila rezerviranja, globalni prekidač, podaci ustanove, rok čuvanja.

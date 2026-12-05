@@ -51,6 +51,13 @@ Za kalendar na javnoj stranici postoji `availableDays(service, location, month)`
 - Verzija cachea (`availability:version`) mijenja se na `saved`/`deleted` modela `Appointment`, `WorkSchedule`, `ScheduleException`, `Service`, `Location` i `User` (trait `BumpsAvailabilityVersion`) te pri spremanju postavki. Promjene pivota (dodjele usluga) vide se nakon isteka TTL-a od 60 s.
 - Neaktivni korisnici nemaju slotove ni interno. Za javni booking usluga i lokacija moraju biti aktivne.
 
+## Zatvaranje s postojećim terminima
+Neradno vrijeme (`closed`) nikad samo ne mijenja postojeće termine (zahtjev korisnika 05.12.2026.). `App\Services\Availability\ClosureConflicts` nalazi termine koji još dolaze, a padaju u zatvoreno vrijeme: status `booked`, `patient_confirmed` ili `pending_verification` s važećim linkom; korisnik i lokacija iznimke (prazno = svi); cijeli dan ili preklapanje sa satima iznimke na svakom zatvorenom danu.
+- Forma iznimke ih prikazuje uživo (upozorenje s popisom, najviše 10).
+- Nakon spremanja: trajna obavijest s gumbom **"Riješi termine"**; isti gumb ("Riješi termine (N)") je na stranici iznimke dok ih ima.
+- "Riješi termine" otvara Termine s filterom "U neradnom vremenu" (`filters[closure][exception]=ID`): tamo ih se skupno prebacuje ("Promijeni djelatnika"), otkazuje ("Otkaži", razlog + mail pacijentima) ili pojedinačno premješta. Riješeni nestaju s popisa.
+- Uvoz blagdana (`holidays:sync`) ne javlja ništa.
+
 ## Dodjela korisnika (javni booking)
 Pacijent ne bira korisnika. Kad je više korisnika slobodno za isti slot, `App\Services\Availability\StaffAssigner` ih slaže prema postavci `staff_assignment`:
 - `previous_staff` (zadano, odluka 22): prvo djelatnici kod kojih je pacijent stvarno bio (status `arrived`/`completed`), najnoviji posjet prvi; zatim ostali po `least_busy`. Vrijedi za prepoznatog pacijenta (email/telefon + datum rođenja); ako "njegov" djelatnik u tom terminu nije slobodan, dobiva ga netko drugi.
