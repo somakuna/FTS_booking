@@ -244,3 +244,37 @@ it('shows the location as a badge in its colour in the lists (user request 04.12
         ->getTable()->getColumn('location.name')->record(WorkSchedule::query()->with('location')->first());
     expect($schedule->getColor('x'))->toBe($palette);
 });
+
+it('takes the location where the new staff member works when dropped on them (user request 05.12.2026.)', function () {
+    $siget = Location::factory()->create(['name' => 'Siget']);
+    $this->service->locations()->attach($siget);
+    // Ivo works in Siget on Monday afternoons; Ana's appointment is in the first location.
+    WorkSchedule::factory()->create(['user_id' => $this->ivo->id, 'location_id' => $siget->id, 'starts_at' => '13:00', 'ends_at' => '17:00']);
+
+    $calendar = Livewire::test(AppointmentsCalendar::class);
+    $event = appointmentEvents($calendar->instance()->getEventsJs(fetchDay('2027-03-01')))[0];
+    $view = ['type' => 'resourceTimeGridDay', 'title' => '', 'currentStart' => '2027-03-01T00:00:00.000Z', 'currentEnd' => '2027-03-02T00:00:00.000Z', 'activeStart' => '2027-03-01T00:00:00.000Z', 'activeEnd' => '2027-03-02T00:00:00.000Z'];
+
+    // 14:00 in Ivo's column (13:00Z in a UTC+1 browser) → Siget.
+    $calendar->call('onEventDropJs', [
+        'event' => [...$event, 'start' => '2027-03-01T13:00:00.000Z', 'end' => '2027-03-01T13:30:00.000Z'],
+        'oldEvent' => $event,
+        'oldResource' => ['id' => $this->ana->id],
+        'newResource' => ['id' => $this->ivo->id],
+        'view' => $view,
+        'tzOffset' => 60,
+    ])->assertSchemaStateSet(['user_id' => $this->ivo->id, 'location_id' => $siget->id], 'mountedActionSchema0');
+
+    // Changing the time in the modal to the morning brings the first location back.
+    $calendar->fillForm(['time' => '10:00'], 'mountedActionSchema0')
+        ->assertSchemaStateSet(['location_id' => $this->location->id], 'mountedActionSchema0');
+
+    $calendar->fillForm(['time' => '14:00'], 'mountedActionSchema0')
+        ->callMountedAction()
+        ->assertHasNoErrors();
+
+    $a = $this->appointment->fresh();
+    expect($a->user_id)->toBe($this->ivo->id)
+        ->and($a->location_id)->toBe($siget->id)
+        ->and($a->outside_policy)->toBeFalse();
+});

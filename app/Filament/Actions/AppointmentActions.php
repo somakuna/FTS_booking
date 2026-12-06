@@ -34,6 +34,7 @@ use Filament\Notifications\Notification;
 use Filament\Schemas\Components\Callout;
 use Filament\Schemas\Components\Grid;
 use Filament\Schemas\Components\Utilities\Get;
+use Filament\Schemas\Components\Utilities\Set;
 use Filament\Support\Exceptions\Halt;
 use Filament\Support\Icons\Heroicon;
 use Illuminate\Database\Eloquent\Builder;
@@ -219,21 +220,27 @@ final class AppointmentActions
                     ? CarbonImmutable::parse($arguments['start'])
                     : $record->starts_at;
                 $local = $start->setTimezone(config('booking.timezone'));
+                $userId = $arguments['user_id'] ?? $record->user_id;
+                $dropped = isset($arguments['start']) || isset($arguments['user_id']);
 
                 return [
                     'date' => $local->toDateString(),
                     'time' => $local->format('H:i'),
-                    'user_id' => $arguments['user_id'] ?? $record->user_id,
-                    'location_id' => $record->location_id,
+                    'user_id' => $userId,
+                    // Drag & drop: the location where that person works at the new
+                    // time (Marica's Runjaninova → Ivica's Siget), user request 05.12.2026.
+                    'location_id' => ($dropped ? self::workingLocationId($record, (int) $userId, $start) : null) ?? $record->location_id,
                     'notify_patient' => filled($record->patient?->email),
                 ];
             })
             ->schema([
                 Grid::make(2)->schema([
                     DatePicker::make('date')->label('Datum')->required()->live()
-                        ->tip('Novi dan termina. Primjer: 02.03.2027.'),
+                        ->tip('Novi dan termina. Primjer: 02.03.2027.')
+                        ->afterStateUpdated(fn (Get $get, Set $set, Appointment $record) => self::followWorkingLocation($get, $set, $record)),
                     TimePicker::make('time')->label('Početak')->required()->live(onBlur: true)
-                        ->tip('Novi početak, 24-satno. Primjer: 10:30.'),
+                        ->tip('Novi početak, 24-satno. Primjer: 10:30.')
+                        ->afterStateUpdated(fn (Get $get, Set $set, Appointment $record) => self::followWorkingLocation($get, $set, $record)),
                     Select::make('user_id')
                         ->tip('Djelatnik nakon premještanja. Primjer: Ivo umjesto Ane.')
                         ->label('Djelatnik')
@@ -241,9 +248,10 @@ final class AppointmentActions
                             ->whereHas('services', fn (Builder $q) => $q->whereKey($record->service_id))
                             ->orderBy('name')->pluck('name', 'id'))
                         ->required()
-                        ->live(),
+                        ->live()
+                        ->afterStateUpdated(fn (Get $get, Set $set, Appointment $record) => self::followWorkingLocation($get, $set, $record)),
                     Select::make('location_id')
-                        ->tip('Lokacija nakon premještanja. Primjer: Centar.')
+                        ->tip('Lokacija nakon premještanja; sama se postavi na lokaciju na kojoj djelatnik tada radi. Primjer: Siget, kad Ivica popodne radi tamo.')
                         ->label('Lokacija')
                         ->options(fn (Appointment $record) => Location::query()
                             ->whereHas('services', fn (Builder $q) => $q->whereKey($record->service_id))
@@ -583,6 +591,40 @@ final class AppointmentActions
     private static function localStart(string $date, string $time): CarbonImmutable
     {
         return LocalDateTime::combine($date, $time);
+    }
+
+    /**
+     * Location where the staff member works (schedule + extra hours −
+     * closures) when the appointment would start, among the locations that
+     * offer its service; null when they don't work then.
+     */
+    private static function workingLocationId(Appointment $record, int $userId, CarbonImmutable $start): ?int
+    {
+        $users = User::query()->whereKey($userId)->get();
+        $date = $start->setTimezone(config('booking.timezone'))->toDateString();
+        $offering = array_map('intval', $record->service?->locations()->pluck('locations.id')->all() ?? []);
+
+        foreach (app(AvailabilityService::class)->workingHours($users, $date, $date) as $hours) {
+            if ($start->gte($hours['start']) && $start->lt($hours['end']) && in_array($hours['location']->id, $offering, true)) {
+                return $hours['location']->id;
+            }
+        }
+
+        return null;
+    }
+
+    /** Staff, date or time changed in the move modal: the location follows the schedule. */
+    private static function followWorkingLocation(Get $get, Set $set, Appointment $record): void
+    {
+        if (blank($get('date')) || blank($get('time')) || blank($get('user_id'))) {
+            return;
+        }
+
+        $locationId = self::workingLocationId($record, (int) $get('user_id'), self::localStart($get('date'), $get('time')));
+
+        if ($locationId !== null) {
+            $set('location_id', $locationId);
+        }
     }
 
     private static function formSlotIsFree(Get $get, Appointment $record): bool
