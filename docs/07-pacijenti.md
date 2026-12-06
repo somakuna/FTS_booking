@@ -57,7 +57,8 @@ Kad se online rezervacija veže na postojećeg pacijenta (`05-javni-booking.md`)
 - Isti kontakt ponovno: ništa novo (ni komentar ni tag). Drugačiji novi kontakt zamjenjuje onaj na čekanju i dodaje komentar.
 - Na pacijentu: upozorenje (Callout) i akcija **"Provjeri kontakt"** — označena polja se preuzimaju u karton, ništa označeno = zadrži postojeći; u oba slučaja polja na čekanju i tag se brišu (`Patient::resolvePendingContact`).
 - Ručna izmjena maila ili telefona u "Uredi" također zatvara kontakt na čekanju. Na detaljima termina vide se "Tagovi pacijenta".
-- Anonimizacija briše i polja na čekanju; GDPR izvoz ih sadrži (`novi_kontakt_neprovjeren`).
+- Anonimizacija briše i polja na čekanju; GDPR izvoz ih sadrži (`novi_kontakt_neprovjeren`). Spajanje: kontakt na čekanju duplikata prelazi na glavni zapis (ako ovaj nema svoj); tag bez kontakta na čekanju se skida.
+- Prije preuzimanja osoblje provjerava s pacijentom (npr. poziv na broj iz kartona): online ga može upisati i netko tko zna datum rođenja i broj.
 
 ## Duplikati (`DuplicateFinder`)
 Par je mogući duplikat ako dijeli: `phone_idx`, ili `email_idx`, ili (`first_name_idx` + `last_name_idx` + `dob_idx`). Stranica "Mogući duplikati" prikazuje parove nakon dešifriranja i provjere; par se može označiti "nije duplikat" (tablica `patient_not_duplicates`).

@@ -41,6 +41,11 @@ final class MergePatients
                 }
             }
 
+            // A contact waiting on the duplicate moves with its "provjeri-kontakt" tag.
+            if (! $primary->hasPendingContact() && $duplicate->hasPendingContact()) {
+                $primary->forceFill($duplicate->only(Patient::PENDING_CONTACT));
+            }
+
             $primary->privacy_consent_at = self::earliest($primary->privacy_consent_at, $duplicate->privacy_consent_at);
             $primary->last_activity_at = self::latest($primary->last_activity_at, $duplicate->last_activity_at);
             $primary->save();
@@ -54,6 +59,11 @@ final class MergePatients
 
             $primary->attachTags($duplicate->tagsWithType(Tag::TYPE_PATIENT), Tag::TYPE_PATIENT);
             $duplicate->detachTags($duplicate->tags);
+
+            // The tag only means something with a contact behind it.
+            if (! $primary->hasPendingContact()) {
+                $primary->detachTag(Patient::CHECK_CONTACT_TAG, Tag::TYPE_PATIENT);
+            }
 
             DB::table('patient_not_duplicates')
                 ->where('patient_id', $duplicate->id)

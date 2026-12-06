@@ -40,7 +40,6 @@ final class ClosureConflicts
         $rangeEnd = CarbonImmutable::parse($until.' 00:00', $tz)->addDay();
 
         return Appointment::query()
-            ->with(['patient', 'user', 'location', 'service'])
             ->where(fn (Builder $q) => $q
                 ->whereIn('status', [AppointmentStatus::Booked->value, AppointmentStatus::PatientConfirmed->value])
                 ->orWhere(fn (Builder $q) => $q
@@ -68,7 +67,10 @@ final class ClosureConflicts
         return $this->find($exception->only(['date_from', 'date_until', 'time_from', 'time_until', 'user_id', 'location_id']), $now);
     }
 
-    /** "Pon 12.12.2026. 09:00 · Horvat M. · Ana · Runjaninova" — one line per appointment for staff. */
+    /**
+     * "12.12.2026. 09:00 · Horvat M. · Ana · Runjaninova" — one line per
+     * appointment for staff (load patient, user and location first).
+     */
     public static function describe(Appointment $a): string
     {
         $patient = $a->patient;

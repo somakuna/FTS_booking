@@ -104,7 +104,7 @@ final class PatientActions
             ->color('warning')
             ->visible(fn (Patient $record) => ! $record->isAnonymized() && $record->hasPendingContact())
             ->modalHeading('Drugačiji kontakt iz online rezervacije')
-            ->modalDescription('Pacijent je kod naručivanja upisao kontakt koji se razlikuje od onoga u kartonu. Označi što preuzimaš; ništa označeno = zadrži postojeći (npr. tipfeler).')
+            ->modalDescription('Pacijent je kod naručivanja upisao kontakt koji se razlikuje od onoga u kartonu. Prije preuzimanja provjeri s pacijentom (npr. poziv na broj iz kartona): online ga može upisati i netko tko zna datum rođenja i broj. Ništa označeno = zadrži postojeći (npr. tipfeler).')
             ->modalSubmitActionLabel('Spremi')
             ->modalCancelActionLabel('Odustani')
             ->schema(fn (Patient $record) => array_values(array_filter([

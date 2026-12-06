@@ -11,6 +11,7 @@ use Filament\Forms\Components\TextInput;
 use Filament\Forms\Components\TimePicker;
 use Filament\Forms\Components\ToggleButtons;
 use Filament\Schemas\Components\Callout;
+use Filament\Schemas\Components\Group;
 use Filament\Schemas\Components\Section;
 use Filament\Schemas\Components\Utilities\Get;
 use Filament\Schemas\Schema;
@@ -92,10 +93,8 @@ class ScheduleExceptionForm
                             ->live()
                             ->required($isExtraOpen),
                     ]),
-                Callout::make(fn (Get $get) => self::conflictsTitle(self::conflicts($get)))
-                    ->warning()
-                    ->description(fn (Get $get) => self::conflictsText(self::conflicts($get)))
-                    ->visible(fn (Get $get) => self::type($get) === ExceptionType::Closed && self::conflicts($get)->isNotEmpty()),
+                // One lookup per render: the callout is built only when there are conflicts.
+                Group::make(fn (Get $get) => self::conflictsCallout($get)),
             ]);
     }
 
@@ -105,6 +104,24 @@ class ScheduleExceptionForm
      *
      * @return Collection<int, Appointment>
      */
+    /**
+     * @return list<Callout>
+     */
+    private static function conflictsCallout(Get $get): array
+    {
+        if (self::type($get) !== ExceptionType::Closed) {
+            return [];
+        }
+
+        $conflicts = self::conflicts($get);
+
+        return $conflicts->isEmpty() ? [] : [
+            Callout::make(self::conflictsTitle($conflicts))
+                ->warning()
+                ->description(self::conflictsText($conflicts)),
+        ];
+    }
+
     public static function conflicts(Get $get): Collection
     {
         return app(ClosureConflicts::class)->find([
@@ -130,7 +147,7 @@ class ScheduleExceptionForm
      */
     public static function conflictsText(Collection $conflicts): HtmlString
     {
-        $lines = $conflicts->take(self::SHOWN)->map(fn (Appointment $a) => e(ClosureConflicts::describe($a)));
+        $lines = $conflicts->take(self::SHOWN)->load(['patient', 'user', 'location'])->map(fn (Appointment $a) => e(ClosureConflicts::describe($a)));
 
         if ($conflicts->count() > self::SHOWN) {
             $lines->push('… i još '.($conflicts->count() - self::SHOWN));

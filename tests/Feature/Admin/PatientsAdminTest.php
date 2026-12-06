@@ -299,6 +299,24 @@ describe('different contact from an online booking (user request 05.12.2026.)', 
         $this->get("/admin/termini/{$appointment->id}")->assertOk()->assertSee('Tagovi pacijenta')->assertSee(Patient::CHECK_CONTACT_TAG);
     });
 
+    it('moves with the duplicate on merge, and the tag never stays without it', function () {
+        // Marko (with the contact waiting) is merged into a new primary record.
+        $primary = Patient::factory()->create(['email' => 'marko@example.com', 'phone' => '091 234 5678', 'date_of_birth' => '1980-05-04']);
+        app(MergePatients::class)($primary, $this->marko);
+
+        $primary->refresh();
+        expect($primary->pending_email)->toBe('marko.novi@example.com')
+            ->and($primary->tagsWithType(Tag::TYPE_PATIENT)->pluck('name')->all())->toBe([Patient::CHECK_CONTACT_TAG]);
+
+        // A stale tag without a waiting contact is dropped on merge.
+        $other = Patient::factory()->create();
+        $other->attachTag(Patient::CHECK_CONTACT_TAG, Tag::TYPE_PATIENT);
+        $clean = Patient::factory()->create();
+        app(MergePatients::class)($clean, $other);
+
+        expect($clean->fresh()->tagsWithType(Tag::TYPE_PATIENT))->toBeEmpty();
+    });
+
     it('is encrypted, erased by anonymization and included in the GDPR export', function () {
         expect((string) DB::table('patients')->where('id', $this->marko->id)->value('pending_email'))
             ->not->toBe('')->not->toContain('marko.novi');
