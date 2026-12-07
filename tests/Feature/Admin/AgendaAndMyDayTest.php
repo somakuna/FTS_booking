@@ -93,6 +93,22 @@ describe('Moj dan', function () {
         expect($mine->fresh()->status)->toBe(AppointmentStatus::Arrived);
     });
 
+    it('undoes "Završen" pressed by mistake with one button (user request 06.12.2026.)', function () {
+        $mine = agendaAppointment('2027-03-01 07:30', ['user_id' => $this->me->id, 'status' => AppointmentStatus::PatientConfirmed, 'patient_confirmed_at' => CarbonImmutable::parse('2027-02-28 10:00')]);
+
+        Livewire::test(MyTodayAppointments::class)
+            ->assertTableActionHidden('undoVisit', $mine)
+            ->callTableAction('completed', $mine)
+            ->assertTableActionHidden('arrived', $mine)      // completed means arrived: no "Došao"
+            ->assertTableActionVisible('undoVisit', $mine)
+            ->assertTableActionHasLabel('undoVisit', 'Vrati na „Potvrdio dolazak”', $mine)
+            ->callTableAction('undoVisit', $mine)
+            ->assertNotified('Status: Potvrdio dolazak.');
+
+        expect($mine->fresh()->status)->toBe(AppointmentStatus::PatientConfirmed)
+            ->and($mine->fresh()->completed_at)->toBeNull();
+    });
+
     it('lists tomorrow\'s unconfirmed appointments of all staff', function () {
         $booked = agendaAppointment('2027-03-02 09:00');
         $confirmed = agendaAppointment('2027-03-02 10:00', ['status' => AppointmentStatus::PatientConfirmed]);

@@ -69,16 +69,21 @@ enum AppointmentStatus: string implements HasColor, HasLabel
                 self::NoShow->value => $clinic,
                 self::Cancelled->value => [Actor::Patient, Actor::Clinic],
             ],
+            // Back to booked: "Vrati na …" when a button was pressed by mistake
+            // (Appointment::undoVisitStatus(); user request 06.12.2026.).
             self::Arrived => [
                 self::Completed->value => $clinic,
+                self::Booked->value => $clinic,
             ],
-            // Corrections by staff.
+            // Corrections by staff (came late after all).
             self::NoShow => [
                 self::Arrived->value => $clinic,
                 self::Completed->value => $clinic,
+                self::Booked->value => $clinic,
             ],
+            // Completed means arrived too: only the undo, no "Došao".
             self::Completed => [
-                self::Arrived->value => $clinic,
+                self::Booked->value => $clinic,
             ],
             self::Cancelled => [
                 self::Booked->value => $clinic,

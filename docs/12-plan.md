@@ -67,6 +67,7 @@ Odluka korisnika (03.12.2026.): prvo se dovršava sve što ne traži server, dom
 - [x] Drugačiji kontakt iz online rezervacije čeka na pacijentu (tag, "Provjeri kontakt"), zahtjev korisnika 05.12.2026.
 - [x] Zatvaranje dana s postojećim terminima: upozorenje, "Riješi termine", skupno otkazivanje, zahtjev korisnika 05.12.2026.
 - [x] Drag & drop / Premjesti: lokacija prati raspored novog djelatnika, zahtjev korisnika 05.12.2026.
+- [x] Kalendari bez dupliciranih upita; "Vrati na …" za slučajni Došao/Završen/Nije došao, zahtjev korisnika 06.12.2026.
 - [ ] Ostale obavijesti iz prijedloga 9 (otkazivanje od pacijenta, web push) — po dogovoru
 
 ## Faza 8 — Produkcija (na kraju; traži domenu, SMTP providera i pristup serveru)

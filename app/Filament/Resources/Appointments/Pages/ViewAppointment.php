@@ -21,6 +21,7 @@ class ViewAppointment extends ViewRecord
             AppointmentActions::arrived(),
             AppointmentActions::completed(),
             AppointmentActions::noShow(),
+            AppointmentActions::undoVisit(),
             AppointmentActions::move(),
             AppointmentActions::changeUser(),
             AppointmentActions::cancel(),

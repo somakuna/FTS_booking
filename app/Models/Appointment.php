@@ -98,11 +98,14 @@ class Appointment extends Model
 
         DB::transaction(function () use ($from, $to, $actor, $context, $now) {
             match ($to) {
-                AppointmentStatus::Booked => $from === AppointmentStatus::Cancelled
-                    ? $this->restoreFromCancelled((bool) ($context['force'] ?? false), $now)
-                    : $this->markVerified($actor, (bool) ($context['force'] ?? false), $now),
+                AppointmentStatus::Booked => match ($from) {
+                    AppointmentStatus::Cancelled => $this->restoreFromCancelled((bool) ($context['force'] ?? false), $now),
+                    // Undo: the appointment kept its time all along, no slot check.
+                    AppointmentStatus::Arrived, AppointmentStatus::Completed, AppointmentStatus::NoShow => $this->clearVisit(),
+                    default => $this->markVerified($actor, (bool) ($context['force'] ?? false), $now),
+                },
                 AppointmentStatus::PatientConfirmed => $this->patient_confirmed_at = $now,
-                AppointmentStatus::Arrived => $this->markArrived($from, $now),
+                AppointmentStatus::Arrived => $this->arrived_at ??= $now,
                 AppointmentStatus::Completed => $this->markCompleted($now),
                 AppointmentStatus::NoShow => $this->assertStarted($from, $actor, $now),
                 AppointmentStatus::Cancelled => $this->markCancelled($from, $actor, $context['reason'] ?? null, $now),
@@ -143,13 +146,37 @@ class Appointment extends Model
         $this->statusChangeAllowed = false;
     }
 
-    private function markArrived(AppointmentStatus $from, CarbonImmutable $now): void
+    /**
+     * "Vrati na …": Došao / Završen / Nije došao pressed by mistake. Back to
+     * the state before the visit — "Potvrdio dolazak" when the patient had
+     * confirmed (its time kept), otherwise "Rezerviran". Both steps go
+     * through transitionTo(); no mails (docs/09-statusi.md).
+     */
+    public function undoVisitStatus(): static
     {
-        $this->arrived_at ??= $now;
+        return DB::transaction(function () {
+            $confirmedAt = $this->patient_confirmed_at;
 
-        if ($from === AppointmentStatus::Completed) {
-            $this->completed_at = null; // correction
-        }
+            $this->transitionTo(AppointmentStatus::Booked, Actor::Clinic, ['undo' => true]);
+
+            if ($confirmedAt !== null) {
+                $this->transitionTo(AppointmentStatus::PatientConfirmed, Actor::Clinic, ['undo' => true, 'now' => CarbonImmutable::instance($confirmedAt)]);
+            }
+
+            return $this;
+        });
+    }
+
+    /** The status the undo leads back to. */
+    public function statusBeforeVisit(): AppointmentStatus
+    {
+        return $this->patient_confirmed_at !== null ? AppointmentStatus::PatientConfirmed : AppointmentStatus::Booked;
+    }
+
+    private function clearVisit(): void
+    {
+        $this->arrived_at = null;
+        $this->completed_at = null;
     }
 
     private function markCompleted(CarbonImmutable $now): void

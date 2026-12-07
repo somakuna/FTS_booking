@@ -57,7 +57,7 @@ Forma:
 Ručno uneseni termin odmah dobiva status `booked` (bez verifikacije) i `manage_token`.
 
 ## Akcije na terminu
-Potvrdi rezervaciju (online termin koji čeka potvrdu maila ili je istekao, npr. potvrđen telefonom; opcija "pošalji mail", `09-statusi.md`) · Potvrdio dolazak · Došao · Završen · Nije došao · Otkaži (razlog, "obavijesti pacijenta") · Premjesti (novi slot, "obavijesti pacijenta") · Promijeni djelatnika (isto vrijeme i lokacija, uz ime piše je li slobodan; skupno za označene termine, npr. kad je netko bolestan — neprebacivi se preskaču i navode) · Zakaži kontrolu (usluga po izboru, datum predložen kao `starts_at + followup_after_days`, `followup_of_id`) · Pošalji mail iz ručnog predloška · Tagovi · Komentari.
+Potvrdi rezervaciju (online termin koji čeka potvrdu maila ili je istekao, npr. potvrđen telefonom; opcija "pošalji mail", `09-statusi.md`) · Potvrdio dolazak · Došao · Završen · Nije došao · Vrati na „Rezerviran”/„Potvrdio dolazak” (slučajno pritisnut Došao/Završen/Nije došao; i brzi gumb u "Moj dan") · Otkaži (razlog, "obavijesti pacijenta") · Premjesti (novi slot, "obavijesti pacijenta") · Promijeni djelatnika (isto vrijeme i lokacija, uz ime piše je li slobodan; skupno za označene termine, npr. kad je netko bolestan — neprebacivi se preskaču i navode) · Zakaži kontrolu (usluga po izboru, datum predložen kao `starts_at + followup_after_days`, `followup_of_id`) · Pošalji mail iz ručnog predloška · Tagovi · Komentari.
 
 Dozvoljene akcije ovise o statusu (`09-statusi.md`); nedozvoljene se ne prikazuju.
 

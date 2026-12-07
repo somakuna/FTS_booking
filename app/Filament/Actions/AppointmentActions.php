@@ -60,6 +60,7 @@ final class AppointmentActions
             self::arrived(),
             self::completed(),
             self::noShow(),
+            self::undoVisit(),
             self::move(),
             self::changeUser(),
             self::cancel(),
@@ -80,7 +81,7 @@ final class AppointmentActions
     /** Quick buttons for today's list. */
     public static function quick(): array
     {
-        return [self::arrived(), self::completed(), self::noShow()];
+        return [self::arrived(), self::completed(), self::noShow(), self::undoVisit()];
     }
 
     public static function confirm(): Action
@@ -103,6 +104,30 @@ final class AppointmentActions
         return self::status('noShow', AppointmentStatus::NoShow, 'Nije došao', Heroicon::OutlinedUserMinus, 'danger')
             ->requiresConfirmation()
             ->modalHeading('Pacijent nije došao?');
+    }
+
+    /**
+     * "Vrati na …": Došao / Završen / Nije došao pressed by mistake (user
+     * request 06.12.2026.). Back to the state before the visit.
+     */
+    public static function undoVisit(): Action
+    {
+        $undoable = [AppointmentStatus::Arrived, AppointmentStatus::Completed, AppointmentStatus::NoShow];
+
+        return Action::make('undoVisit')
+            ->label(fn (Appointment $record) => 'Vrati na „'.$record->statusBeforeVisit()->getLabel().'”')
+            ->icon(Heroicon::OutlinedArrowUturnLeft)
+            ->color('gray')
+            ->visible(fn (Appointment $record) => in_array($record->status, $undoable, true))
+            ->requiresConfirmation()
+            ->modalHeading(fn (Appointment $record) => 'Poništiti „'.$record->status->getLabel().'”?')
+            ->modalDescription(fn (Appointment $record) => 'Termin se vraća na „'.$record->statusBeforeVisit()->getLabel().'”, kao prije dolaska; brišu se vrijeme dolaska i završetka. Pacijent ne dobiva mail.')
+            ->modalSubmitActionLabel('Vrati')
+            ->modalCancelActionLabel('Odustani')
+            ->action(fn (Appointment $record) => self::run(
+                fn () => $record->undoVisitStatus(),
+                'Status: '.$record->statusBeforeVisit()->getLabel().'.',
+            ));
     }
 
     public static function cancel(): Action

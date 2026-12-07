@@ -8,11 +8,13 @@ use App\Exceptions\InvalidStatusTransition;
 use App\Exceptions\SlotTakenException;
 use App\Models\Appointment;
 use App\Models\Location;
+use App\Models\MailLog;
 use App\Models\Service;
 use App\Models\User;
 use App\Models\WorkSchedule;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\Event;
+use Illuminate\Support\Facades\Mail;
 use Spatie\Activitylog\Models\Activity;
 
 /** docs/09-statusi.md, the full table. */
@@ -34,9 +36,11 @@ const ALLOWED = [
     ['patient_confirmed', 'cancelled', 'patient'],
     ['patient_confirmed', 'cancelled', 'clinic'],
     ['arrived', 'completed', 'clinic'],
+    ['arrived', 'booked', 'clinic'], // "Vrati na …" (user request 06.12.2026.)
     ['no_show', 'arrived', 'clinic'],
     ['no_show', 'completed', 'clinic'],
-    ['completed', 'arrived', 'clinic'],
+    ['no_show', 'booked', 'clinic'],
+    ['completed', 'booked', 'clinic'], // not "arrived": completed means arrived too
     ['cancelled', 'booked', 'clinic'],
     ['expired', 'booked', 'clinic'],
 ];
@@ -117,9 +121,52 @@ it('sets the timestamps of each step', function () {
     expect($appointment->arrived_at)->not->toBeNull()
         ->and($appointment->completed_at)->not->toBeNull();
 
-    $appointment->transitionTo(S::Arrived); // correction
-    expect($appointment->fresh()->completed_at)->toBeNull()
-        ->and($appointment->fresh()->arrived_at)->not->toBeNull();
+});
+
+describe('"Vrati na …" after a button pressed by mistake (user request 06.12.2026.)', function () {
+    it('goes back to "Potvrdio dolazak" when the patient had confirmed, keeping that time', function () {
+        $confirmedAt = CarbonImmutable::parse('2027-02-27 18:00', 'Europe/Zagreb');
+        $appointment = appointmentIn(S::PatientConfirmed, ['patient_confirmed_at' => $confirmedAt]);
+        $appointment->transitionTo(S::Completed);
+
+        $appointment->undoVisitStatus();
+
+        $fresh = $appointment->fresh();
+        expect($fresh->status)->toBe(S::PatientConfirmed)
+            ->and($fresh->arrived_at)->toBeNull()
+            ->and($fresh->completed_at)->toBeNull()
+            ->and($fresh->patient_confirmed_at->equalTo($confirmedAt))->toBeTrue();
+    });
+
+    it('goes back to "Rezerviran" otherwise, from arrived and no-show too', function (S $status) {
+        $appointment = appointmentIn(S::Booked);
+        $appointment->transitionTo($status);
+
+        $appointment->undoVisitStatus();
+
+        expect($appointment->fresh()->status)->toBe(S::Booked)
+            ->and($appointment->fresh()->arrived_at)->toBeNull();
+    })->with([S::Arrived, S::Completed, S::NoShow]);
+
+    it('sends no mail and needs no free slot (the time was kept all along)', function () {
+        $appointment = appointmentIn(S::Booked);
+        $appointment->transitionTo(S::Completed);
+        // The schedule is gone meanwhile: a slot check would fail, the undo needs none.
+        WorkSchedule::query()->delete();
+
+        Mail::fake();
+        $appointment->undoVisitStatus();
+
+        expect($appointment->fresh()->status)->toBe(S::Booked)
+            ->and($appointment->fresh()->outside_policy)->toBeFalse()
+            ->and(MailLog::count())->toBe(0);
+        Mail::assertNothingQueued();
+        Mail::assertNothingSent();
+    });
+
+    it('is not offered for "Završen" as "Došao" any more', function () {
+        expect(S::Completed->canTransitionTo(S::Arrived))->toBeFalse();
+    });
 });
 
 it('rejects a no-show before the start', function () {
