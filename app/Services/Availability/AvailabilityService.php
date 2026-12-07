@@ -231,12 +231,14 @@ final class AvailabilityService
 
     /**
      * Working hours per user and location (schedule + extra hours − closures,
-     * appointments NOT subtracted), for the calendar background. 3 queries.
+     * appointments NOT subtracted), for the calendar background. 3 queries,
+     * 2 when the caller already has the locations.
      *
      * @param  Collection<int, User>  $users
+     * @param  Collection<int, Location>|null  $knownLocations  all locations, if already loaded
      * @return list<array{user_id: int, location: Location, start: CarbonImmutable, end: CarbonImmutable}>
      */
-    public function workingHours(Collection $users, string $firstDate, string $lastDate): array
+    public function workingHours(Collection $users, string $firstDate, string $lastDate, ?Collection $knownLocations = null): array
     {
         if ($users->isEmpty() || $lastDate < $firstDate) {
             return [];
@@ -250,9 +252,11 @@ final class AvailabilityService
             ->where('date_until', '>=', $firstDate)
             ->where(fn ($q) => $q->whereNull('user_id')->orWhereIn('user_id', $ids))
             ->get();
-        $locations = Location::query()
-            ->whereKey($schedules->pluck('location_id')->merge($exceptions->where('type', ExceptionType::ExtraOpen)->pluck('location_id'))->unique()->all())
-            ->get();
+        $locationIds = $schedules->pluck('location_id')->merge($exceptions->where('type', ExceptionType::ExtraOpen)->pluck('location_id'))
+            ->map(fn ($id) => (int) $id)->unique()->all();
+        $locations = $knownLocations !== null
+            ? $knownLocations->filter(fn (Location $l) => in_array($l->id, $locationIds, true))->values()
+            : Location::query()->whereKey($locationIds)->get();
         $noTrace = static function (string $line): void {};
         $hours = [];
 

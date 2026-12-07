@@ -27,6 +27,7 @@ use Guava\Calendar\ValueObjects\DateClickInfo;
 use Guava\Calendar\ValueObjects\EventDropInfo;
 use Guava\Calendar\ValueObjects\FetchInfo;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Collection as EloquentCollection;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Collection;
 
@@ -67,8 +68,17 @@ class AppointmentsCalendar extends CalendarWidget
      */
     public const WORKING_HOURS_COLOR = 'rgb(0 0 0 / 0.05)';
 
-    /** Memo: more than one location → events name their location. */
-    private ?bool $severalLocations = null;
+    /**
+     * Per request (private, not Livewire state): the staff columns and all
+     * locations are read once and shared by resources, events and working
+     * hours (user request 06.12.2026.: no duplicate queries).
+     *
+     * @var EloquentCollection<int, User>|null
+     */
+    private ?EloquentCollection $staff = null;
+
+    /** @var EloquentCollection<int, Location>|null keyed by id */
+    private ?EloquentCollection $locations = null;
 
     /**
      * @return array<string, mixed>
@@ -123,10 +133,26 @@ class AppointmentsCalendar extends CalendarWidget
      */
     protected function getResources(): Collection
     {
-        return $this->staffQuery()->get()
+        return $this->staff()
             ->map(fn (User $user) => CalendarResource::make($user->id)
                 ->title($user->name)
                 ->eventBackgroundColor(HexColor::orDefault($user->color)));
+    }
+
+    /**
+     * @return EloquentCollection<int, User>
+     */
+    protected function staff(): EloquentCollection
+    {
+        return $this->staff ??= $this->staffQuery()->get();
+    }
+
+    /**
+     * @return EloquentCollection<int, Location>
+     */
+    protected function locations(): EloquentCollection
+    {
+        return $this->locations ??= Location::query()->orderBy('sort')->get()->keyBy('id');
     }
 
     /**
@@ -147,7 +173,7 @@ class AppointmentsCalendar extends CalendarWidget
     public function eventsQuery(CarbonImmutable $from, CarbonImmutable $until): Builder
     {
         $query = Appointment::query()
-            ->with(['patient', 'service', 'user', 'location'])
+            ->with(['patient', 'service'])
             ->where('starts_at', '<', $until->utc()->format('Y-m-d H:i:s'))
             ->where('ends_at', '>', $from->utc()->format('Y-m-d H:i:s'))
             ->orderBy('starts_at');
@@ -168,7 +194,18 @@ class AppointmentsCalendar extends CalendarWidget
      */
     protected function getEvents(FetchInfo $info): Collection
     {
-        return $this->eventsQuery($info->start, $info->end)->get()
+        $appointments = $this->eventsQuery($info->start, $info->end)->get()
+            ->each(function (Appointment $a) {
+                $a->setRelation('location', $this->locations()->get($a->location_id));
+
+                if ($user = $this->staff()->find($a->user_id)) {
+                    $a->setRelation('user', $user);
+                }
+            })
+            // Staff no longer in the columns (inactive, filtered out): one query, only if any.
+            ->loadMissing('user');
+
+        return $appointments
             ->map(fn (Appointment $a) => $this->toEvent($a))
             ->concat($this->workingHourEvents($info));
     }
@@ -190,9 +227,7 @@ class AppointmentsCalendar extends CalendarWidget
             return collect();
         }
 
-        $users = $this->staffQuery()->get();
-
-        return collect(app(AvailabilityService::class)->workingHours($users, $first, $last))
+        return collect(app(AvailabilityService::class)->workingHours($this->staff(), $first, $last, $this->locations()))
             ->map(fn (array $h) => CalendarEvent::make()
                 ->title('Radno vrijeme · '.$h['location']->name)
                 ->start($h['start'])
@@ -206,7 +241,7 @@ class AppointmentsCalendar extends CalendarWidget
 
     protected function hasSeveralLocations(): bool
     {
-        return $this->severalLocations ??= Location::query()->count() > 1;
+        return $this->locations()->count() > 1;
     }
 
     protected function toEvent(Appointment $a): CalendarEvent
@@ -303,6 +338,7 @@ class AppointmentsCalendar extends CalendarWidget
                     $this->colorBy = $data['color_by'] ?? 'user';
                     unset($data['color_by']);
                     $this->filters = AppointmentFilters::clean($data);
+                    $this->staff = null;
                     $this->refreshResources();
                     $this->refreshRecords();
                 }),

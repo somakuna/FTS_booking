@@ -6,6 +6,7 @@ use App\Models\User;
 use Filament\Forms\Components\Field;
 use Guava\Calendar\Enums\CalendarViewType;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Collection as EloquentCollection;
 
 /**
  * "Moj kalendar": week view of the signed-in user only (docs/06-admin.md).
@@ -20,6 +21,19 @@ class MyCalendar extends AppointmentsCalendar
     protected function viewButtons(): string
     {
         return 'timeGridDay,timeGridWeek,dayGridMonth';
+    }
+
+    /**
+     * Only the signed-in user, already loaded by the auth guard (no query).
+     *
+     * @return EloquentCollection<int, User>
+     */
+    protected function staff(): EloquentCollection
+    {
+        /** @var User $me */
+        $me = auth()->user();
+
+        return new EloquentCollection([$me]);
     }
 
     /**

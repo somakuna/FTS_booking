@@ -16,6 +16,7 @@ use App\Models\User;
 use App\Models\WorkSchedule;
 use Carbon\CarbonImmutable;
 use Filament\Support\Colors\Color;
+use Illuminate\Support\Facades\DB;
 use Livewire\Livewire;
 
 beforeEach(function () {
@@ -278,3 +279,26 @@ it('takes the location where the new staff member works when dropped on them (us
         ->and($a->location_id)->toBe($siget->id)
         ->and($a->outside_policy)->toBeFalse();
 });
+
+it('fetches the events without duplicate queries (user request 06.12.2026.)', function (string $widget) {
+    $siget = Location::factory()->create(['name' => 'Siget']);
+    WorkSchedule::factory()->create(['user_id' => $this->admin->id, 'location_id' => $siget->id, 'starts_at' => '13:00', 'ends_at' => '17:00']);
+    $this->service->users()->attach($this->admin->id);
+    Appointment::factory()->at('2027-03-01 14:00', $this->service)->create(['user_id' => $this->admin->id, 'location_id' => $siget->id]);
+
+    $calendar = Livewire::test($widget);
+
+    DB::flushQueryLog();
+    DB::enableQueryLog();
+    $calendar->call('getEventsJs', fetchDay('2027-03-01')); // a fresh request, like the browser's fetch
+    $queries = DB::getQueryLog();
+    DB::disableQueryLog();
+
+    $keys = array_map(fn (array $q) => $q['query'].json_encode($q['bindings']), $queries);
+    $sql = array_column($queries, 'query');
+    $from = fn (string $table) => count(array_filter($sql, fn (string $q) => str_contains($q, "from \"{$table}\"")));
+
+    expect(array_values(array_diff_assoc($keys, array_unique($keys))))->toBe([])
+        ->and($from('locations'))->toBe(1)
+        ->and($from('users'))->toBeLessThanOrEqual(1);
+})->with([AppointmentsCalendar::class, MyCalendar::class]);
