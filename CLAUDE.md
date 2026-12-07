@@ -21,6 +21,7 @@ Javna stranica = booking; osoblje radi u `/admin`.
 | Obavezni testovi | `docs/11-testovi.md` |
 | Plan rada (checklist) | `docs/12-plan.md` |
 | Odluke i otvorena pitanja | `docs/13-odluke.md` |
+| Puštanje u produkciju (redoslijed) | `docs/odrzavanje/00-produkcija-korak-po-korak.md` |
 | Deploy, cron, backup, ključevi, problemi | `docs/odrzavanje/*.md` |
 
 ## Nepromjenjiva pravila

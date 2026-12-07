@@ -32,7 +32,7 @@ $PHP artisan backup:list
 ```
 Arhiva je AES-256 (`BACKUP_ARCHIVE_PASSWORD`, u password manager), provjerena nakon izrade, bez tablica `sessions`, `cache`, `cache_locks`. `DB_DUMP_BINARY_PATH` samo ako `mysqldump` nije na PATH-u.
 
-Datoteke aplikacije su u Gitu; nema uploada, pa je baza jedini nenadomjestivi podatak (uz ključeve).
+Datoteke aplikacije su u Gitu. Jedini upload je logo ustanove (`storage/app/public/branding`, ulazi u Plesk backup pretplate; lako se ponovno učita). Baza je jedini nenadomjestivi podatak, uz ključeve.
 
 ## Restore
 ```bash

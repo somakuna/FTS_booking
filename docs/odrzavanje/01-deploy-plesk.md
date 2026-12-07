@@ -2,7 +2,8 @@
 
 ## Preduvjeti
 - Domena/poddomena u Plesku, SSL (Let's Encrypt, auto-renew uključen), DNS na Cloudflareu.
-- PHP 8.3+ (FPM) s ekstenzijama: `intl`, `sodium`, `mbstring`, `pdo_mysql`, `bcmath`, `zip`, `gd`.
+  Zapis za web **"DNS only" (siva oblačica)**: rate limiti rade po IP adresi, a aplikacija (još) ne vjeruje Cloudflareovom proxyju (`00-produkcija-korak-po-korak.md` → Otvoreno).
+- PHP 8.4 (FPM; minimum 8.3) s ekstenzijama: `intl`, `sodium`, `mbstring`, `pdo_mysql`, `bcmath`, `zip`, `gd`, `fileinfo`, `curl`, `openssl`.
   `sodium` je obavezan za CipherSweet.
 - Baza (MariaDB/MySQL) i korisnik kreirani u Plesku.
 - SSH pristup za korisnika domene.
@@ -12,14 +13,16 @@ PHP binarna putanja u ovom dokumentu: `PHP=/opt/plesk/php/8.4/bin/php` (prilagod
 
 ## Postavke hostinga
 - **Document root:** `httpdocs/public`.
-- PHP postavke: `memory_limit 256M`, `max_execution_time 60`, `upload_max_filesize` nebitno (nema uploada).
+- PHP postavke: `memory_limit 256M`, `max_execution_time 60`, `upload_max_filesize` barem 2M (jedini upload je logo u Općim postavkama, do 1 MB).
 - Uključi "Permanent SEO-safe 301 redirect from HTTP to HTTPS".
 
 ## Prvi deploy
 ```bash
 cd /var/www/vhosts/DOMENA/httpdocs
-git clone git@git.example:booking.git .
-$PHP composer.phar install --no-dev --optimize-autoloader
+ls -A                     # Plesk ovdje stavlja zadane datoteke (index.html, favicon…): obriši ih, clone traži praznu mapu
+git clone https://github.com/somakuna/FTS_booking.git .
+$PHP composer.phar install --no-dev --optimize-autoloader   # objavi i Filament/kalendar assete (filament:upgrade)
+npm ci && npm run build                                      # ili lokalno, vidi Frontend
 cp .env.example .env
 $PHP artisan key:generate
 $PHP artisan ciphersweet:generate-key   # upiši u .env kao CIPHERSWEET_KEY
@@ -27,21 +30,29 @@ $PHP artisan migrate --force   # upisuje i zadane predloške mailova i postavke
 $PHP artisan holidays:sync $(date +%Y)
 $PHP artisan holidays:sync $(( $(date +%Y) + 1 ))
 $PHP artisan make:filament-user
-$PHP artisan storage:link
+$PHP artisan storage:link   # logo ustanove (storage/app/public/branding)
 $PHP artisan optimize
 $PHP artisan filament:optimize
 $PHP artisan app:check-production   # mora završiti bez GREŠKA redaka
 ```
 **Odmah** spremi `APP_KEY` i `CIPHERSWEET_KEY` u password manager (`04-backup-i-kljucevi.md`).
 
-Frontend assete (`npm run build`) gradi u CI-ju ili lokalno i commitaj `public/build`, osim ako je na serveru dostupan Node (Plesk Node.js ekstenzija).
+## Frontend (`public/build`)
+Javna stranica i admin tema (`resources/css/filament/admin/theme.css`) se grade Viteom. `public/build` **nije u Gitu**, pa se gradi kod svakog deploya: Tailwind generira CSS iz klasa u Blade datotekama, i svaka promjena predloška može promijeniti CSS. Ako `public/build/manifest.json` nedostaje ili je star, stranice javljaju grešku 500 (*Unable to locate file in Vite manifest*).
+
+- **Preporuka: Node na serveru** (Plesk → Extensions → Node.js, verzija 22+). U deploy skripti: `npm ci && npm run build`. Putanja je npr. `/opt/plesk/node/22/bin/npm`.
+- **Bez Nodea na serveru:** lokalno `npm ci && npm run build`, zatim prije `artisan up` prenesi mapu:
+  ```bash
+  scp -r public/build KORISNIK@SERVER:/var/www/vhosts/DOMENA/httpdocs/public/
+  ```
+
+Filamentovi i kalendarski asseti (`public/css/filament`, `public/js/filament`, `public/css/guava`, `public/js/guava`) također nisu u Gitu; objavljuje ih `composer install` (skripta `filament:upgrade`), ručno `$PHP artisan filament:assets`.
 
 ## .env (bitno)
 ```
 APP_ENV=production
 APP_DEBUG=false
 APP_URL=https://DOMENA
-APP_TIMEZONE=UTC
 APP_LOCALE=hr
 LOG_CHANNEL=daily
 LOG_LEVEL=warning
@@ -51,14 +62,17 @@ CACHE_STORE=database
 SESSION_DRIVER=database
 SESSION_SECURE_COOKIE=true
 MAIL_MAILER=smtp
-MAIL_HOST=… MAIL_PORT=587 MAIL_USERNAME=… MAIL_PASSWORD=… MAIL_ENCRYPTION=tls
+MAIL_SCHEME=smtp          # port 587 sa STARTTLS; za port 465 MAIL_SCHEME=smtps (MAIL_ENCRYPTION se više ne čita)
+MAIL_HOST=… MAIL_PORT=587 MAIL_USERNAME=… MAIL_PASSWORD=…
 MAIL_FROM_ADDRESS=noreply@DOMENA
 MAIL_FROM_NAME="Farmakoterapijsko savjetovalište"
 CIPHERSWEET_KEY=…
 TURNSTILE_SITE_KEY=… TURNSTILE_SECRET_KEY=…
 BACKUP_ARCHIVE_PASSWORD=…   # samo za ručni backup:run; redovni backup radi Plesk
 ```
-`APP_TIMEZONE=UTC` je namjerno — prikaz i logika rasporeda koriste `Europe/Zagreb` eksplicitno.
+Vremenska zona aplikacije je fiksno UTC u `config/app.php` (nema env varijable): baza čuva UTC, a prikaz i logika rasporeda koriste `Europe/Zagreb` eksplicitno.
+
+Nakon svake promjene `.env`: `$PHP artisan optimize` (konfiguracija je keširana) i `$PHP artisan queue:restart`.
 
 ## Svaki sljedeći deploy
 Kao deploy skripta u Plesk Git / Laravel Toolkitu, ili ručno:
@@ -67,6 +81,7 @@ cd /var/www/vhosts/DOMENA/httpdocs
 $PHP artisan down --retry=30
 git pull --ff-only
 $PHP composer.phar install --no-dev --optimize-autoloader
+npm ci && npm run build          # ili scp lokalno izgrađenog public/build (vidi Frontend)
 $PHP artisan migrate --force
 $PHP artisan optimize
 $PHP artisan filament:optimize
@@ -81,6 +96,7 @@ Prije migracije koja mijenja tablice `patients` ili `appointments` napravi ručn
 $PHP artisan down
 git checkout <prethodni-tag>
 $PHP composer.phar install --no-dev --optimize-autoloader
+npm ci && npm run build
 # migrate:rollback samo ako je nova migracija reverzibilna i nije izgubila podatke
 $PHP artisan optimize && $PHP artisan queue:restart && $PHP artisan up
 ```

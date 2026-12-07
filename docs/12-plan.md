@@ -71,7 +71,7 @@ Odluka korisnika (03.12.2026.): prvo se dovršava sve što ne traži server, dom
 - [ ] Ostale obavijesti iz prijedloga 9 (otkazivanje od pacijenta, web push) — po dogovoru
 
 ## Faza 8 — Produkcija (na kraju; traži domenu, SMTP providera i pristup serveru)
-- [ ] Deploy na Plesk (`odrzavanje/01-deploy-plesk.md`)
+- [ ] Deploy na Plesk: redoslijed u `odrzavanje/00-produkcija-korak-po-korak.md`, naredbe u `odrzavanje/01-deploy-plesk.md`
 - [ ] Cron i queue
 - [ ] Domena, SMTP, mail DNS (SPF/DKIM/DMARC) i testno slanje stvarnih mailova
 - [x] Ručni backup baze u kodu: šifrirana arhiva bez sesija/cachea (lokalno isprobano); redovni backup radi Plesk (odluka 24)
