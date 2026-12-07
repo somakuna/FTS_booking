@@ -29,13 +29,19 @@ $PHP artisan ciphersweet:generate-key   # upiši u .env kao CIPHERSWEET_KEY
 $PHP artisan migrate --force   # upisuje i zadane predloške mailova i postavke
 $PHP artisan holidays:sync $(date +%Y)
 $PHP artisan holidays:sync $(( $(date +%Y) + 1 ))
-$PHP artisan make:filament-user
+$PHP artisan make:filament-user   # interaktivno; u Plesk Laravel Toolkitu ne radi, vidi ispod
 $PHP artisan storage:link   # logo ustanove (storage/app/public/branding)
 $PHP artisan optimize
 $PHP artisan filament:optimize
 $PHP artisan app:check-production   # mora završiti bez GREŠKA redaka
 ```
 **Odmah** spremi `APP_KEY` i `CIPHERSWEET_KEY` u password manager (`04-backup-i-kljucevi.md`).
+
+**Prvi korisnik iz Plesk Laravel Toolkita (Artisan bez terminala):** interaktivna pitanja tamo ne rade, pa sve ide kao opcije:
+```
+make:filament-user --name="Ime Prezime" --email=ime@DOMENA --password="PrivremenaLozinka123" --panel=admin
+```
+Lozinka ostaje u povijesti naredbi (Plesk ili shell), zato je privremena: odmah nakon prijave promijeni je u Profilu. Ostalo osoblje dodaje se u adminu (Osoblje).
 
 ## Frontend (`public/build`)
 Javna stranica i admin tema (`resources/css/filament/admin/theme.css`) se grade Viteom. `public/build` **nije u Gitu**, pa se gradi kod svakog deploya: Tailwind generira CSS iz klasa u Blade datotekama, i svaka promjena predloška može promijeniti CSS. Ako `public/build/manifest.json` nedostaje ili je star, stranice javljaju grešku 500 (*Unable to locate file in Vite manifest*).
