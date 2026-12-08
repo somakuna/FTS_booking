@@ -18,7 +18,7 @@ Detalji: `01-deploy-plesk.md` → Preduvjeti, Postavke hostinga.
 - [ ] SSL Let's Encrypt s auto-renew, uključen 301 redirect na HTTPS.
 - [ ] Baza i korisnik baze kreirani (lozinka u password manager).
 - [ ] SSH pristup za korisnika domene (ključem, ne lozinkom).
-- [ ] Node.js (Plesk Node.js ekstenzija) za izgradnju CSS-a. Ako ga nema, gradi se lokalno (`01-deploy-plesk.md` → Frontend).
+- [ ] Node.js **22.12+ ili 24.x** (Plesk Node.js ekstenzija; 21.x ne radi) za izgradnju CSS-a. Ako ga nema, gradi se lokalno (`01-deploy-plesk.md` → Frontend).
 
 **Provjera:** `ssh KORISNIK@SERVER` radi; `$PHP -m` ispisuje sve ekstenzije gore.
 

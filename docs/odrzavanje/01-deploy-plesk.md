@@ -49,6 +49,7 @@ Javna stranica i admin tema (`resources/css/filament/admin/theme.css`) se grade 
 - **Preporuka: Node na serveru** (Node 22.12+ ili 20.19+, zbog Vite 8). U deploy skripti: `npm ci && npm run build`. Putanja je npr. `/opt/plesk/node/22/bin/npm`.
   U **Laravel Toolkitu**: NPM → install (s dev paketima: vite i tailwind su u `devDependencies`, bez `NODE_ENV=production`), zatim script `build`; u scenariju deploya oba koraka nakon `composer install`, prije `artisan up`.
 - **Nikad** ne prenosi `node_modules` s Windowsa: Tailwind 4 i Vite koriste binarne datoteke za svaki sustav posebno.
+- Greška `Cannot find native binding` / `Cannot find module '@rolldown/binding-linux-x64-gnu'`: Node je prestar ili neparna verzija (npr. 21.x), pa npm preskoči binarku zbog `engines`. Plesk → domena → Node.js → verzija 22.x ili 24.x, obriši `node_modules`, ponovno install i build. `package-lock.json` ne briši (binarke su u njemu).
 - **Bez Nodea na serveru:** lokalno `npm ci && npm run build`, zatim prije `artisan up` prenesi mapu:
   ```bash
   scp -r public/build KORISNIK@SERVER:/var/www/vhosts/DOMENA/httpdocs/public/
