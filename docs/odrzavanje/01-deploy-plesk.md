@@ -46,7 +46,9 @@ Lozinka ostaje u povijesti naredbi (Plesk ili shell), zato je privremena: odmah 
 ## Frontend (`public/build`)
 Javna stranica i admin tema (`resources/css/filament/admin/theme.css`) se grade Viteom. `public/build` **nije u Gitu**, pa se gradi kod svakog deploya: Tailwind generira CSS iz klasa u Blade datotekama, i svaka promjena predloška može promijeniti CSS. Ako `public/build/manifest.json` nedostaje ili je star, stranice javljaju grešku 500 (*Unable to locate file in Vite manifest*).
 
-- **Preporuka: Node na serveru** (Plesk → Extensions → Node.js, verzija 22+). U deploy skripti: `npm ci && npm run build`. Putanja je npr. `/opt/plesk/node/22/bin/npm`.
+- **Preporuka: Node na serveru** (Node 22.12+ ili 20.19+, zbog Vite 8). U deploy skripti: `npm ci && npm run build`. Putanja je npr. `/opt/plesk/node/22/bin/npm`.
+  U **Laravel Toolkitu**: NPM → install (s dev paketima: vite i tailwind su u `devDependencies`, bez `NODE_ENV=production`), zatim script `build`; u scenariju deploya oba koraka nakon `composer install`, prije `artisan up`.
+- **Nikad** ne prenosi `node_modules` s Windowsa: Tailwind 4 i Vite koriste binarne datoteke za svaki sustav posebno.
 - **Bez Nodea na serveru:** lokalno `npm ci && npm run build`, zatim prije `artisan up` prenesi mapu:
   ```bash
   scp -r public/build KORISNIK@SERVER:/var/www/vhosts/DOMENA/httpdocs/public/
