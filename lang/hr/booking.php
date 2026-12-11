@@ -86,7 +86,7 @@ return [
         'calendar_button' => 'Dodaj u kalendar',
         'cancel_confirm' => 'Sigurno želite otkazati termin?',
         'cancel_locked' => 'Termin se više ne može otkazati online. Za otkazivanje nazovite :phone.',
-        'confirm_locked' => 'Dolazak se online može potvrditi najkasnije :hours h prije termina. Za pitanja nazovite :phone.',
+        'confirm_not_yet' => 'Dolazak ćete moći potvrditi od :date. Poslat ćemo vam i podsjetnik.',
         'status' => 'Status',
         'map' => 'Karta',
         'arrival' => 'Kako doći',

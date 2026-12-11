@@ -20,7 +20,7 @@ Pristup: `User::canAccessPanel()` → `is_active`. MFA opcionalna (korisnik je u
 - **Predlošci mailova**: editor, popis varijabli, pregled na testnom terminu, "Pošalji testni mail".
 - **Osoblje**: CRUD, prekidač online bookinga, postavke obavijesti. Korisnici se deaktiviraju, ne brišu.
 - **Usluge**: i "Najviše dnevno po djelatniku" (`max_per_day`, `04-dostupnost.md`).
-- **Opće postavke**: pravila rezerviranja (i "Najava za potvrdu dolaska", `05-javni-booking.md`), globalni prekidač, podaci ustanove, rok čuvanja.
+- **Opće postavke**: pravila rezerviranja (i "Potvrda dolaska najranije", `05-javni-booking.md`), globalni prekidač, podaci ustanove, rok čuvanja.
 - **Mail log**, **Audit log** (samo čitanje).
 
 ### Implementirano (Faza 1)

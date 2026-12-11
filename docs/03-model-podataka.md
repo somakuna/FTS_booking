@@ -134,7 +134,7 @@ appointment_id, email_template_id — unique par (sprječava dvostruko slanje).
 appointment_id null, patient_id null, user_id null, email_template_id null, event, recipient_email (E, Laravel `encrypted`), subject, status (`queued`, `sent`, `failed`, `skipped`), error (text null), sent_at. Nema soft deletea (zapis, ne podatak koji se uređuje).
 
 ## settings (spatie/laravel-settings)
-`BookingSettings`: slot_step_minutes (15), min_booking_notice_hours (24), min_cancel_notice_hours (24), min_confirm_notice_hours (0 = potvrda dolaska do početka), max_booking_days (60), verification_ttl_minutes (60), online_booking_enabled, online_booking_paused_from/_until, online_booking_message, daily_agenda_time ("06:30"), staff_assignment (`previous_staff` | `least_busy`).
+`BookingSettings`: slot_step_minutes (15), min_booking_notice_hours (24), min_cancel_notice_hours (24), confirm_window_hours (0 = potvrda dolaska bilo kada; N = tek od N h prije termina), max_booking_days (60), verification_ttl_minutes (60), online_booking_enabled, online_booking_paused_from/_until, online_booking_message, daily_agenda_time ("06:30"), staff_assignment (`previous_staff` | `least_busy`).
 `ClinicSettings`: name, phone, email, website, privacy_policy_url, logo_path, retention_years (npr. 5).
 Grupe `booking` i `clinic`; zadane vrijednosti u `database/settings/` (pokreće ih `php artisan migrate`). Datumi pauze su stringovi `Y-m-d`. Promjene se bilježe u activity log (`log_name = settings`) preko `App\Listeners\LogSettingsChanges`.
 

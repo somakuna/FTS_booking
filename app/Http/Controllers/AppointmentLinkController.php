@@ -77,8 +77,10 @@ class AppointmentLinkController extends Controller
             'token' => $token,
             'canAddToCalendar' => $this->isUpcoming($appointment),
             'canConfirm' => $this->canConfirm($appointment),
-            'confirmLocked' => $this->confirmableStatus($appointment) && ! $this->canConfirm($appointment),
-            'confirmNoticeHours' => $this->settings->min_confirm_notice_hours,
+            // Too early to confirm: from when it will be possible (local time).
+            'confirmOpensAt' => $this->confirmableStatus($appointment) && ! $this->canConfirm($appointment)
+                ? $this->confirmOpensAt($appointment)->setTimezone(config('booking.timezone'))->format('d.m.Y. H:i')
+                : null,
             'canCancel' => $this->canCancel($appointment),
             'cancelLocked' => $appointment->status->canTransitionTo(AppointmentStatus::Cancelled, Actor::Patient) && ! $this->canCancel($appointment),
         ]);
@@ -115,7 +117,7 @@ class AppointmentLinkController extends Controller
         }
 
         if (! $this->canConfirm($appointment)) {
-            // Too late (or already confirmed): the page explains.
+            // Too early (or already confirmed): the page explains.
             return redirect()->route('appointment.manage', $token);
         }
 
@@ -174,13 +176,21 @@ class AppointmentLinkController extends Controller
     }
 
     /**
-     * General setting min_confirm_notice_hours (user request 11.12.2026.):
-     * online confirmation closes N hours before the start.
+     * General setting confirm_window_hours (user request 11.12.2026.):
+     * online confirmation opens only N hours before the start, so nobody
+     * confirms a week ahead.
      */
     private function canConfirm(Appointment $appointment): bool
     {
         return $this->confirmableStatus($appointment)
-            && CarbonImmutable::now()->lte($appointment->starts_at->subHours($this->settings->min_confirm_notice_hours));
+            && CarbonImmutable::now()->gte($this->confirmOpensAt($appointment));
+    }
+
+    private function confirmOpensAt(Appointment $appointment): CarbonImmutable
+    {
+        $hours = $this->settings->confirm_window_hours;
+
+        return $hours > 0 ? $appointment->starts_at->subHours($hours) : CarbonImmutable::createFromTimestamp(0);
     }
 
     private function canCancel(Appointment $appointment): bool

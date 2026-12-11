@@ -90,9 +90,10 @@ class GeneralSettings extends Page
                                     ->integer()
                                     ->minValue(0)
                                     ->maxValue(8760),
-                                TextInput::make('min_confirm_notice_hours')
-                                    ->tip('Do koliko sati prije termina pacijent može preko linka iz maila potvrditi dolazak; 0 = do samog početka. Otkazivanje i "Dodaj u kalendar" ovo ne mijenja. Primjer: 24 = najkasnije dan prije.')
-                                    ->label('Najava za potvrdu dolaska')
+                                TextInput::make('confirm_window_hours')
+                                    ->tip('Koliko sati prije termina pacijent najranije može preko linka iz maila potvrditi dolazak; ranije gumb nije ponuđen. 0 = bilo kada. Otkazivanje i "Dodaj u kalendar" ovo ne mijenja. Primjer: 48 = potvrda tek u zadnja dva dana prije termina.')
+                                    ->label('Potvrda dolaska najranije')
+                                    ->helperText('Sati prije termina; 0 = bilo kada.')
                                     ->suffix('h')
                                     ->required()
                                     ->integer()

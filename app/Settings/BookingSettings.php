@@ -16,8 +16,8 @@ class BookingSettings extends Settings
 
     public int $min_cancel_notice_hours;
 
-    /** Patient confirms attendance online until N hours before (0 = until the start). */
-    public int $min_confirm_notice_hours;
+    /** Patient confirms attendance online only from N hours before the start (0 = any time). */
+    public int $confirm_window_hours;
 
     public int $max_booking_days;
 

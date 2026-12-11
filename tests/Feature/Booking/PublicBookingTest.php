@@ -562,23 +562,24 @@ describe('links', function () {
         expect($this->appointment->fresh()->status)->toBe(AppointmentStatus::Booked);
     });
 
-    it('stops online confirmation N hours before, but keeps cancel and calendar (user request 11.12.2026.)', function () {
-        app(BookingSettings::class)->fill(['min_confirm_notice_hours' => 48])->save();
-        $token = verifyLink($this->created->verificationToken);
+    it('opens online confirmation only N hours before, cancel and calendar stay (user request 11.12.2026.)', function () {
+        app(BookingSettings::class)->fill(['confirm_window_hours' => 48])->save();
+        $token = verifyLink($this->created->verificationToken); // "now" is a week before the 01.03.2027. 09:00 appointment
 
-        $this->travelTo(CarbonImmutable::parse('2027-02-27 09:00', 'Europe/Zagreb')); // exactly 48 h before
-        $this->get("/termin/{$token}")->assertSee('Potvrđujem dolazak');
-
-        $this->travelTo(CarbonImmutable::parse('2027-02-27 12:00', 'Europe/Zagreb')); // 45 h before
         $this->get("/termin/{$token}")
             ->assertDontSee('Potvrđujem dolazak')
-            ->assertSee('najkasnije 48 h prije termina')
+            ->assertSee('Dolazak ćete moći potvrditi od 27.02.2027. 09:00.')
             ->assertSee('Otkazujem termin')
             ->assertSee('Dodaj u kalendar');
 
         $this->post("/termin/{$token}/potvrdi")->assertRedirect("/termin/{$token}");
-
         expect($this->appointment->fresh()->status)->toBe(AppointmentStatus::Booked);
+
+        $this->travelTo(CarbonImmutable::parse('2027-02-27 09:00', 'Europe/Zagreb')); // exactly 48 h before
+        $this->get("/termin/{$token}")->assertSee('Potvrđujem dolazak')->assertDontSee('moći potvrditi');
+
+        $this->post("/termin/{$token}/potvrdi");
+        expect($this->appointment->fresh()->status)->toBe(AppointmentStatus::PatientConfirmed);
     });
 
     it('expires the link a day after the appointment', function () {

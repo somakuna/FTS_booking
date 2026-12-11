@@ -89,8 +89,8 @@
                                 </form>
                             @endif
                         </div>
-                        @if ($confirmLocked)
-                            <p class="mt-4 text-sm text-slate-600 dark:text-slate-300">{{ __('booking.manage.confirm_locked', ['hours' => $confirmNoticeHours, 'phone' => $phone]) }}</p>
+                        @if ($confirmOpensAt)
+                            <p class="mt-4 text-sm text-slate-600 dark:text-slate-300">{{ __('booking.manage.confirm_not_yet', ['date' => $confirmOpensAt]) }}</p>
                         @endif
                         @if ($cancelLocked)
                             <p class="mt-4 text-sm text-slate-600 dark:text-slate-300">{{ __('booking.manage.cancel_locked', ['phone' => $phone]) }}</p>
