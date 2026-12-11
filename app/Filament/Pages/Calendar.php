@@ -7,6 +7,7 @@ use BackedEnum;
 use Filament\Pages\Page;
 use Filament\Schemas\Components\View;
 use Filament\Schemas\Schema;
+use Filament\Support\Enums\Width;
 use Filament\Support\Icons\Heroicon;
 use UnitEnum;
 
@@ -24,6 +25,9 @@ class Calendar extends Page
     protected static ?string $navigationLabel = 'Kalendar – osoblje';
 
     protected static ?string $title = 'Kalendar – osoblje';
+
+    /** Calendars use the full width (user request 11.12.2026.). */
+    protected Width|string|null $maxContentWidth = Width::Full;
 
     protected static ?string $slug = 'kalendar';
 

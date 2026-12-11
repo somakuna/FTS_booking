@@ -2,6 +2,9 @@
 
 use App\Enums\AppointmentStatus;
 use App\Filament\Pages\Agenda;
+use App\Filament\Pages\Calendar;
+use App\Filament\Pages\LocationsCalendarPage;
+use App\Filament\Pages\MyCalendarPage;
 use App\Filament\Resources\Appointments\Pages\ListAppointments;
 use App\Filament\Resources\WorkSchedules\Pages\ListWorkSchedules;
 use App\Filament\Support\LocationBadge;
@@ -17,6 +20,7 @@ use App\Models\User;
 use App\Models\WorkSchedule;
 use Carbon\CarbonImmutable;
 use Filament\Support\Colors\Color;
+use Filament\Support\Enums\Width;
 use Illuminate\Support\Facades\DB;
 use Livewire\Livewire;
 
@@ -383,4 +387,16 @@ describe('Kalendar – lokacije (user request 11.12.2026.)', function () {
             'tzOffset' => 60,
         ])->assertSchemaStateSet(['location_id' => $this->location->id], 'mountedActionSchema0');
     });
+});
+
+it('shows Moj kalendar right below Moj dan and the calendars full width (user request 11.12.2026.)', function () {
+    $rad = collect(Filament\Facades\Filament::getNavigation())
+        ->first(fn ($group) => $group->getLabel() === 'Rad')
+        ->getItems()->map(fn ($item) => $item->getLabel())->values()->all();
+
+    expect(array_slice($rad, 0, 4))->toBe(['Moj dan', 'Moj kalendar', 'Kalendar – osoblje', 'Kalendar – lokacije']);
+
+    foreach ([Calendar::class, LocationsCalendarPage::class, MyCalendarPage::class] as $page) {
+        expect((new $page)->getMaxContentWidth())->toBe(Width::Full);
+    }
 });
