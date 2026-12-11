@@ -66,8 +66,8 @@ Detalji: `04-backup-i-kljucevi.md`.
 Migracija uključuje online rezervacije, pa ih prvo isključi.
 - [ ] **Opće postavke** → Online rezervacija: isključi (poruka npr. "Online naručivanje uskoro.").
 - [ ] **Opće postavke** → Podaci ustanove: naziv, telefon, email, web, URL politike privatnosti, logo, rok čuvanja podataka.
-- [ ] **Opće postavke** → Pravila rezerviranja: korak termina, minimalna najava, otkazivanje, horizont, vrijeme jutarnje agende.
-- [ ] **Lokacije** (adrese, boje), **Usluge** (trajanje, bufferi, lokacije).
+- [ ] **Opće postavke** → Pravila rezerviranja: korak termina, minimalna najava, otkazivanje, horizont, "Potvrda dolaska najranije" (zadano 48 h, uskladi s aktivnim podsjetnikom), vrijeme jutarnje agende.
+- [ ] **Lokacije** (adrese, boje), **Usluge** (trajanje, bufferi, lokacije, po želji "Najviše dnevno po djelatniku").
 - [ ] **Osoblje**: svi djelatnici s uslugama i bojama. Obavijesti mailom su zadano isključene; uključi samo tko želi.
 - [ ] **Raspored** po djelatniku i lokaciji.
 - [ ] **Neradni dani i iznimke**: provjeri uvezene blagdane, upiši poznate godišnje odmore.
