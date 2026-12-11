@@ -29,12 +29,7 @@ class EmailTemplateSeeder extends Seeder
         }
     }
 
-    /**
-     * @return list<array<string, mixed>>
-     */
-    public static function templates(): array
-    {
-        $details = <<<'MD'
+    public const DETAILS = <<<'MD'
 - **Kada:** {dan}, {datum} u {vrijeme}
 - **Usluga:** {usluga} ({trajanje}), {lijecnik}
 - **Gdje:** {lokacija}, {adresa} – [karta]({karta})
@@ -44,12 +39,22 @@ class EmailTemplateSeeder extends Seeder
 {sto_ponijeti}
 MD;
 
-        $footer = <<<'MD'
+    public const FOOTER = <<<'MD'
 Ako trebate pomoć, nazovite nas na {telefon_lokacije}.
 
 Lijep pozdrav,
 {ustanova}
 MD;
+
+    /**
+     * @return list<array<string, mixed>>
+     */
+    public static function templates(): array
+    {
+        $details = self::DETAILS;
+        $footer = self::FOOTER;
+        // Attendance must be confirmed: said plainly in every mail with the link (user request 11.12.2026.).
+        $confirm = "{potvrda_dolaska}\n\n[Potvrda dolaska ili otkazivanje termina]({link_termin})";
 
         return [
             [
@@ -62,20 +67,20 @@ MD;
                 'name' => 'Termin rezerviran',
                 'event' => MailEvent::Booked,
                 'subject' => 'Termin {datum} u {vrijeme} – {ustanova}',
-                'body_markdown' => "Poštovani/a {ime},\n\nvaš termin je rezerviran.\n\n{$details}\n\n{upute_usluge}\n\n[Potvrdite dolazak ili otkažite termin]({link_termin})\nTermin možete sami otkazati do {rok_otkazivanja}.\n\n{$footer}",
+                'body_markdown' => "Poštovani/a {ime},\n\nvaš termin je rezerviran.\n\n{$details}\n\n{upute_usluge}\n\n{$confirm}\n\nTermin možete sami otkazati do {rok_otkazivanja}. Ako dolazak ne potvrdite, javit ćemo vam se telefonom.\n\n{$footer}",
             ],
             [
                 'name' => 'Zakazana kontrola',
                 'event' => MailEvent::FollowupBooked,
                 'subject' => 'Kontrola {datum} u {vrijeme} – {ustanova}',
-                'body_markdown' => "Poštovani/a {ime},\n\nzakazali smo vam kontrolu.\n\n{$details}\n\n[Potvrdite dolazak ili otkažite termin]({link_termin})\n\n{$footer}",
+                'body_markdown' => "Poštovani/a {ime},\n\nzakazali smo vam kontrolu.\n\n{$details}\n\n{$confirm}\n\n{$footer}",
             ],
             [
                 'name' => 'Podsjetnik 48 h',
                 'event' => MailEvent::Reminder,
                 'offset_minutes' => 48 * 60,
                 'subject' => 'Podsjetnik: termin {datum} u {vrijeme}',
-                'body_markdown' => "Poštovani/a {ime},\n\npodsjećamo vas na termin.\n\n{$details}\n\n[Potvrđujem dolazak / otkazujem]({link_termin})\nTermin možete sami otkazati do {rok_otkazivanja}.\n\n{$footer}",
+                'body_markdown' => "Poštovani/a {ime},\n\npodsjećamo vas na termin.\n\n{$confirm}\n\n{$details}\n\nAko ne možete doći, otkažite termin na istom linku (do {rok_otkazivanja}) ili nas nazovite.\n\n{$footer}",
             ],
             [
                 'name' => 'Podsjetnik 24 h',
@@ -83,7 +88,7 @@ MD;
                 'offset_minutes' => 24 * 60,
                 'is_active' => false,
                 'subject' => 'Sutra: termin u {vrijeme}',
-                'body_markdown' => "Poštovani/a {ime},\n\nsutra imate termin.\n\n{$details}\n\n[Potvrđujem dolazak]({link_termin})\n\n{$footer}",
+                'body_markdown' => "Poštovani/a {ime},\n\nsutra imate termin.\n\n{$confirm}\n\n{$details}\n\n{$footer}",
             ],
             [
                 'name' => 'Ustanova otkazala termin',
@@ -101,7 +106,7 @@ MD;
                 'name' => 'Termin premješten',
                 'event' => MailEvent::Moved,
                 'subject' => 'Novo vrijeme termina: {datum} u {vrijeme}',
-                'body_markdown' => "Poštovani/a {ime},\n\nvaš termin je premješten. Novo vrijeme:\n\n{$details}\n\n[Potvrdite dolazak ili otkažite termin]({link_termin})\n\n{$footer}",
+                'body_markdown' => "Poštovani/a {ime},\n\nvaš termin je premješten. Novo vrijeme:\n\n{$details}\n\n{$confirm}\n\n{$footer}",
             ],
             [
                 'name' => 'Ručna poruka: nazovite nas',

@@ -59,6 +59,24 @@ final readonly class BookingPolicy
         return $now->setTimezone(config('booking.timezone'))->addDays($this->maxBookingDays())->toDateString();
     }
 
+    /**
+     * From when the patient may confirm attendance online (global setting
+     * confirm_window_hours, user request 11.12.2026.); null = any time.
+     */
+    public function confirmOpensAt(CarbonImmutable $start): ?CarbonImmutable
+    {
+        $hours = $this->settings->confirm_window_hours;
+
+        return $hours > 0 ? $start->subHours($hours) : null;
+    }
+
+    public function confirmIsOpen(CarbonImmutable $start, CarbonImmutable $now): bool
+    {
+        $opens = $this->confirmOpensAt($start);
+
+        return $opens === null || $now->gte($opens);
+    }
+
     /** Whether a patient may still cancel an appointment starting at $start. */
     public function canCancel(CarbonImmutable $start, CarbonImmutable $now): bool
     {

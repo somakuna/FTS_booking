@@ -28,6 +28,7 @@ use App\Services\Mail\TemplateResolver;
 use App\Settings\BookingSettings;
 use App\Settings\ClinicSettings;
 use Carbon\CarbonImmutable;
+use Database\Seeders\EmailTemplateSeeder;
 use Illuminate\Contracts\Queue\ShouldBeEncrypted;
 use Illuminate\Mail\Events\MessageSent;
 use Illuminate\Mail\SentMessage;
@@ -107,6 +108,41 @@ describe('TemplateRenderer', function () {
             ->and($renderer->render('s', 'A {nepostoji} B', [], preview: true))
             ->text->toBe('A {nepostoji} B')
             ->unknownVariables->toBe(['nepostoji']);
+    });
+
+    it('says plainly that attendance must be confirmed: from when, now, or thanks (user request 11.12.2026.)', function () {
+        app(BookingSettings::class)->fill(['confirm_window_hours' => 48])->save();
+        $a = mailAppointment(); // now 22.02., appointment 01.03.2027. 09:00
+        $renderer = app(TemplateRenderer::class);
+        $render = fn () => $renderer->render('x', '{potvrda_dolaska}', $renderer->variablesFor($a->fresh()));
+
+        expect($render()->html)->toContain('<strong>Važno: dolazak trebate potvrditi.</strong>')
+            ->and($render()->text)->toContain('To ćete moći od 27.02.2027. u 09:00 na linku ispod, a tada ćemo vam poslati i podsjetnik.');
+
+        $this->travelTo(CarbonImmutable::parse('2027-02-27 09:00', 'Europe/Zagreb'));
+        expect($render()->text)->toContain('Važno: molimo potvrdite dolazak na linku ispod.');
+
+        $a->transitionTo(AppointmentStatus::PatientConfirmed, Actor::Patient);
+        expect($render()->text)->toBe('Dolazak ste već potvrdili, hvala.');
+    });
+
+    it('puts the confirmation notice into the default mails with the link, and updates untouched old templates', function () {
+        $body = fn (string $name) => EmailTemplate::query()->where('name', $name)->value('body_markdown');
+
+        foreach (['Termin rezerviran', 'Zakazana kontrola', 'Podsjetnik 48 h', 'Podsjetnik 24 h', 'Termin premješten'] as $name) {
+            expect($body($name))->toContain('{potvrda_dolaska}')->toContain('({link_termin})');
+        }
+
+        $details = EmailTemplateSeeder::DETAILS;
+        $footer = EmailTemplateSeeder::FOOTER;
+        $oldBooked = "Poštovani/a {ime},\n\nvaš termin je rezerviran.\n\n{$details}\n\n{upute_usluge}\n\n[Potvrdite dolazak ili otkažite termin]({link_termin})\nTermin možete sami otkazati do {rok_otkazivanja}.\n\n{$footer}";
+        EmailTemplate::query()->where('name', 'Termin rezerviran')->update(['body_markdown' => $oldBooked]);
+        EmailTemplate::query()->where('name', 'Termin premješten')->update(['body_markdown' => 'Naš vlastiti tekst {link_termin}']);
+
+        (require database_path('migrations/2026_12_11_120000_update_templates_confirm_attendance.php'))->up();
+
+        expect($body('Termin rezerviran'))->toContain('{potvrda_dolaska}')
+            ->and($body('Termin premješten'))->toBe('Naš vlastiti tekst {link_termin}');
     });
 
     it('keeps patient data out of the subject', function () {

@@ -72,6 +72,19 @@
                             <button type="submit" class="{{ $btn }} bg-emerald-700 text-white hover:bg-emerald-800">{{ __('booking.link.verify_button') }}</button>
                         </form>
                     @else
+                        {{-- Attendance must be confirmed (user request 11.12.2026.): hard to miss. --}}
+                        @php($notice = 'mt-6 rounded-lg border border-amber-300 bg-amber-50 p-4 text-sm text-amber-950 dark:border-amber-700 dark:bg-amber-950 dark:text-amber-100')
+                        @if ($confirmOpensAt)
+                            <div role="note" class="{{ $notice }}">
+                                <p class="font-semibold">{{ __('booking.manage.confirm_needed') }}</p>
+                                <p class="mt-1">{{ __('booking.manage.confirm_not_yet', ['date' => $confirmOpensAt]) }}</p>
+                            </div>
+                        @elseif ($canConfirm && $appointment->status === \App\Enums\AppointmentStatus::Booked)
+                            <div role="note" class="{{ $notice }}">
+                                <p class="font-semibold">{{ __('booking.manage.confirm_needed') }}</p>
+                                <p class="mt-1">{{ __('booking.manage.confirm_now') }}</p>
+                            </div>
+                        @endif
                         <div class="mt-6 flex flex-wrap gap-3">
                             @if ($canConfirm)
                                 <form method="POST" action="{{ route('appointment.confirm', $token) }}">
@@ -89,9 +102,6 @@
                                 </form>
                             @endif
                         </div>
-                        @if ($confirmOpensAt)
-                            <p class="mt-4 text-sm text-slate-600 dark:text-slate-300">{{ __('booking.manage.confirm_not_yet', ['date' => $confirmOpensAt]) }}</p>
-                        @endif
                         @if ($cancelLocked)
                             <p class="mt-4 text-sm text-slate-600 dark:text-slate-300">{{ __('booking.manage.cancel_locked', ['phone' => $phone]) }}</p>
                         @endif

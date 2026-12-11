@@ -23,7 +23,7 @@ Za event (i offset kod podsjetnika) uzima se najspecifičniji aktivni predložak
 usluga + lokacija → usluga → lokacija → globalni. Ako aktivnog predloška nema, mail se ne šalje i to se bilježi u mail log kao `skipped`.
 
 ## Varijable
-`{ime}` `{prezime}` `{datum}` (d.m.Y) `{vrijeme}` (H:i) `{dan}` (ponedjeljak…) `{usluga}` `{trajanje}` `{upute_usluge}` `{lokacija}` `{adresa}` `{karta}` `{upute_dolazak}` `{sto_ponijeti}` `{telefon_lokacije}` `{lijecnik}` `{link_potvrda_rezervacije}` `{link_termin}` `{rok_otkazivanja}` `{ustanova}` `{telefon_ustanove}`
+`{ime}` `{prezime}` `{datum}` (d.m.Y) `{vrijeme}` (H:i) `{dan}` (ponedjeljak…) `{usluga}` `{trajanje}` `{upute_usluge}` `{lokacija}` `{adresa}` `{karta}` `{upute_dolazak}` `{sto_ponijeti}` `{telefon_lokacije}` `{lijecnik}` `{link_potvrda_rezervacije}` `{link_termin}` `{rok_otkazivanja}` `{potvrda_dolaska}` `{ustanova}` `{telefon_ustanove}`
 Za `daily_agenda`: `{agenda}` (generirana tablica termina) i `{datum}`.
 
 ## Renderiranje (`TemplateRenderer`)
@@ -48,6 +48,7 @@ Editor predloška prikazuje popis varijabli, pregled renderiran na zadnjem stvar
 - Zadani predlošci dolaze migracijom (`EmailTemplateSeeder`, idempotentno — postojeće ne dira). Neaktivni na početku: podsjetnik 24 h i "Pacijent potvrdio dolazak" (djelatniku).
 - `TemplateRenderer`: vrijednost → `e()` → backslash ispred markdown znakova → `strtr()` → CommonMark (`html_input: escape`, bez `javascript:` linkova) → fiksni layout `resources/views/mail/layout.blade.php`. Tekstualna verzija zadržava adrese linkova. `{agenda}` je jedina "sirova" varijabla (gradi je kod iz escapeanih vrijednosti). Dodana varijabla `{razlog_otkazivanja}`.
 - Naslov: zamjenjuju se samo `{datum}`, `{vrijeme}`, `{dan}`, `{ustanova}`; sve ostalo se briše.
+- `{potvrda_dolaska}` (gradi ga kod, s podebljanim dijelom): prije "Potvrda dolaska najranije" → "**Važno: dolazak trebate potvrditi.** To ćete moći od 27.02.2027. u 09:00 …"; nakon toga → "**Važno: molimo potvrdite dolazak na linku ispod.**"; već potvrđen → "Dolazak ste već potvrdili, hvala." Zadani predlošci s linkom na termin (rezerviran, kontrola, podsjetnici, premješten) ga imaju; migracija `2026_12_11_120000` zamijenila je samo neizmijenjene stare tekstove (zahtjev korisnika 11.12.2026.).
 - Link se piše kao `[tekst]({link_termin})`. `{link_termin}` je dostupan u svakom mailu jer se manage token čuva i šifriran (`appointments.manage_token_encrypted`, APP_KEY; pretraga i dalje po hashu) — odluka 18.
 - `AppointmentMailer` → `TemplateMail` (queue, `ShouldBeEncrypted` jer tijelo sadrži osobne podatke, `afterCommit`, 3 pokušaja 1/5/15 min). `mail_logs`: `queued` → `sent` (`MarkMailSent` na `MessageSent`, preko zaglavlja `X-Mail-Log-Id`) ili `failed` (greška bez email adresa); bez predloška ili adrese `skipped`.
 - Eventi → mailovi: `App\Listeners\SendAppointmentMails` (nakon commita). `notify_new_booking` / `notify_cancellation` korisnika se poštuju; "Pacijent potvrdio dolazak" ide djelatniku ako je predložak aktivan.

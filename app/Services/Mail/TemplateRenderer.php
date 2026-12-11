@@ -2,10 +2,13 @@
 
 namespace App\Services\Mail;
 
+use App\Enums\AppointmentStatus;
 use App\Models\Appointment;
+use App\Models\Service;
 use App\Services\Availability\BookingPolicy;
 use App\Settings\ClinicSettings;
 use App\Support\CroatianDate;
+use Carbon\CarbonImmutable;
 use Illuminate\Mail\Markdown;
 use Illuminate\Support\HtmlString;
 
@@ -37,6 +40,7 @@ final class TemplateRenderer
         'link_potvrda_rezervacije' => 'Link za potvrdu online rezervacije (samo mail "Potvrda online rezervacije")',
         'link_termin' => 'Link za potvrdu dolaska i otkazivanje',
         'rok_otkazivanja' => 'Do kada pacijent može sam otkazati (01.03.2027. 09:30)',
+        'potvrda_dolaska' => 'Istaknuta rečenica o potvrdi dolaska: "potvrdite", "moći ćete od …" ili "već ste potvrdili"',
         'razlog_otkazivanja' => 'Razlog otkazivanja (kad otkazuje ustanova)',
         'ustanova' => 'Naziv ustanove',
         'telefon_ustanove' => 'Telefon ustanove',
@@ -47,7 +51,7 @@ final class TemplateRenderer
     public const SUBJECT_VARIABLES = ['datum', 'vrijeme', 'dan', 'ustanova'];
 
     /** Built by our code from escaped values: inserted as markdown. */
-    private const RAW_VARIABLES = ['agenda'];
+    private const RAW_VARIABLES = ['agenda', 'potvrda_dolaska'];
 
     public function __construct(private ClinicSettings $clinic) {}
 
@@ -92,10 +96,33 @@ final class TemplateRenderer
                     ? $start->subHours(BookingPolicy::for($service)->minCancelNotice())->format('d.m.Y. H:i')
                     : '',
                 'razlog_otkazivanja' => (string) $appointment->cancellation_reason,
+                'potvrda_dolaska' => $service ? $this->confirmSentence($appointment, $service) : '',
             ];
         }
 
         return array_map(fn ($v) => (string) $v, $extra) + $vars;
+    }
+
+    /**
+     * {potvrda_dolaska}, markdown built here (only a date, no user input):
+     * already confirmed → thanks; window not open yet → from when, and that
+     * a reminder follows; otherwise → confirm now (user request 11.12.2026.).
+     */
+    private function confirmSentence(Appointment $appointment, Service $service): string
+    {
+        if ($appointment->status === AppointmentStatus::PatientConfirmed) {
+            return 'Dolazak ste već potvrdili, hvala.';
+        }
+
+        $opens = BookingPolicy::for($service)->confirmOpensAt($appointment->starts_at);
+
+        if ($opens !== null && CarbonImmutable::now()->lt($opens)) {
+            return '**Važno: dolazak trebate potvrditi.** To ćete moći od '
+                .$opens->setTimezone(config('booking.timezone'))->format('d.m.Y. \u H:i')
+                .' na linku ispod, a tada ćemo vam poslati i podsjetnik.';
+        }
+
+        return '**Važno: molimo potvrdite dolazak na linku ispod.**';
     }
 
     /**

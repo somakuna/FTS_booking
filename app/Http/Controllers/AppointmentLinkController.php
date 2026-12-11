@@ -10,7 +10,6 @@ use App\Exceptions\InvalidStatusTransition;
 use App\Models\Appointment;
 use App\Services\Availability\BookingPolicy;
 use App\Services\Mail\IcsCalendar;
-use App\Settings\BookingSettings;
 use App\Support\Token;
 use Carbon\CarbonImmutable;
 use Illuminate\Http\RedirectResponse;
@@ -23,8 +22,6 @@ use Illuminate\Http\Response;
  */
 class AppointmentLinkController extends Controller
 {
-    public function __construct(private BookingSettings $settings) {}
-
     public function showVerification(string $token): Response
     {
         $appointment = VerifyAppointment::findPending($token);
@@ -79,7 +76,7 @@ class AppointmentLinkController extends Controller
             'canConfirm' => $this->canConfirm($appointment),
             // Too early to confirm: from when it will be possible (local time).
             'confirmOpensAt' => $this->confirmableStatus($appointment) && ! $this->canConfirm($appointment)
-                ? $this->confirmOpensAt($appointment)->setTimezone(config('booking.timezone'))->format('d.m.Y. H:i')
+                ? BookingPolicy::for($appointment->service)->confirmOpensAt($appointment->starts_at)?->setTimezone(config('booking.timezone'))->format('d.m.Y. H:i')
                 : null,
             'canCancel' => $this->canCancel($appointment),
             'cancelLocked' => $appointment->status->canTransitionTo(AppointmentStatus::Cancelled, Actor::Patient) && ! $this->canCancel($appointment),
@@ -176,21 +173,13 @@ class AppointmentLinkController extends Controller
     }
 
     /**
-     * General setting confirm_window_hours (user request 11.12.2026.):
-     * online confirmation opens only N hours before the start, so nobody
-     * confirms a week ahead.
+     * Online confirmation opens only N hours before the start, so nobody
+     * confirms a week ahead (BookingPolicy::confirmOpensAt).
      */
     private function canConfirm(Appointment $appointment): bool
     {
         return $this->confirmableStatus($appointment)
-            && CarbonImmutable::now()->gte($this->confirmOpensAt($appointment));
-    }
-
-    private function confirmOpensAt(Appointment $appointment): CarbonImmutable
-    {
-        $hours = $this->settings->confirm_window_hours;
-
-        return $hours > 0 ? $appointment->starts_at->subHours($hours) : CarbonImmutable::createFromTimestamp(0);
+            && BookingPolicy::for($appointment->service)->confirmIsOpen($appointment->starts_at, CarbonImmutable::now());
     }
 
     private function canCancel(Appointment $appointment): bool

@@ -504,6 +504,7 @@ describe('links', function () {
     });
 
     it('lets the patient confirm and cancel on the manage page', function () {
+        app(BookingSettings::class)->fill(['confirm_window_hours' => 0])->save(); // any time
         $token = verifyLink($this->created->verificationToken);
 
         $this->get("/termin/{$token}")->assertOk()->assertSee('Potvrđujem dolazak')->assertSee('Otkazujem termin');
@@ -568,7 +569,8 @@ describe('links', function () {
 
         $this->get("/termin/{$token}")
             ->assertDontSee('Potvrđujem dolazak')
-            ->assertSee('Dolazak ćete moći potvrditi od 27.02.2027. 09:00.')
+            ->assertSee('Važno: dolazak trebate potvrditi.')
+            ->assertSee('To možete od 27.02.2027. 09:00, na ovoj stranici.')
             ->assertSee('Otkazujem termin')
             ->assertSee('Dodaj u kalendar');
 
@@ -576,10 +578,11 @@ describe('links', function () {
         expect($this->appointment->fresh()->status)->toBe(AppointmentStatus::Booked);
 
         $this->travelTo(CarbonImmutable::parse('2027-02-27 09:00', 'Europe/Zagreb')); // exactly 48 h before
-        $this->get("/termin/{$token}")->assertSee('Potvrđujem dolazak')->assertDontSee('moći potvrditi');
+        $this->get("/termin/{$token}")->assertSee('Potvrđujem dolazak')->assertSee('Važno: dolazak trebate potvrditi.')->assertDontSee('To možete od');
 
         $this->post("/termin/{$token}/potvrdi");
         expect($this->appointment->fresh()->status)->toBe(AppointmentStatus::PatientConfirmed);
+        $this->get("/termin/{$token}")->assertDontSee('Važno: dolazak trebate potvrditi.');
     });
 
     it('expires the link a day after the appointment', function () {
