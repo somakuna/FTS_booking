@@ -16,6 +16,7 @@ use App\Models\Location;
 use App\Models\Patient;
 use App\Models\ScheduleException;
 use App\Models\Service;
+use App\Models\Tag;
 use App\Models\User;
 use App\Models\WorkSchedule;
 use Carbon\CarbonImmutable;
@@ -399,4 +400,27 @@ it('shows Moj kalendar right below Moj dan and the calendars full width (user re
     foreach ([Calendar::class, LocationsCalendarPage::class, MyCalendarPage::class] as $page) {
         expect((new $page)->getMaxContentWidth())->toBe(Width::Full);
     }
+});
+
+it('shows a hover card with the appointment details, escaped (user request 11.12.2026.)', function () {
+    $this->appointment->patient->update(['first_name' => '<b>Marko</b>', 'phone' => '091 234 5678']);
+    $this->appointment->attachTag('Hitno', Tag::TYPE_APPOINTMENT);
+
+    $calendar = Livewire::test(AppointmentsCalendar::class)->instance();
+    $event = appointmentEvents($calendar->getEventsJs(fetchDay('2027-03-01')))[0];
+    $card = $event['extendedProps']['tooltip'];
+
+    expect($event['extendedProps']['time'])->toBe('09:00–09:30')
+        ->and($card)->toContain('Ponedjeljak, 01.03.2027., 09:00–09:30')
+        ->toContain('&lt;b&gt;Marko&lt;/b&gt; Horvat')->not->toContain('<b>Marko</b>')
+        ->toContain('091 234 5678')
+        ->toContain($this->service->name)
+        ->toContain('Ana')
+        ->toContain('Hitno')
+        ->toContain('Rezerviran')
+        ->and($calendar->getEventContentJs()['_default'])->toContain('x-tooltip')->toContain('event.extendedProps.tooltip');
+
+    // Working hours (background) have no card.
+    $background = collect($calendar->getEventsJs(fetchDay('2027-03-01')))->firstWhere('display', 'background');
+    expect($background['extendedProps']['tooltip'] ?? null)->toBeNull();
 });

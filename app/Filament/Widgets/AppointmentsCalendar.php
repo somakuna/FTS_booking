@@ -173,7 +173,7 @@ class AppointmentsCalendar extends CalendarWidget
     public function eventsQuery(CarbonImmutable $from, CarbonImmutable $until): Builder
     {
         $query = Appointment::query()
-            ->with(['patient', 'service'])
+            ->with(['patient', 'service', 'tags'])
             ->where('starts_at', '<', $until->utc()->format('Y-m-d H:i:s'))
             ->where('ends_at', '>', $from->utc()->format('Y-m-d H:i:s'))
             ->orderBy('starts_at');
@@ -301,7 +301,27 @@ class AppointmentsCalendar extends CalendarWidget
             ])
             ->classNames(['fts-status', 'fts-status-'.$a->status->value]) // corner mark, CSS in admin theme
             ->extendedProp('status', $a->status->value)
+            ->extendedProp('time', $a->starts_at->setTimezone(config('booking.timezone'))->format('H:i').'–'.$a->ends_at->setTimezone(config('booking.timezone'))->format('H:i'))
+            ->extendedProp('tooltip', view('filament.calendar.event-tooltip', ['appointment' => $a])->render())
             ->url(AppointmentResource::getUrl('view', ['record' => $a]), '_self');
+    }
+
+    /**
+     * Event body as the calendar draws it (time + title), with a hover card
+     * of the appointment (user request 11.12.2026.): the card is server-side
+     * escaped HTML in extendedProps.tooltip, shown by Filament's x-tooltip.
+     * Rendered once and reused for every event (guava/calendar).
+     */
+    protected function eventContent(): string
+    {
+        return <<<'HTML'
+            <template x-if="event.extendedProps.tooltip">
+                <div class="fts-event-content" x-tooltip="{ content: event.extendedProps.tooltip, allowHTML: true, theme: $store.theme, placement: 'right', maxWidth: 340, delay: [200, 0] }">
+                    <time class="ec-event-time" x-text="event.extendedProps.time"></time>
+                    <h4 class="ec-event-title" x-text="event.title"></h4>
+                </div>
+            </template>
+            HTML;
     }
 
     /**
