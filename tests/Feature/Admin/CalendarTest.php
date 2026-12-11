@@ -418,6 +418,7 @@ it('shows a hover card with the appointment details, escaped (user request 11.12
         ->toContain('Ana')
         ->toContain('Hitno')
         ->toContain('Rezerviran')
+        ->toContain('fi-badge') // status, staff, location and tags as badges
         ->and($calendar->getEventContentJs()['_default'])->toContain('x-tooltip')->toContain('event.extendedProps.tooltip');
 
     // Working hours (background) have no card.
