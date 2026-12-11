@@ -1,10 +1,14 @@
 <?php
 
+use App\Actions\Appointments\CreateAppointment;
+use App\Enums\AppointmentSource;
 use App\Enums\AppointmentStatus;
 use App\Enums\ExceptionType;
 use App\Enums\Weekday;
+use App\Exceptions\SlotTakenException;
 use App\Models\Appointment;
 use App\Models\Location;
+use App\Models\Patient;
 use App\Models\ScheduleException;
 use App\Models\Service;
 use App\Models\User;
@@ -320,6 +324,88 @@ describe('occupancy', function () {
             ->not->toContain('08:30')
             ->not->toContain('09:30')
             ->toContain('09:45');
+    });
+});
+
+function limitAppointment(string $start, array $attributes = []): Appointment
+{
+    return Appointment::factory()->at($start, test()->service)->create([
+        'user_id' => test()->user->id, 'location_id' => test()->location->id, ...$attributes,
+    ]);
+}
+
+describe('daily limit per staff member (user request 11.12.2026.)', function () {
+    beforeEach(function () {
+        $this->service->update(['max_per_day' => 2]);
+    });
+
+    it('offers nothing that day once the limit is reached, for staff too', function () {
+        limitAppointment('2027-03-01 08:00');
+
+        expect(slotsOn('2027-03-01'))->not->toBeEmpty();
+
+        limitAppointment('2027-03-01 10:00');
+
+        expect(slotsOn('2027-03-01'))->toBeEmpty()
+            ->and(slotsOn('2027-03-01', public: false))->toBeEmpty()
+            ->and(slotsOn('2027-03-08'))->not->toBeEmpty();
+    });
+
+    it('counts all locations, but not other services, other staff or cancelled ones', function () {
+        $other = Location::factory()->create();
+        $otherService = Service::factory()->create(['duration_minutes' => 30]);
+        $colleague = User::factory()->create();
+
+        limitAppointment('2027-03-01 08:00', ['location_id' => $other->id]);
+        limitAppointment('2027-03-01 09:00', ['status' => AppointmentStatus::Cancelled]);
+        limitAppointment('2027-03-01 09:30', ['service_id' => $otherService->id]);
+        limitAppointment('2027-03-01 10:00', ['user_id' => $colleague->id]);
+
+        expect(slotsOn('2027-03-01'))->not->toBeEmpty();
+
+        limitAppointment('2027-03-01 11:00');
+
+        expect(slotsOn('2027-03-01'))->toBeEmpty();
+    });
+
+    it('is checked again before writing, and a move within the day ignores itself', function () {
+        limitAppointment('2027-03-01 08:00');
+        $second = limitAppointment('2027-03-01 10:00');
+        $start = CarbonImmutable::parse('2027-03-01 11:00', TZ);
+
+        expect(availability()->isSlotFree($this->user, $this->location, $this->service, $start))->toBeFalse()
+            ->and(availability()->isSlotFree($this->user, $this->location, $this->service, $start, enforcePolicy: false))->toBeFalse()
+            ->and(availability()->isSlotFree($this->user, $this->location, $this->service, $start, ignoreAppointmentId: $second->id))->toBeTrue();
+    });
+
+    it('lets staff book over the limit only on purpose, marked outside the rules', function () {
+        limitAppointment('2027-03-01 08:00');
+        limitAppointment('2027-03-01 10:00');
+        $book = fn (bool $force) => app(CreateAppointment::class)(
+            patient: Patient::factory()->create(),
+            service: $this->service,
+            location: $this->location,
+            start: CarbonImmutable::parse('2027-03-01 11:00', TZ),
+            source: AppointmentSource::Phone,
+            user: $this->user,
+            force: $force,
+        );
+
+        expect(fn () => $book(false))->toThrow(SlotTakenException::class)
+            ->and($book(true)->appointment->outside_policy)->toBeTrue();
+    });
+
+    it('explains the limit in booking:diagnose', function () {
+        limitAppointment('2027-03-01 08:00');
+        limitAppointment('2027-03-01 10:00');
+        $lines = [];
+
+        availability()->slots($this->service, $this->location, '2027-03-01', '2027-03-01', trace: function (string $line) use (&$lines) {
+            $lines[] = $line;
+        });
+
+        expect(implode('
+', $lines))->toContain('dosegnut dnevni limit usluge')->toContain('(2/2)');
     });
 });
 

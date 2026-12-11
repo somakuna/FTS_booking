@@ -562,6 +562,25 @@ describe('links', function () {
         expect($this->appointment->fresh()->status)->toBe(AppointmentStatus::Booked);
     });
 
+    it('stops online confirmation N hours before, but keeps cancel and calendar (user request 11.12.2026.)', function () {
+        app(BookingSettings::class)->fill(['min_confirm_notice_hours' => 48])->save();
+        $token = verifyLink($this->created->verificationToken);
+
+        $this->travelTo(CarbonImmutable::parse('2027-02-27 09:00', 'Europe/Zagreb')); // exactly 48 h before
+        $this->get("/termin/{$token}")->assertSee('Potvrđujem dolazak');
+
+        $this->travelTo(CarbonImmutable::parse('2027-02-27 12:00', 'Europe/Zagreb')); // 45 h before
+        $this->get("/termin/{$token}")
+            ->assertDontSee('Potvrđujem dolazak')
+            ->assertSee('najkasnije 48 h prije termina')
+            ->assertSee('Otkazujem termin')
+            ->assertSee('Dodaj u kalendar');
+
+        $this->post("/termin/{$token}/potvrdi")->assertRedirect("/termin/{$token}");
+
+        expect($this->appointment->fresh()->status)->toBe(AppointmentStatus::Booked);
+    });
+
     it('expires the link a day after the appointment', function () {
         $token = verifyLink($this->created->verificationToken);
 

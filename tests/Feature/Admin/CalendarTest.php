@@ -6,6 +6,7 @@ use App\Filament\Resources\Appointments\Pages\ListAppointments;
 use App\Filament\Resources\WorkSchedules\Pages\ListWorkSchedules;
 use App\Filament\Support\LocationBadge;
 use App\Filament\Widgets\AppointmentsCalendar;
+use App\Filament\Widgets\LocationsCalendar;
 use App\Filament\Widgets\MyCalendar;
 use App\Models\Appointment;
 use App\Models\Location;
@@ -54,8 +55,10 @@ function appointmentEvents(array $events): array
     return array_values(array_filter($events, fn (array $e) => ($e['display'] ?? null) !== 'background'));
 }
 
-it('opens both calendar pages', function () {
-    $this->get('/admin/kalendar')->assertOk();
+it('opens all calendar pages', function () {
+    $this->get('/admin/kalendar')->assertOk()->assertSee('Kalendar – osoblje');
+    $this->get('/admin/kalendar-lokacije')->assertOk()->assertSee('Kalendar – lokacije')
+        ->assertSeeInOrder(['fts-status-legend-mark', 'Ana', 'Ivo', 'Widgets\LocationsCalendar'], false);
     $this->get('/admin/moj-kalendar')->assertOk();
 });
 
@@ -301,4 +304,83 @@ it('fetches the events without duplicate queries (user request 06.12.2026.)', fu
     expect(array_values(array_diff_assoc($keys, array_unique($keys))))->toBe([])
         ->and($from('locations'))->toBe(1)
         ->and($from('users'))->toBeLessThanOrEqual(1);
-})->with([AppointmentsCalendar::class, MyCalendar::class]);
+})->with([AppointmentsCalendar::class, MyCalendar::class, LocationsCalendar::class]);
+
+describe('Kalendar – lokacije (user request 11.12.2026.)', function () {
+    beforeEach(function () {
+        $this->siget = Location::factory()->create(['name' => 'Siget', 'sort' => 5]);
+        $this->service->locations()->attach($this->siget);
+        WorkSchedule::factory()->create(['user_id' => $this->ivo->id, 'location_id' => $this->siget->id, 'starts_at' => '13:00', 'ends_at' => '17:00']);
+    });
+
+    it('has a column per active location and the appointment in the staff colour', function () {
+        Location::factory()->create(['name' => 'Zatvorena', 'is_active' => false]);
+        $calendar = Livewire::test(LocationsCalendar::class)->instance();
+
+        $resources = collect($calendar->getResourcesJs())->pluck('title')->all();
+        $events = appointmentEvents($calendar->getEventsJs(fetchDay('2027-03-01')));
+
+        expect($resources)->toBe([$this->location->name, 'Siget'])
+            ->and($events)->toHaveCount(1)
+            ->and($events[0]['resourceIds'])->toBe([$this->location->id])
+            ->and($events[0]['backgroundColor'])->toBe('#dc2626')
+            ->and($events[0]['title'])->toBe('Horvat M. · '.$this->service->name.' · Ana');
+    });
+
+    it('shades working hours in the location column with the staff colour', function () {
+        $background = collect(Livewire::test(LocationsCalendar::class)->instance()->getEventsJs(fetchDay('2027-03-01')))
+            ->where('display', 'background')
+            ->filter(fn (array $e) => $e['resourceIds'] === [$this->siget->id])
+            ->values();
+
+        expect($background)->toHaveCount(1)
+            ->and($background[0]['title'])->toBe('Radno vrijeme · Ivo');
+    });
+
+    it('limits the columns with the location filter', function () {
+        $calendar = Livewire::test(LocationsCalendar::class)
+            ->callAction('filters', data: ['location_ids' => [$this->siget->id], 'color_by' => 'user']);
+
+        expect(collect($calendar->instance()->getResourcesJs())->pluck('title')->all())->toBe(['Siget']);
+    });
+
+    it('opens a new appointment at the clicked location', function () {
+        Livewire::test(LocationsCalendar::class)
+            ->call('onDateClickJs', [
+                'date' => '2027-03-01T13:00:00.000Z',
+                'allDay' => false,
+                'view' => ['type' => 'resourceTimeGridDay', 'title' => '', 'currentStart' => '2027-03-01T00:00:00.000Z', 'currentEnd' => '2027-03-02T00:00:00.000Z', 'activeStart' => '2027-03-01T00:00:00.000Z', 'activeEnd' => '2027-03-02T00:00:00.000Z'],
+                'resource' => ['id' => $this->siget->id, 'title' => 'Siget'],
+                'tzOffset' => 60,
+            ])
+            ->assertRedirectContains('location='.$this->siget->id)
+            ->assertRedirectContains('start=2027-03-01T14%3A00%3A00%2B01%3A00');
+
+        $this->get('/admin/termini/novi?location='.$this->siget->id)->assertOk();
+    });
+
+    it('moves to the location of the column it is dropped into, also within the column', function () {
+        $calendar = Livewire::test(LocationsCalendar::class);
+        $event = appointmentEvents($calendar->instance()->getEventsJs(fetchDay('2027-03-01')))[0];
+        $view = ['type' => 'resourceTimeGridDay', 'title' => '', 'currentStart' => '2027-03-01T00:00:00.000Z', 'currentEnd' => '2027-03-02T00:00:00.000Z', 'activeStart' => '2027-03-01T00:00:00.000Z', 'activeEnd' => '2027-03-02T00:00:00.000Z'];
+
+        // Ana at 10:00 into Siget: location Siget, still Ana.
+        $calendar->call('onEventDropJs', [
+            'event' => [...$event, 'start' => '2027-03-01T09:00:00.000Z', 'end' => '2027-03-01T09:30:00.000Z'],
+            'oldEvent' => $event,
+            'oldResource' => ['id' => $this->location->id],
+            'newResource' => ['id' => $this->siget->id],
+            'view' => $view,
+            'tzOffset' => 60,
+        ])->assertSchemaStateSet(['user_id' => $this->ana->id, 'location_id' => $this->siget->id, 'time' => '10:00'], 'mountedActionSchema0');
+
+        // Within its own column (no new resource) it stays at its location.
+        $calendar = Livewire::test(LocationsCalendar::class);
+        $calendar->call('onEventDropJs', [
+            'event' => [...$event, 'start' => '2027-03-01T13:00:00.000Z', 'end' => '2027-03-01T13:30:00.000Z'],
+            'oldEvent' => $event,
+            'view' => $view,
+            'tzOffset' => 60,
+        ])->assertSchemaStateSet(['location_id' => $this->location->id], 'mountedActionSchema0');
+    });
+});

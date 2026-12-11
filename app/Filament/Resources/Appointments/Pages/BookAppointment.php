@@ -12,7 +12,7 @@ use Livewire\Attributes\Url;
 
 /**
  * "Novi termin" (docs/06-admin.md → Ručni unos termina). Query parameters
- * carry only ids and a time: ?patient=, ?followup=, ?start=, ?user=.
+ * carry only ids and a time: ?patient=, ?followup=, ?start=, ?user=, ?location=.
  */
 class BookAppointment extends CreateRecord
 {
@@ -34,6 +34,9 @@ class BookAppointment extends CreateRecord
     #[Url(as: 'user')]
     public ?int $prefillUser = null;
 
+    #[Url(as: 'location')]
+    public ?int $prefillLocation = null;
+
     protected function fillForm(): void
     {
         $this->form->fill(AppointmentBookingForm::prefill(
@@ -41,6 +44,7 @@ class BookAppointment extends CreateRecord
             followupOfId: $this->prefillFollowup,
             start: $this->prefillStart ? CarbonImmutable::parse($this->prefillStart) : null,
             userId: $this->prefillUser,
+            locationId: $this->prefillLocation,
         ));
     }
 

@@ -28,6 +28,7 @@ Ulaz: `service`, `location`, raspon datuma, opcionalno `user`.
 Kandidati: korisnici koji su `is_active`, imaju uslugu (`service_user`), lokacija ima uslugu (`location_service`) i (za javni booking) prolaze `OnlineBookingGate`.
 
 Za svakog kandidata i svaki datum D u rasponu:
+0. **Dnevni limit usluge** (`services.max_per_day`): ako korisnik na D (lokalni dan, sve lokacije) već ima toliko termina te usluge sa statusom koji zauzima vrijeme, D se preskače. Vrijedi i za interni unos i za `isSlotFree` (provjera prije upisa); premještanje ne broji sam sebe. Osoblje ga svjesno prekoračuje preko "Ručno vrijeme" + kućice (`outside_policy = 1`). `booking:diagnose` ispisuje "dosegnut dnevni limit usluge (2/2)". Zahtjev korisnika 11.12.2026.
 1. **Osnova** = `work_schedules` za korisnika, lokaciju, `weekday(D)` i valjanost na D.
 2. **+** iznimke `extra_open` (korisnik + lokacija, D).
 3. **−** iznimke `closed` koje pokrivaju D, a odnose se na korisnika:

@@ -2,6 +2,7 @@
 
 namespace App\Filament\Pages;
 
+use App\Filament\Forms\TimeSelect;
 use App\Filament\Resources\Services\Schemas\ServiceForm;
 use App\Filament\Schemas\OnlineBookingSection;
 use App\Services\Availability\StaffAssigner;
@@ -12,7 +13,6 @@ use Filament\Actions\Action;
 use Filament\Forms\Components\FileUpload;
 use Filament\Forms\Components\Select;
 use Filament\Forms\Components\TextInput;
-use Filament\Forms\Components\TimePicker;
 use Filament\Notifications\Notification;
 use Filament\Pages\Page;
 use Filament\Schemas\Components\Actions;
@@ -90,6 +90,14 @@ class GeneralSettings extends Page
                                     ->integer()
                                     ->minValue(0)
                                     ->maxValue(8760),
+                                TextInput::make('min_confirm_notice_hours')
+                                    ->tip('Do koliko sati prije termina pacijent može preko linka iz maila potvrditi dolazak; 0 = do samog početka. Otkazivanje i "Dodaj u kalendar" ovo ne mijenja. Primjer: 24 = najkasnije dan prije.')
+                                    ->label('Najava za potvrdu dolaska')
+                                    ->suffix('h')
+                                    ->required()
+                                    ->integer()
+                                    ->minValue(0)
+                                    ->maxValue(8760),
                                 TextInput::make('max_booking_days')
                                     ->tip('Koliko dana unaprijed pacijenti vide slobodne termine. Primjer: 60 = otprilike dva mjeseca.')
                                     ->label('Najviše unaprijed')
@@ -112,7 +120,7 @@ class GeneralSettings extends Page
                                     ->options(StaffAssigner::OPTIONS)
                                     ->selectablePlaceholder(false)
                                     ->required(),
-                                TimePicker::make('daily_agenda_time')
+                                TimeSelect::make('daily_agenda_time', step: 15)
                                     ->tip('Kada se šalje jutarnji mail s rasporedom, 24-satno. Primjer: 06:30.')
                                     ->label('Slanje dnevnog rasporeda')
                                     ->required(),

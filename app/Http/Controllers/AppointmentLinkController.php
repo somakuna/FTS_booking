@@ -10,6 +10,7 @@ use App\Exceptions\InvalidStatusTransition;
 use App\Models\Appointment;
 use App\Services\Availability\BookingPolicy;
 use App\Services\Mail\IcsCalendar;
+use App\Settings\BookingSettings;
 use App\Support\Token;
 use Carbon\CarbonImmutable;
 use Illuminate\Http\RedirectResponse;
@@ -22,6 +23,8 @@ use Illuminate\Http\Response;
  */
 class AppointmentLinkController extends Controller
 {
+    public function __construct(private BookingSettings $settings) {}
+
     public function showVerification(string $token): Response
     {
         $appointment = VerifyAppointment::findPending($token);
@@ -73,7 +76,9 @@ class AppointmentLinkController extends Controller
         return $this->page('manage', $appointment, [
             'token' => $token,
             'canAddToCalendar' => $this->isUpcoming($appointment),
-            'canConfirm' => $appointment->status->canTransitionTo(AppointmentStatus::PatientConfirmed, Actor::Patient),
+            'canConfirm' => $this->canConfirm($appointment),
+            'confirmLocked' => $this->confirmableStatus($appointment) && ! $this->canConfirm($appointment),
+            'confirmNoticeHours' => $this->settings->min_confirm_notice_hours,
             'canCancel' => $this->canCancel($appointment),
             'cancelLocked' => $appointment->status->canTransitionTo(AppointmentStatus::Cancelled, Actor::Patient) && ! $this->canCancel($appointment),
         ]);
@@ -107,6 +112,11 @@ class AppointmentLinkController extends Controller
 
         if (! $appointment || $this->isPast($appointment)) {
             return $this->page('invalid', status: 404);
+        }
+
+        if (! $this->canConfirm($appointment)) {
+            // Too late (or already confirmed): the page explains.
+            return redirect()->route('appointment.manage', $token);
         }
 
         try {
@@ -156,6 +166,21 @@ class AppointmentLinkController extends Controller
     {
         return in_array($appointment->status, [AppointmentStatus::Booked, AppointmentStatus::PatientConfirmed], true)
             && $appointment->ends_at->isFuture();
+    }
+
+    private function confirmableStatus(Appointment $appointment): bool
+    {
+        return $appointment->status->canTransitionTo(AppointmentStatus::PatientConfirmed, Actor::Patient);
+    }
+
+    /**
+     * General setting min_confirm_notice_hours (user request 11.12.2026.):
+     * online confirmation closes N hours before the start.
+     */
+    private function canConfirm(Appointment $appointment): bool
+    {
+        return $this->confirmableStatus($appointment)
+            && CarbonImmutable::now()->lte($appointment->starts_at->subHours($this->settings->min_confirm_notice_hours));
     }
 
     private function canCancel(Appointment $appointment): bool

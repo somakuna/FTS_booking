@@ -7,7 +7,6 @@ use Carbon\CarbonImmutable;
 use Filament\Actions\CreateAction;
 use Filament\Forms\Components\DatePicker;
 use Filament\Forms\Components\Field;
-use Filament\Forms\Components\TimePicker;
 use Filament\Schemas\Schema;
 use Filament\Support\Facades\FilamentTimezone;
 use Filament\Support\Icons\Heroicon;
@@ -67,13 +66,7 @@ class AppServiceProvider extends ServiceProvider
             ->displayFormat('d.m.Y.')
             ->firstDayOfWeek(1));
 
-        // Work schedule times are wall-clock times: no timezone conversion.
-        // Always 24-hour: the native input follows the browser locale (AM/PM).
-        TimePicker::configureUsing(fn (TimePicker $picker) => $picker
-            ->native(false)
-            ->displayFormat('H:i')
-            ->seconds(false)
-            ->timezone(config('app.timezone')));
+        // Times of day are App\Filament\Forms\TimeSelect (a list of "H:i"), not TimePicker.
 
         // Every option explains itself (description + example), see CLAUDE.md:
         // ->tip('Što radi. Primjer: …')

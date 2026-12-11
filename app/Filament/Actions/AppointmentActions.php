@@ -10,6 +10,7 @@ use App\Enums\MailEvent;
 use App\Enums\MailStatus;
 use App\Exceptions\InvalidStatusTransition;
 use App\Exceptions\SlotTakenException;
+use App\Filament\Forms\TimeSelect;
 use App\Filament\Resources\Appointments\AppointmentResource;
 use App\Filament\Support\Tags;
 use App\Models\Appointment;
@@ -28,7 +29,6 @@ use Filament\Forms\Components\Checkbox;
 use Filament\Forms\Components\DatePicker;
 use Filament\Forms\Components\Select;
 use Filament\Forms\Components\Textarea;
-use Filament\Forms\Components\TimePicker;
 use Filament\Forms\Components\Toggle;
 use Filament\Notifications\Notification;
 use Filament\Schemas\Components\Callout;
@@ -228,7 +228,7 @@ final class AppointmentActions
 
     /**
      * New date/time (and optionally user/location). Arguments `start`
-     * (ISO, any timezone) and `user_id` prefill it — the calendar uses them
+     * (ISO, any timezone), `user_id` and `location_id` prefill it — the calendar uses them
      * after drag & drop.
      */
     public static function move(): Action
@@ -254,7 +254,10 @@ final class AppointmentActions
                     'user_id' => $userId,
                     // Drag & drop: the location where that person works at the new
                     // time (Marica's Runjaninova → Ivica's Siget), user request 05.12.2026.
-                    'location_id' => ($dropped ? self::workingLocationId($record, (int) $userId, $start) : null) ?? $record->location_id,
+                    // Dropped into a location column (Kalendar – lokacije): that location.
+                    'location_id' => $arguments['location_id']
+                        ?? ($dropped ? self::workingLocationId($record, (int) $userId, $start) : null)
+                        ?? $record->location_id,
                     'notify_patient' => filled($record->patient?->email),
                 ];
             })
@@ -263,8 +266,8 @@ final class AppointmentActions
                     DatePicker::make('date')->label('Datum')->required()->live()
                         ->tip('Novi dan termina. Primjer: 02.03.2027.')
                         ->afterStateUpdated(fn (Get $get, Set $set, Appointment $record) => self::followWorkingLocation($get, $set, $record)),
-                    TimePicker::make('time')->label('Početak')->required()->live(onBlur: true)
-                        ->tip('Novi početak, 24-satno. Primjer: 10:30.')
+                    TimeSelect::make('time')->label('Početak')->required()->live()
+                        ->tip('Novi početak, 24-satno: odaberi s popisa ili upiši, npr. 10:3. Primjer: 10:30.')
                         ->afterStateUpdated(fn (Get $get, Set $set, Appointment $record) => self::followWorkingLocation($get, $set, $record)),
                     Select::make('user_id')
                         ->tip('Djelatnik nakon premještanja. Primjer: Ivo umjesto Ane.')
@@ -286,7 +289,7 @@ final class AppointmentActions
                 ]),
                 Callout::make('Izvan rasporeda')
                     ->warning()
-                    ->description('Novo vrijeme je izvan radnog vremena djelatnika ili se preklapa s drugim terminom.')
+                    ->description('Novo vrijeme je izvan radnog vremena djelatnika, preklapa se s drugim terminom ili je dosegnut dnevni limit usluge.')
                     ->visible(fn (Get $get, Appointment $record) => ! self::formSlotIsFree($get, $record)),
                 Checkbox::make('force')
                     ->tip('Potvrda da termin namjerno ide izvan rasporeda ili preko drugog termina.')
@@ -401,7 +404,7 @@ final class AppointmentActions
                     ->live(),
                 Callout::make('Djelatnik u to vrijeme nije slobodan')
                     ->warning()
-                    ->description('Termin je izvan njegovog radnog vremena ili se preklapa s drugim terminom.')
+                    ->description('Termin je izvan njegovog radnog vremena, preklapa se s drugim terminom ili bi prešao dnevni limit usluge.')
                     ->visible(fn (Get $get, Appointment $record) => filled($get('user_id')) && ! self::slotIsFree($record, $record->starts_at, (int) $get('user_id'), $record->location_id)),
                 Checkbox::make('force')
                     ->tip('Potvrda da termin namjerno ide djelatniku koji tada nije slobodan.')

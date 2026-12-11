@@ -4,6 +4,7 @@ namespace App\Filament\Resources\WorkSchedules\Pages;
 
 use App\Actions\Schedules\SaveWeeklySchedule;
 use App\Enums\Weekday;
+use App\Filament\Forms\TimeSelect;
 use App\Filament\Resources\WorkSchedules\WorkScheduleResource;
 use App\Models\Location;
 use App\Models\User;
@@ -11,7 +12,6 @@ use Filament\Actions\Action;
 use Filament\Forms\Components\Checkbox;
 use Filament\Forms\Components\DatePicker;
 use Filament\Forms\Components\Select;
-use Filament\Forms\Components\TimePicker;
 use Filament\Forms\Components\Toggle;
 use Filament\Notifications\Notification;
 use Filament\Resources\Pages\Page;
@@ -168,16 +168,14 @@ class WeeklySchedule extends Page
                 ->options($locations)
                 ->required()
                 ->columnSpan(['md' => 4]),
-            TimePicker::make("{$path}.starts_at{$suffix}")
+            TimeSelect::make("{$path}.starts_at{$suffix}", step: 15)
                 ->hiddenLabel()
                 ->placeholder('Od')
-                ->seconds(false)
                 ->required()
                 ->columnSpan(['md' => 2]),
-            TimePicker::make("{$path}.ends_at{$suffix}")
+            TimeSelect::make("{$path}.ends_at{$suffix}", step: 15)
                 ->hiddenLabel()
                 ->placeholder('Do')
-                ->seconds(false)
                 ->required()
                 ->after("{$path}.starts_at{$suffix}")
                 ->columnSpan(['md' => 2]),

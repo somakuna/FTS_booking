@@ -3,12 +3,12 @@
 namespace App\Filament\Resources\ScheduleExceptions\Schemas;
 
 use App\Enums\ExceptionType;
+use App\Filament\Forms\TimeSelect;
 use App\Models\Appointment;
 use App\Services\Availability\ClosureConflicts;
 use Filament\Forms\Components\DatePicker;
 use Filament\Forms\Components\Select;
 use Filament\Forms\Components\TextInput;
-use Filament\Forms\Components\TimePicker;
 use Filament\Forms\Components\ToggleButtons;
 use Filament\Schemas\Components\Callout;
 use Filament\Schemas\Components\Group;
@@ -61,14 +61,14 @@ class ScheduleExceptionForm
                             ->helperText('Prazno = isti dan.')
                             ->afterOrEqual('date_from')
                             ->live(onBlur: true),
-                        TimePicker::make('time_from')
+                        TimeSelect::make('time_from', step: 15)
                             ->tip('Od kada u danu; prazno = cijeli dan. Primjer: 12:00 za slobodno poslijepodne.')
                             ->label('Od sata')
                             ->helperText(fn (Get $get) => $isExtraOpen($get) ? null : 'Prazno = cijeli dan.')
                             ->required($isExtraOpen)
                             ->requiredWith('time_until')
                             ->live(onBlur: true),
-                        TimePicker::make('time_until')
+                        TimeSelect::make('time_until', step: 15)
                             ->tip('Do kada u danu, 24-satno. Primjer: 16:00.')
                             ->label('Do sata')
                             ->required($isExtraOpen)

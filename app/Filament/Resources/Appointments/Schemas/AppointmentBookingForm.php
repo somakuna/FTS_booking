@@ -6,6 +6,7 @@ use App\Actions\Appointments\CreateAppointment;
 use App\Enums\AppointmentSource;
 use App\Enums\FieldType;
 use App\Exceptions\SlotTakenException;
+use App\Filament\Forms\TimeSelect;
 use App\Filament\Resources\Patients\Schemas\PatientForm;
 use App\Filament\Support\Tags;
 use App\Models\Appointment;
@@ -28,7 +29,6 @@ use Filament\Forms\Components\Radio;
 use Filament\Forms\Components\Select;
 use Filament\Forms\Components\Textarea;
 use Filament\Forms\Components\TextInput;
-use Filament\Forms\Components\TimePicker;
 use Filament\Forms\Components\Toggle;
 use Filament\Forms\Components\ToggleButtons;
 use Filament\Notifications\Notification;
@@ -95,12 +95,12 @@ class AppointmentBookingForm
                         ->helperText('Bilo koji početak, i izvan rasporeda.')
                         ->inline(false)
                         ->live(),
-                    TimePicker::make('time')
-                        ->tip('Početak termina, 24-satno. Primjer: 15:10.')
+                    TimeSelect::make('time')
+                        ->tip('Početak termina, 24-satno: odaberi s popisa ili upiši, npr. 15:1. Primjer: 15:10.')
                         ->label('Početak')
                         ->required()
                         ->visible(fn (Get $get) => (bool) $get('manual_time'))
-                        ->live(onBlur: true),
+                        ->live(),
                 ]),
                 ToggleButtons::make('slot')
                     ->tip('Slobodni počeci prema rasporedu i zauzetosti. Primjer: klik na 09:30.')
@@ -111,11 +111,11 @@ class AppointmentBookingForm
                     ->visible(fn (Get $get) => ! $get('manual_time') && self::slotOptions($get) !== []),
                 Callout::make('Nema slobodnih termina')
                     ->warning()
-                    ->description('Za odabrani dan nema slobodnih termina. Odaberi drugi dan ili uključi "Ručno vrijeme".')
+                    ->description('Za odabrani dan nema slobodnih termina (ili je dosegnut dnevni limit usluge). Odaberi drugi dan ili uključi "Ručno vrijeme".')
                     ->visible(fn (Get $get) => ! $get('manual_time') && self::isComplete($get) && self::slotOptions($get) === []),
                 Callout::make('Izvan rasporeda')
                     ->warning()
-                    ->description('Odabrano vrijeme je izvan radnog vremena djelatnika ili se preklapa s drugim terminom.')
+                    ->description('Odabrano vrijeme je izvan radnog vremena djelatnika, preklapa se s drugim terminom ili je dosegnut dnevni limit usluge.')
                     ->visible(fn (Get $get) => self::needsForce($get)),
                 Checkbox::make('force')
                     ->tip('Potvrda da termin namjerno ide izvan rasporeda ili preko drugog termina; termin se označi kao izvan pravila.')
@@ -214,7 +214,7 @@ class AppointmentBookingForm
      *
      * @return array<string, mixed>
      */
-    public static function prefill(?int $patientId = null, ?int $followupOfId = null, ?CarbonImmutable $start = null, ?int $userId = null): array
+    public static function prefill(?int $patientId = null, ?int $followupOfId = null, ?CarbonImmutable $start = null, ?int $userId = null, ?int $locationId = null): array
     {
         $data = ['source' => AppointmentSource::Phone->value];
 
@@ -239,6 +239,10 @@ class AppointmentBookingForm
 
         if ($userId) {
             $data['user_id'] = $userId;
+        }
+
+        if ($locationId) {
+            $data['location_id'] = $locationId;
         }
 
         if ($start) {

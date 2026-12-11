@@ -228,20 +228,47 @@ class AppointmentsCalendar extends CalendarWidget
         }
 
         return collect(app(AvailabilityService::class)->workingHours($this->staff(), $first, $last, $this->locations()))
-            ->map(fn (array $h) => CalendarEvent::make()
-                ->title('Radno vrijeme · '.$h['location']->name)
-                ->start($h['start'])
-                ->end($h['end'])
-                ->resourceId($h['user_id'])
-                ->displayBackground()
-                ->backgroundColor(self::WORKING_HOURS_COLOR)
-                ->styles(['box-shadow: inset 0 3px 0 '.HexColor::orDefault($h['location']->color) => $this->hasSeveralLocations()])
-                ->classNames(['fts-working-hours']));
+            ->map(fn (array $h) => $this->workingHourEvent($h));
     }
 
-    protected function hasSeveralLocations(): bool
+    /**
+     * @param  array{user_id: int, location: Location, start: CarbonImmutable, end: CarbonImmutable}  $h
+     */
+    protected function workingHourEvent(array $h): CalendarEvent
+    {
+        return CalendarEvent::make()
+            ->title('Radno vrijeme · '.$h['location']->name)
+            ->start($h['start'])
+            ->end($h['end'])
+            ->resourceId($h['user_id'])
+            ->displayBackground()
+            ->backgroundColor(self::WORKING_HOURS_COLOR)
+            ->styles(['box-shadow: inset 0 3px 0 '.HexColor::orDefault($h['location']->color) => $this->showsLocation()])
+            ->classNames(['fts-working-hours']);
+    }
+
+    /** Location in the title and as a stripe: only when there are several and the columns don't show it. */
+    protected function showsLocation(): bool
     {
         return $this->locations()->count() > 1;
+    }
+
+    /** Calendar column of an appointment. */
+    protected function resourceIdFor(Appointment $a): int
+    {
+        return $a->user_id;
+    }
+
+    protected function eventTitle(Appointment $a): string
+    {
+        $patient = $a->patient;
+        $name = $patient?->isAnonymized() || ! $patient
+            ? 'Pacijent'
+            : trim($patient->last_name.' '.mb_substr((string) $patient->first_name, 0, 1).'.');
+
+        return $name.' · '.$a->service?->name
+            .($this->showsLocation() && $a->location ? ' · '.$a->location->name : '')
+            .($a->status === AppointmentStatus::PendingVerification ? ' (čeka potvrdu)' : '');
     }
 
     protected function toEvent(Appointment $a): CalendarEvent
@@ -253,19 +280,13 @@ class AppointmentsCalendar extends CalendarWidget
             'location' => $a->location?->color,
             default => $a->user?->color,
         });
-        $showLocation = $this->hasSeveralLocations();
-        $patient = $a->patient;
-        $name = $patient?->isAnonymized() || ! $patient
-            ? 'Pacijent'
-            : trim($patient->last_name.' '.mb_substr((string) $patient->first_name, 0, 1).'.');
+        $showLocation = $this->showsLocation();
 
         return CalendarEvent::make($a)
-            ->title($name.' · '.$a->service?->name
-                .($showLocation && $a->location ? ' · '.$a->location->name : '')
-                .($a->status === AppointmentStatus::PendingVerification ? ' (čeka potvrdu)' : ''))
+            ->title($this->eventTitle($a))
             ->start($a->starts_at)
             ->end($a->ends_at)
-            ->resourceId($a->user_id)
+            ->resourceId($this->resourceIdFor($a))
             ->backgroundColor($color)
             ->textColor('#ffffff')
             ->startEditable($movable)
@@ -290,8 +311,18 @@ class AppointmentsCalendar extends CalendarWidget
     {
         $this->redirect(AppointmentResource::getUrl('create', array_filter([
             'start' => $info->date->toIso8601String(),
-            'user' => $info->resource?->getId() ?? $this->defaultUserId(),
+            ...$this->columnPrefill($info->resource?->getId()),
         ])));
+    }
+
+    /**
+     * "Novi termin" query parameters for a clicked column.
+     *
+     * @return array<string, mixed>
+     */
+    protected function columnPrefill(int|string|null $resourceId): array
+    {
+        return ['user' => $resourceId ?? $this->defaultUserId()];
     }
 
     protected function defaultUserId(): ?int
@@ -305,15 +336,25 @@ class AppointmentsCalendar extends CalendarWidget
      */
     protected function onEventDrop(EventDropInfo $info, Model $event): bool
     {
-        $newUser = $this->getRawCalendarContextData('newResource.id');
+        $newResource = $this->getRawCalendarContextData('newResource.id');
 
         $this->mountAction('moveAppointment', [
             'appointment' => $event->getKey(),
             'start' => $info->event->getStart()->toIso8601String(),
-            'user_id' => $newUser !== null ? (int) $newUser : null,
+            ...$this->droppedColumn($newResource !== null ? (int) $newResource : null, $event),
         ]);
 
         return false;
+    }
+
+    /**
+     * Move-modal arguments for the column an event was dropped into (null = same column).
+     *
+     * @return array<string, int|null>
+     */
+    protected function droppedColumn(?int $resourceId, Model $event): array
+    {
+        return ['user_id' => $resourceId];
     }
 
     public function moveAppointmentAction(): Action

@@ -30,6 +30,7 @@ use Illuminate\Support\Str;
     'min_booking_notice_hours',
     'min_cancel_notice_hours',
     'max_booking_days',
+    'max_per_day',
 ])]
 class Service extends Model
 {
@@ -65,6 +66,7 @@ class Service extends Model
             'min_booking_notice_hours' => 'integer',
             'min_cancel_notice_hours' => 'integer',
             'max_booking_days' => 'integer',
+            'max_per_day' => 'integer',
         ];
     }
 

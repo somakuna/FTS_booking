@@ -3,11 +3,11 @@
 namespace App\Filament\Resources\WorkSchedules\Schemas;
 
 use App\Enums\Weekday;
+use App\Filament\Forms\TimeSelect;
 use App\Models\WorkSchedule;
 use Closure;
 use Filament\Forms\Components\DatePicker;
 use Filament\Forms\Components\Select;
-use Filament\Forms\Components\TimePicker;
 use Filament\Schemas\Components\Section;
 use Filament\Schemas\Components\Utilities\Get;
 use Filament\Schemas\Schema;
@@ -43,11 +43,11 @@ class WorkScheduleForm
                             ->options(Weekday::class)
                             ->required()
                             ->columnSpanFull(),
-                        TimePicker::make('starts_at')
+                        TimeSelect::make('starts_at', step: 15)
                             ->tip('Početak radnog vremena, 24-satno. Primjer: 08:00.')
                             ->label('Od')
                             ->required(),
-                        TimePicker::make('ends_at')
+                        TimeSelect::make('ends_at', step: 15)
                             ->tip('Kraj radnog vremena; zadnji termin mora završiti do tada. Primjer: 14:00.')
                             ->label('Do')
                             ->required()

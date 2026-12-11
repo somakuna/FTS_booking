@@ -3,6 +3,7 @@
 use App\Enums\ExceptionSource;
 use App\Enums\ExceptionType;
 use App\Enums\Weekday;
+use App\Filament\Forms\TimeSelect;
 use App\Filament\Pages\GeneralSettings;
 use App\Filament\Resources\Locations\Pages\CreateLocation;
 use App\Filament\Resources\ScheduleExceptions\Pages\CreateScheduleException;
@@ -245,19 +246,31 @@ describe('work schedule', function () {
             ->and($created->location_id)->toBe($this->location->id);
     });
 
-    it('accepts times picked in the browser (picker state with a date)', function () {
+    it('takes times from the time list (user request 11.12.2026.)', function () {
         Livewire::test(CreateWorkSchedule::class)
             ->fillForm([
                 'user_id' => $this->user->id,
                 'location_id' => $this->location->id,
                 'weekday' => Weekday::Thursday->value,
-                'starts_at' => '2026-12-03 08:00:00',
-                'ends_at' => '2026-12-03 15:00:00',
+                'starts_at' => '08:00',
+                'ends_at' => '15:00',
             ])
             ->call('create')
             ->assertHasNoFormErrors();
 
         expect(WorkSchedule::latest('id')->first()->ends_at)->toBe('15:00:00');
+    });
+
+    it('lists times of day in steps and keeps a value outside the list', function () {
+        $quarter = TimeSelect::options(15);
+
+        expect(array_key_first($quarter))->toBe('06:00')
+            ->and(array_key_last($quarter))->toBe('22:00')
+            ->and($quarter)->toHaveKey('09:45')->not->toHaveKey('09:50')
+            ->and(TimeSelect::options(5))->toHaveKey('15:10')
+            ->and(array_keys(TimeSelect::options(15, '05:40:00'))[0])->toBe('05:40')
+            ->and(TimeSelect::hourMinute('2026-12-03 08:00:00'))->toBe('08:00')
+            ->and(TimeSelect::hourMinute('nije vrijeme'))->toBeNull();
     });
 
     it('rejects an end before the start', function () {

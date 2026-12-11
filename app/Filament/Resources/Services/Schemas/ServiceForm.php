@@ -54,7 +54,7 @@ class ServiceForm
                             ->rows(3)
                             ->columnSpanFull(),
                     ]),
-                Section::make('Trajanje')
+                Section::make('Trajanje i ograničenje')
                     ->columns(4)
                     ->schema([
                         TextInput::make('duration_minutes')
@@ -92,6 +92,15 @@ class ServiceForm
                             ->integer()
                             ->minValue(1)
                             ->maxValue(3650),
+                        TextInput::make('max_per_day')
+                            ->tip('Koliko ovih termina jedan djelatnik smije imati u jednom danu, na svim lokacijama zajedno; prazno = bez ograničenja. Primjer: 2 = najviše dva prva savjetovanja dnevno.')
+                            ->label('Najviše dnevno po djelatniku')
+                            ->suffix('termina')
+                            ->helperText('Prazno = bez ograničenja. Osoblje ga može svjesno prekoračiti ("Ručno vrijeme").')
+                            ->placeholder('Bez ograničenja')
+                            ->integer()
+                            ->minValue(1)
+                            ->maxValue(100),
                     ]),
                 Section::make('Pravila rezerviranja')
                     ->description('Prazno = globalna postavka (prikazana sivo). Pravila vrijede samo za javno naručivanje.')

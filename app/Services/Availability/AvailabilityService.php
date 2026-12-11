@@ -116,6 +116,10 @@ final class AvailabilityService
             $context = $contexts[$candidate->id];
 
             foreach ($this->dates($firstDate, $lastDate) as $date) {
+                if ($this->dailyLimitReached($context, $service, $date, $trace, $candidate)) {
+                    continue;
+                }
+
                 $free = $this->freeIntervalsFromContext($context, $date, $trace, $candidate);
 
                 foreach ($this->startsOnDate($date, $free, $service, $policy->slotStep()) as $ts) {
@@ -209,6 +213,11 @@ final class AvailabilityService
         }
 
         $context = $this->loadContext($user, $location, $date, $date, $ignoreAppointmentId, $now);
+
+        if ($this->dailyLimitReached($context, $service, $date, $trace, $user)) {
+            return false;
+        }
+
         $free = $this->freeIntervalsFromContext($context, $date, $trace, $user);
 
         $ts = $start->getTimestamp();
@@ -413,7 +422,7 @@ final class AvailabilityService
             ->blockingBetween($rangeStart, $rangeEnd)
             ->when($ignoreAppointmentId, fn ($q) => $q->whereKeyNot($ignoreAppointmentId))
             ->with('location:id,name')
-            ->get(['id', 'user_id', 'location_id', 'blocked_from', 'blocked_until', 'status'])
+            ->get(['id', 'user_id', 'location_id', 'service_id', 'starts_at', 'blocked_from', 'blocked_until', 'status'])
             ->groupBy('user_id');
 
         $contexts = [];
@@ -503,6 +512,35 @@ final class AvailabilityService
         $trace("{$prefix} slobodno: {$free->describe($tz)}");
 
         return $free;
+    }
+
+    /**
+     * Service limit per staff member and local day (services.max_per_day),
+     * counted on all locations like occupancy. Staff can still book over it
+     * with a manual time (outside_policy).
+     *
+     * @param  array{busy: Collection<int, Appointment>}  $context
+     * @param  Closure(string): void  $trace
+     */
+    private function dailyLimitReached(array $context, Service $service, string $date, Closure $trace, User $user): bool
+    {
+        if ($service->max_per_day === null) {
+            return false;
+        }
+
+        $tz = $this->tz();
+        $count = $context['busy']
+            ->filter(fn (Appointment $a) => (int) $a->service_id === $service->id && $a->starts_at->setTimezone($tz)->toDateString() === $date)
+            ->count();
+
+        if ($count < $service->max_per_day) {
+            return false;
+        }
+
+        $day = CarbonImmutable::parse($date, $tz)->format('d.m.Y.');
+        $trace("{$user->name}, {$day}: dosegnut dnevni limit usluge \"{$service->name}\" ({$count}/{$service->max_per_day}).");
+
+        return true;
     }
 
     /**

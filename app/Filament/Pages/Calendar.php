@@ -10,6 +10,9 @@ use Filament\Schemas\Schema;
 use Filament\Support\Icons\Heroicon;
 use UnitEnum;
 
+/**
+ * "Kalendar – osoblje": one column per staff member (docs/06-admin.md → Kalendar).
+ */
 class Calendar extends Page
 {
     protected static string|BackedEnum|null $navigationIcon = Heroicon::OutlinedCalendar;
@@ -18,9 +21,9 @@ class Calendar extends Page
 
     protected static ?int $navigationSort = 20;
 
-    protected static ?string $navigationLabel = 'Kalendar';
+    protected static ?string $navigationLabel = 'Kalendar – osoblje';
 
-    protected static ?string $title = 'Kalendar';
+    protected static ?string $title = 'Kalendar – osoblje';
 
     protected static ?string $slug = 'kalendar';
 
