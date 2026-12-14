@@ -11,6 +11,8 @@ use App\Models\Comment;
 use App\Models\Patient;
 use App\Models\User;
 use Filament\Actions\Testing\TestAction;
+use Filament\Livewire\DatabaseNotifications;
+use Filament\Notifications\Notification;
 use Illuminate\Notifications\DatabaseNotification;
 use Livewire\Livewire;
 
@@ -149,4 +151,19 @@ it('lays out the composer: comment full width, then staff to notify and Send in 
     $html = chat($this->appointment)->html();
 
     expect($html)->toMatch('/<form[^>]*id="comment-composer"[\s\S]*Novi komentar[\s\S]*Obavijesti osoblje[\s\S]*type="submit"[\s\S]*Pošalji[\s\S]*<\/form>/');
+});
+
+it('shows unread notifications in bold, read ones plain (user request 14.12.2026.)', function () {
+    $this->actingAs($this->ana);
+    $notify = fn (string $title) => Notification::make()->title($title)->sendToDatabase($this->ana);
+    $notify('Stara obavijest');
+    DatabaseNotification::query()->update(['read_at' => now()]);
+    $notify('Nova obavijest');
+
+    $html = Livewire::test(DatabaseNotifications::class)->set('isOpen', true)->html();
+
+    expect($html)->toMatch('/fi-no-notification-unread-ctn(?:(?!fi-no-notification-read-ctn).)*Nova obavijest/s')
+        ->toMatch('/fi-no-notification-read-ctn(?:(?!fi-no-notification-unread-ctn).)*Stara obavijest/s')
+        ->and(file_get_contents(resource_path('css/filament/admin/theme.css')))
+        ->toContain('.fi-no-notification-unread-ctn .fi-no-notification-title { font-weight: 700; }');
 });

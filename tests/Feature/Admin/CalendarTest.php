@@ -455,9 +455,10 @@ describe('closed days (user request 14.12.2026.)', function () {
 
         $events = $closed(Livewire::test(AppointmentsCalendar::class)->instance()->getEventsJs(fetchDay('2027-03-01')));
 
+        // Ivo's column: holiday and leave overlap → one block with both reasons.
         expect($events)->toHaveCount(2)
-            ->and($events->firstWhere('title', 'Zatvoreno · Blagdan')['resourceIds'])->toEqualCanonicalizing([$this->ana->id, $this->ivo->id])
-            ->and($events->firstWhere('title', 'Zatvoreno · Godišnji')['resourceIds'])->toBe([$this->ivo->id])
+            ->and($events->firstWhere('title', 'Zatvoreno · Blagdan')['resourceIds'])->toBe([$this->ana->id])
+            ->and($events->firstWhere('title', 'Zatvoreno · Godišnji, Blagdan')['resourceIds'])->toBe([$this->ivo->id])
             ->and($events[0]['display'])->toBe('background')
             ->and(substr($events[0]['start'], 11, 5))->toBe('00:00');
 
@@ -486,6 +487,29 @@ describe('closed days (user request 14.12.2026.)', function () {
 
         $byStaff = $closed(Livewire::test(AppointmentsCalendar::class)->instance()->getEventsJs(fetchDay('2027-03-01')))->sole();
         expect($byStaff['title'])->toBe('Zatvoreno · Radovi · Siget');
+    });
+
+    it('joins overlapping closures into one block, so labels never stack (user request 14.12.2026.)', function () use ($closed) {
+        $closure = fn (string $reason, ?string $from = null, ?string $until = null, string $dateUntil = '2027-03-01') => ScheduleException::factory()->create(['type' => ExceptionType::Closed, 'reason' => $reason, 'user_id' => null, 'location_id' => null, 'date_from' => '2027-03-01', 'date_until' => $dateUntil, 'time_from' => $from, 'time_until' => $until]);
+        $closure('Zimski GO', dateUntil: '2027-03-02');
+        $closure('Božić');
+        $closure('Božić'); // same reason twice: shown once
+
+        $events = $closed(Livewire::test(AppointmentsCalendar::class)->instance()->getEventsJs(['startStr' => '2027-03-01T00:00:00', 'endStr' => '2027-03-03T00:00:00', 'tzOffset' => 60]));
+
+        expect($events->pluck('title')->all())->toBe(['Zatvoreno · Zimski GO, Božić', 'Zatvoreno · Zimski GO'])
+            ->and($events[0]['resourceIds'])->toEqualCanonicalizing([$this->ana->id, $this->ivo->id]);
+
+        // Partly closed hours: overlapping ones join, separate ones stay apart.
+        ScheduleException::query()->delete();
+        $closure('Sastanak', '09:00', '11:00');
+        $closure('Edukacija', '10:00', '12:00');
+        $closure('Kolegij', '14:00', '15:00');
+
+        $hours = $closed(Livewire::test(AppointmentsCalendar::class)->instance()->getEventsJs(fetchDay('2027-03-01')))
+            ->map(fn (array $e) => substr($e['start'], 11, 5).'–'.substr($e['end'], 11, 5).' '.$e['title'])->all();
+
+        expect($hours)->toBe(['09:00–12:00 Zatvoreno · Sastanak, Edukacija', '14:00–15:00 Zatvoreno · Kolegij']);
     });
 
     it('marks every day of a longer closure, but never extra working hours', function () use ($closed) {

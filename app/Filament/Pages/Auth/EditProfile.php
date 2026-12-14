@@ -39,9 +39,22 @@ class EditProfile extends BaseEditProfile
     public function content(Schema $schema): Schema
     {
         return $schema->components([
+            Actions::make([$this->homeAction()]),
             ...parent::content($schema)->getComponents(),
             $this->calendarFeedSection(),
         ]);
+    }
+
+    /** The profile has no sidebar: a clear way back (user request 14.12.2026.). */
+    public function homeAction(): Action
+    {
+        return Action::make('home')
+            ->label('Natrag na početnu')
+            ->tooltip('Na stranicu Moj dan. Nespremljene izmjene profila se ne spremaju.')
+            ->icon(Heroicon::OutlinedArrowLeft)
+            ->color('gray')
+            ->link()
+            ->url(filament()->getUrl());
     }
 
     protected function calendarFeedSection(): Component

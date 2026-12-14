@@ -84,6 +84,12 @@
 }
 .dark .fts-working-hours-legend { background: rgb(255 255 255 / 0.05); }
 
+/* Notifications (bell): unread ones bold, read ones plain (user request 14.12.2026.). */
+.fi-no-notification-unread-ctn .fi-no-notification-title { font-weight: 700; }
+.fi-no-notification-unread-ctn .fi-no-notification-body { color: var(--color-gray-700); }
+.dark .fi-no-notification-unread-ctn .fi-no-notification-body { color: var(--color-gray-300); }
+.fi-no-notification-read-ctn .fi-no-notification-title { font-weight: 400; }
+
 /*
  * Compact sidebar on desktop so the whole menu fits without scrolling
  * (user request 03.12.2026.). Mobile keeps Filament's larger touch targets.

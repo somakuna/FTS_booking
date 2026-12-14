@@ -133,3 +133,12 @@ it('is set up in the profile, not above the calendar (user request 04.12.2026.)'
 
     expect($this->ana->fresh()->calendarFeedUrl())->toBeNull();
 });
+
+it('has a button on the profile back to the start page (user request 14.12.2026.)', function () {
+    $this->actingAs($this->ana);
+
+    Livewire::test(EditProfile::class)
+        ->assertActionVisible('home')
+        ->assertActionHasUrl('home', url('/admin'))
+        ->assertSee('Natrag na početnu');
+});
