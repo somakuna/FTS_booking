@@ -74,6 +74,21 @@ it('lets only the author edit or delete, re-notifying newly tagged staff', funct
     expect(Comment::query()->find($mine->id))->toBeNull();
 });
 
+it('opens the edit and delete windows in the browser, not only on the server', function () {
+    $mine = $this->appointment->comments()->create(['body' => 'Moj komentar']);
+    // The browser puts the modal (the "action-modals" partial) into a
+    // placeholder on the page; a relation manager without a table must
+    // render that placeholder itself, or clicks open nothing.
+    expect(chat($this->appointment)->html())->toContain('wire:partial="action-modals"');
+
+    $modal = fn (string $action) => chat($this->appointment)
+        ->mountAction(TestAction::make($action)->arguments(['comment' => $mine->id]))
+        ->effects['partials']['action-modals'] ?? '';
+
+    expect($modal('editComment'))->toContain('Uredi komentar')
+        ->and($modal('deleteComment'))->toContain('Obrisati komentar?');
+});
+
 it('notifies tagged staff from the comment form, without patient data', function () {
     chat($this->appointment)
         ->set('composer.body', 'Nazvati pacijenta zbog nalaza.')

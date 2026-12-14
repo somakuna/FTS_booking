@@ -57,3 +57,6 @@
         @endforelse
     </div>
 </div>
+
+{{-- The thread replaces the relation manager's table, which normally renders the action modals: without this, "Uredi"/"Obriši" mount but no modal appears. --}}
+<x-filament-actions::modals />
