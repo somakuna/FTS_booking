@@ -163,6 +163,20 @@ describe('TemplateRenderer', function () {
 Popis lijekova');
     });
 
+    it('keeps line breaks typed on Windows and in other texts, and leaves one-line values as they are', function () {
+        test()->location->update(['arrival_instructions' => "Tramvaj 14\r\nStanica Siget", 'name' => 'Siget']);
+        test()->service->update(['patient_instructions' => "Natašte.\r\n\r\nPonesite nalaze."]);
+        $renderer = app(TemplateRenderer::class);
+        $mail = $renderer->render('{datum}', "Lokacija: {lokacija}\n\n{upute_dolazak}\n\n{upute_usluge}", $renderer->variablesFor(mailAppointment()));
+
+        expect($mail->html)->toContain('<p>Lokacija: Siget</p>')
+            ->toContain('Tramvaj 14<br />')
+            ->toContain('<p>Natašte.</p>')
+            ->toContain('<p>Ponesite nalaze.</p>')
+            ->and($mail->text)->toContain("Tramvaj 14\nStanica Siget")
+            ->and($mail->subject)->not->toContain("\n");
+    });
+
     it('keeps patient data out of the subject', function () {
         $r = app(TemplateRenderer::class)->render('{ime} {prezime}: termin {datum} u {vrijeme} – {ustanova}', 'x', [
             'ime' => 'Marko', 'prezime' => 'Horvat', 'datum' => '01.03.2027.', 'vrijeme' => '09:00', 'ustanova' => 'Savjetovalište',

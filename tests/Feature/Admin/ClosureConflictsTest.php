@@ -14,6 +14,8 @@ use App\Models\Patient;
 use App\Models\ScheduleException;
 use App\Models\Service;
 use App\Models\User;
+use App\Models\WorkSchedule;
+use App\Services\Availability\AvailabilityService;
 use App\Services\Availability\ClosureConflicts;
 use Carbon\CarbonImmutable;
 use Filament\Actions\Testing\TestAction;
@@ -115,6 +117,61 @@ it('closes several people at once, one exception each (user request 14.12.2026.)
         ->assertHasNoFormErrors();
 
     expect(ScheduleException::query()->where('reason', 'Božić')->sole()->user_id)->toBeNull();
+});
+
+it('closes only the people picked: the one left out stays bookable (user request 14.12.2026.)', function () {
+    $petra = User::factory()->create(['name' => 'Petra']);
+    foreach ([$this->ivica, $petra] as $user) {
+        WorkSchedule::factory()->create(['user_id' => $user->id, 'location_id' => $this->siget->id]); // Monday 08–14
+    }
+
+    Livewire::test(CreateScheduleException::class)
+        ->fillForm([
+            'type' => ExceptionType::Closed->value,
+            'reason' => 'Edukacija',
+            'date_from' => '2027-03-08',
+            'date_until' => '2027-03-12',
+            'user_ids' => [$this->marica->id, $this->ivica->id],
+        ])
+        ->call('create')
+        ->assertHasNoFormErrors();
+
+    $free = fn (User $user) => app(AvailabilityService::class)->freeIntervals($user, $this->siget, '2027-03-08')->isEmpty();
+
+    expect($free($this->ivica))->toBeTrue()
+        ->and($free($petra))->toBeFalse()
+        ->and(ScheduleException::query()->where('reason', 'Edukacija')->get()->every(fn ($e) => $e->date_until->format('Y-m-d') === '2027-03-12'))->toBeTrue();
+});
+
+it('creates extra hours for several people, and keeps one person per exception when editing', function () {
+    Livewire::test(CreateScheduleException::class)
+        ->fillForm([
+            'type' => ExceptionType::ExtraOpen->value,
+            'reason' => 'Subota',
+            'date_from' => '2027-03-06',
+            'time_from' => '08:00',
+            'time_until' => '12:00',
+            'user_ids' => [$this->marica->id, $this->ivica->id],
+            'location_id' => $this->siget->id,
+        ])
+        ->call('create')
+        ->assertHasNoFormErrors();
+
+    $created = ScheduleException::query()->where('reason', 'Subota')->get();
+    expect($created)->toHaveCount(2)
+        ->and($created->pluck('type')->unique()->all())->toBe([ExceptionType::ExtraOpen]);
+
+    // One person picked: back to the edit page of that one exception.
+    Livewire::test(CreateScheduleException::class)
+        ->fillForm(['type' => ExceptionType::Closed->value, 'reason' => 'Bolovanje', 'date_from' => '2027-04-01', 'user_ids' => [$this->ivica->id]])
+        ->call('create')
+        ->assertHasNoFormErrors()
+        ->assertRedirect(ScheduleExceptionResource::getUrl('edit', ['record' => ScheduleException::query()->where('reason', 'Bolovanje')->sole()]));
+
+    Livewire::test(EditScheduleException::class, ['record' => $created->first()->id])
+        ->assertFormFieldExists('user_id')
+        ->assertFormFieldHidden('user_ids')
+        ->assertSchemaStateSet(['user_id' => $created->first()->user_id]);
 });
 
 it('saves the closure, keeps the appointments and offers "Riješi termine"', function () {

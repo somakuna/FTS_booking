@@ -95,6 +95,46 @@ it('types the date of birth instead of picking it (user request 14.12.2026.)', f
         ->assertHasFormErrors(['date_of_birth']);
 });
 
+it('reads a typed date of birth in the usual forms', function (string $typed, ?string $saved) {
+    expect(Patient::parseDate($typed))->toBe($saved);
+})->with([
+    'mask output' => ['04.05.1980.', '1980-05-04'],
+    'no last dot' => ['04.05.1980', '1980-05-04'],
+    'short, with spaces' => ['4. 5. 1980.', '1980-05-04'],
+    'stored form' => ['1980-05-04', '1980-05-04'],
+    'leap day' => ['29.02.2024.', '2024-02-29'],
+    'no leap day' => ['29.02.2023.', null],
+    'month 13' => ['01.13.1980.', null],
+    'half typed' => ['04.05.19', null],
+    'text' => ['abc', null],
+]);
+
+it('saves a patient without a date of birth and checks its range (user request 14.12.2026.)', function () {
+    Livewire::test(CreatePatient::class)
+        ->fillForm(['first_name' => 'Ivo', 'last_name' => 'Ivić', 'date_of_birth' => ''])
+        ->call('create')
+        ->assertHasNoFormErrors();
+
+    expect(Patient::query()->latest('id')->first()->date_of_birth)->toBeNull();
+
+    Livewire::test(CreatePatient::class)
+        ->fillForm(['first_name' => 'Ana', 'last_name' => 'Anić', 'date_of_birth' => '04.05.19'])
+        ->call('create')
+        ->assertHasFormErrors(['date_of_birth'])
+        ->assertSee('Upiši datum kao dd.mm.gggg., npr. 04.05.1980.');
+
+    Livewire::test(CreatePatient::class)
+        ->fillForm(['first_name' => 'Ana', 'last_name' => 'Anić', 'date_of_birth' => '31.12.1899.'])
+        ->call('create')
+        ->assertHasFormErrors(['date_of_birth'])
+        ->assertSee('Datum rođenja mora biti između 01.01.1900. i danas.');
+
+    Livewire::test(CreatePatient::class)
+        ->fillForm(['first_name' => 'Ana', 'last_name' => 'Anić', 'date_of_birth' => '01.01.1900.'])
+        ->call('create')
+        ->assertHasNoFormErrors();
+});
+
 it('edits a patient, the date of birth shown as dd.mm.yyyy.', function () {
     Livewire::test(EditPatient::class, ['record' => $this->marko->id])
         ->assertSchemaStateSet(['date_of_birth' => '04.05.1980.'])

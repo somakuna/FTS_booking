@@ -475,6 +475,29 @@ describe('closed days (user request 14.12.2026.)', function () {
         expect([substr($event['start'], 11, 5), substr($event['end'], 11, 5)])->toBe(['10:00', '12:00'])
             ->and($event['extendedProps']['closed'])->toBe('Zatvoreno · Sastanak');
     });
+
+    it('shows a closed location only in its own column; the staff calendar names it', function () use ($closed) {
+        $other = Location::factory()->create(['name' => 'Siget']);
+        ScheduleException::factory()->create(['type' => ExceptionType::Closed, 'reason' => 'Radovi', 'user_id' => null, 'location_id' => $other->id, 'date_from' => '2027-03-01', 'date_until' => '2027-03-01', 'time_from' => null, 'time_until' => null]);
+
+        $byLocation = $closed(Livewire::test(LocationsCalendar::class)->instance()->getEventsJs(fetchDay('2027-03-01')))->sole();
+        expect($byLocation['resourceIds'])->toBe([$other->id])
+            ->and($byLocation['title'])->toBe('Zatvoreno · Radovi'); // the column already says where
+
+        $byStaff = $closed(Livewire::test(AppointmentsCalendar::class)->instance()->getEventsJs(fetchDay('2027-03-01')))->sole();
+        expect($byStaff['title'])->toBe('Zatvoreno · Radovi · Siget');
+    });
+
+    it('marks every day of a longer closure, but never extra working hours', function () use ($closed) {
+        ScheduleException::factory()->create(['type' => ExceptionType::Closed, 'reason' => 'Godišnji', 'user_id' => $this->ana->id, 'location_id' => null, 'date_from' => '2027-03-01', 'date_until' => '2027-03-03', 'time_from' => null, 'time_until' => null]);
+        ScheduleException::factory()->create(['type' => ExceptionType::ExtraOpen, 'reason' => 'Dežurstvo', 'user_id' => $this->ivo->id, 'location_id' => $this->location->id, 'date_from' => '2027-03-02', 'date_until' => '2027-03-02', 'time_from' => '14:00', 'time_until' => '16:00']);
+
+        $week = ['startStr' => '2027-03-01T00:00:00', 'endStr' => '2027-03-08T00:00:00', 'tzOffset' => 60];
+        $events = $closed(Livewire::test(AppointmentsCalendar::class)->instance()->getEventsJs($week));
+
+        expect($events->map(fn (array $e) => substr($e['start'], 0, 10))->all())->toBe(['2027-03-01', '2027-03-02', '2027-03-03'])
+            ->and($events->pluck('title')->unique()->all())->toBe(['Zatvoreno · Godišnji']);
+    });
 });
 
 describe('day notes (user request 14.12.2026.)', function () {
@@ -527,6 +550,50 @@ describe('day notes (user request 14.12.2026.)', function () {
             ->call('onDateClickJs', $allDayClick('2027-03-02', 'dayGridMonth'))
             ->assertRedirectContains('/admin/termini/');
     });
+
+    it('shows the note on every calendar, only on its own day, and opens it with a click', function () {
+        $note = DayNote::put('2027-03-02', 'Sastanak tima u 13:00', $this->ana->id);
+        $notes = fn (string $widget, array $range) => collect(Livewire::test($widget)->instance()->getEventsJs($range))
+            ->filter(fn (array $e) => str_contains($e['classNames'], 'fts-day-note'))->values();
+
+        expect($notes(AppointmentsCalendar::class, fetchDay('2027-03-01')))->toBeEmpty()
+            ->and($notes(LocationsCalendar::class, fetchDay('2027-03-02'))->sole()['resourceIds'])->toBe([$this->location->id])
+            ->and($notes(MyCalendar::class, fetchDay('2027-03-02'))->sole()['title'])->toBe('Sastanak tima u 13:00')
+            ->and($notes(AppointmentsCalendar::class, fetchDay('2027-03-02'))->sole()['extendedProps']['note'])
+            ->toContain('Bilješka · 02.03.2027.')
+            ->toContain('Ana');
+
+        Livewire::test(AppointmentsCalendar::class)
+            ->call('onEventClickJs', [
+                'event' => ['id' => $note->id, 'title' => $note->body, 'allDay' => true, 'start' => '2027-03-02T00:00:00', 'end' => '2027-03-03T00:00:00', 'extendedProps' => $notes(AppointmentsCalendar::class, fetchDay('2027-03-02'))->sole()['extendedProps']],
+                'view' => ['type' => 'resourceTimeGridWeek', 'title' => '', 'currentStart' => '2027-03-01T00:00:00.000Z', 'currentEnd' => '2027-03-08T00:00:00.000Z', 'activeStart' => '2027-03-01T00:00:00.000Z', 'activeEnd' => '2027-03-08T00:00:00.000Z'],
+                'tzOffset' => 0,
+            ])
+            ->assertActionMounted('dayNote')
+            ->assertActionDataSet(['body' => 'Sastanak tima u 13:00']);
+    });
+
+    it('rejects a forged date and never puts notes into the phone calendar feed', function () {
+        Livewire::test(AppointmentsCalendar::class)
+            ->call('mountAction', 'dayNote', ['note_date' => '2027-02-30'])
+            ->assertStatus(404);
+
+        DayNote::put('2027-03-01', 'Interna bilješka', $this->ana->id);
+        $ics = $this->get('/kalendar/'.$this->ana->regenerateCalendarFeed().'.ics')->assertOk()->getContent();
+
+        expect($ics)->not->toContain('Interna bilješka')
+            ->and(substr_count($ics, 'BEGIN:VEVENT'))->toBe(1); // only Ana's appointment
+    });
+
+    it('brings back a deleted note on the same day instead of adding a second one', function () {
+        DayNote::put('2027-03-02', 'Prva', $this->ana->id);
+        DayNote::put('2027-03-02', '   ', $this->ana->id);
+        $note = DayNote::put('2027-03-02', 'Druga', $this->ivo->id);
+
+        expect(DayNote::withTrashed()->count())->toBe(1)
+            ->and($note->trashed())->toBeFalse()
+            ->and($note->user_id)->toBe($this->ivo->id);
+    });
 });
 
 it('hides Saturdays and Sundays when switched off in the profile (user request 14.12.2026.)', function () {
@@ -543,4 +610,23 @@ it('hides Saturdays and Sundays when switched off in the profile (user request 1
     foreach ([AppointmentsCalendar::class, LocationsCalendar::class, MyCalendar::class] as $widget) {
         expect(Livewire::test($widget)->instance()->getOptions()['hiddenDays'])->toBe([0, 6]);
     }
+});
+
+it('keeps the weekend setting per person and lets it be switched back on', function () {
+    $this->admin->update(['calendar_weekends' => false]);
+
+    expect(User::factory()->create()->fresh()->calendar_weekends)->toBeTrue(); // new users see weekends
+
+    $this->actingAs($this->ana);
+    expect(Livewire::test(AppointmentsCalendar::class)->instance()->getOptions()['hiddenDays'])->toBe([]);
+
+    $this->actingAs($this->admin->fresh());
+    Livewire::test(EditProfile::class)
+        ->assertSchemaStateSet(['calendar_weekends' => false])
+        ->fillForm(['calendar_weekends' => true])
+        ->call('save')
+        ->assertHasNoFormErrors();
+
+    $this->actingAs($this->admin->fresh());
+    expect(Livewire::test(AppointmentsCalendar::class)->instance()->getOptions()['hiddenDays'])->toBe([]);
 });

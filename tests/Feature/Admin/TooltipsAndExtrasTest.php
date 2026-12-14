@@ -11,8 +11,10 @@ use App\Filament\Resources\ScheduleExceptions\Pages\CreateScheduleException;
 use App\Filament\Resources\Services\Pages\CreateService;
 use App\Filament\Resources\Tags\Pages\CreateTag;
 use App\Filament\Resources\Tags\Pages\EditTag;
+use App\Filament\Resources\Tags\Pages\ListTags;
 use App\Filament\Resources\Users\Pages\CreateUser;
 use App\Filament\Resources\WorkSchedules\Pages\CreateWorkSchedule;
+use App\Models\Appointment;
 use App\Models\BookingField;
 use App\Models\Patient;
 use App\Models\Service;
@@ -114,6 +116,34 @@ describe('settings extras', function () {
         // The edit page still opens for restoring.
         Livewire::test(EditTag::class, ['record' => $wrong->id])->callAction('restore');
         expect($patient->fresh()->tags->pluck('name')->all())->toBe(['Polifarmacja']);
+    });
+
+    it('makes a new tag when a deleted name is typed again, and lists deleted tags under the filter', function () {
+        $wrong = Tag::findOrCreate('Kontrola', Tag::TYPE_APPOINTMENT);
+        $wrong->delete();
+
+        $patient = Patient::factory()->create();
+        $patient->attachTag('Kontrola', Tag::TYPE_PATIENT);
+        $new = Tag::findFromString('Kontrola', Tag::TYPE_PATIENT);
+
+        expect($new->id)->not->toBe($wrong->id)
+            ->and($new->type)->toBe(Tag::TYPE_PATIENT)
+            ->and($wrong->fresh()->trashed())->toBeTrue();
+
+        Livewire::test(ListTags::class)
+            ->assertCanSeeTableRecords([$new])
+            ->assertCanNotSeeTableRecords([$wrong])
+            ->filterTable('trashed', false)
+            ->assertCanSeeTableRecords([$wrong]);
+    });
+
+    it('locks "Vrijedi za" also for a tag used on an appointment', function () {
+        $appointment = Appointment::factory()->create();
+        $appointment->attachTag('Hitno', Tag::TYPE_APPOINTMENT);
+
+        Livewire::test(EditTag::class, ['record' => Tag::findFromString('Hitno', Tag::TYPE_APPOINTMENT)->id])
+            ->assertFormFieldDisabled('type')
+            ->assertSee('Tag je na zapisima (1)');
     });
 
     it('creates an extra question limited to one service', function () {
