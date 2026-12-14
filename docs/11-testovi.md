@@ -45,6 +45,13 @@ Vrijeme u testovima uvijek fiksirati (`$this->travelTo(...)`). Koristiti factory
 - TemplateResolver specifičnost.
 - TemplateRenderer escapea vrijednosti, ne izvršava Blade (`{{ 1+1 }}` ostaje tekst).
 - Podsjetnik se šalje točno jednom; ne šalje se za otkazane; ne šalje se ako je termin kreiran nakon offseta.
+- Novi redovi u varijablama (npr. "Što ponijeti") ostaju novi redovi, i s Windows prijelomima; naslov nikad.
+
+## Admin: kalendari, iznimke, pacijenti
+- Zatvoreno vrijeme: blagdan u svim stupcima, osobni godišnji samo u stupcu te osobe (na Kalendaru – lokacije ne), zatvorena lokacija u svom stupcu; preklapanja u istom stupcu su jedan blok s oba razloga.
+- Bilješka dana: šifrirana, u svakom stupcu, escapeana; krivi datum → 404; nikad u ICS pretplati.
+- Iznimka za više korisnika: jedna po osobi, neodabrani ostaje slobodan (AvailabilityService).
+- Datum rođenja upisom: oblici upisa, nevaljan datum, raspon 01.01.1900.–danas.
 
 ## Blagdani
 - `holidays:sync 2027` je idempotentan i ne vraća ručno obrisan blagdan.
