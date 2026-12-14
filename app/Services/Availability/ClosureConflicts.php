@@ -20,7 +20,7 @@ use Illuminate\Database\Eloquent\Collection;
 final class ClosureConflicts
 {
     /**
-     * @param  array{date_from?: mixed, date_until?: mixed, time_from?: mixed, time_until?: mixed, user_id?: mixed, location_id?: mixed}  $closure  form data or a ScheduleException's attributes
+     * @param  array{date_from?: mixed, date_until?: mixed, time_from?: mixed, time_until?: mixed, user_id?: mixed, location_id?: mixed}  $closure  form data or a ScheduleException's attributes; user_id may be a list (new exception for several people)
      * @return Collection<int, Appointment>
      */
     public function find(array $closure, ?CarbonImmutable $now = null): Collection
@@ -47,7 +47,7 @@ final class ClosureConflicts
                     ->where('verification_expires_at', '>', $now->utc()->format('Y-m-d H:i:s'))))
             ->where('starts_at', '<', $rangeEnd->utc()->format('Y-m-d H:i:s'))
             ->where('ends_at', '>', $rangeStart->max($now)->utc()->format('Y-m-d H:i:s'))
-            ->when(filled($closure['user_id'] ?? null), fn (Builder $q) => $q->where('user_id', $closure['user_id']))
+            ->when(filled($closure['user_id'] ?? null), fn (Builder $q) => $q->whereIn('user_id', (array) $closure['user_id']))
             ->when(filled($closure['location_id'] ?? null), fn (Builder $q) => $q->where('location_id', $closure['location_id']))
             ->orderBy('starts_at')
             ->get()

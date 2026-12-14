@@ -149,6 +149,18 @@ describe('manual booking', function () {
             ->and($a->tagsWithType(Tag::TYPE_APPOINTMENT)->pluck('name')->all())->toBe(['Prvi pregled']);
     });
 
+    it('never requires extra questions in the manual form, even required ones (user request 14.12.2026.)', function () {
+        BookingField::factory()->create(['label' => 'Lijekovi', 'type' => FieldType::Text, 'is_required' => true]);
+
+        Livewire::test(BookAppointment::class)
+            ->fillForm(bookingForm(['slot' => '08:00']))
+            ->assertSee('Neobavezno kod ručnog unosa')
+            ->call('create')
+            ->assertHasNoFormErrors();
+
+        expect(Appointment::sole()->custom_fields)->toBeNull();
+    });
+
     it('creates a new patient from the form', function () {
         Livewire::test(BookAppointment::class)
             ->callFormComponentAction('patient_id', 'createOption', data: [

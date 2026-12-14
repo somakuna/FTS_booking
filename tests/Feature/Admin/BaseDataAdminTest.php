@@ -348,7 +348,7 @@ describe('schedule exceptions', function () {
                 'date_from' => '2027-09-11',
             ])
             ->call('create')
-            ->assertHasFormErrors(['user_id', 'location_id', 'time_from', 'time_until']);
+            ->assertHasFormErrors(['user_ids', 'location_id', 'time_from', 'time_until']);
     });
 
     it('requires both hours for a partial day', function () {

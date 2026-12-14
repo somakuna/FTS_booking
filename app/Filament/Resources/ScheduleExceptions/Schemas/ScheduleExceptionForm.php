@@ -5,6 +5,7 @@ namespace App\Filament\Resources\ScheduleExceptions\Schemas;
 use App\Enums\ExceptionType;
 use App\Filament\Forms\TimeSelect;
 use App\Models\Appointment;
+use App\Models\User;
 use App\Services\Availability\ClosureConflicts;
 use Filament\Forms\Components\DatePicker;
 use Filament\Forms\Components\Select;
@@ -75,6 +76,18 @@ class ScheduleExceptionForm
                             ->requiredWith('time_from')
                             ->after('time_from')
                             ->live(onBlur: true),
+                        // New exception: several people at once, one exception each
+                        // (user request 14.12.2026.: all but one on holiday).
+                        Select::make('user_ids')
+                            ->tip('Na koga se odnosi; može ih biti više (za svakoga se sprema zasebna iznimka); prazno = svi djelatnici. Primjer: Ana i Marko na godišnjem, a Petra radi.')
+                            ->label('Korisnici')
+                            ->multiple()
+                            ->options(fn () => User::query()->where('is_active', true)->orderBy('name')->pluck('name', 'id'))
+                            ->placeholder('Svi korisnici')
+                            ->searchable()
+                            ->live()
+                            ->required($isExtraOpen)
+                            ->visibleOn('create'),
                         Select::make('user_id')
                             ->tip('Na koga se odnosi; prazno = svi djelatnici. Primjer: samo Ana.')
                             ->label('Korisnik')
@@ -83,7 +96,8 @@ class ScheduleExceptionForm
                             ->searchable()
                             ->preload()
                             ->live()
-                            ->required($isExtraOpen),
+                            ->required($isExtraOpen)
+                            ->hiddenOn('create'),
                         Select::make('location_id')
                             ->tip('Na koju lokaciju; prazno = sve lokacije. Primjer: Centar zatvoren zbog radova.')
                             ->label('Lokacija')
@@ -129,7 +143,7 @@ class ScheduleExceptionForm
             'date_until' => $get('date_until'),
             'time_from' => $get('time_from'),
             'time_until' => $get('time_until'),
-            'user_id' => $get('user_id'),
+            'user_id' => filled($get('user_ids')) ? $get('user_ids') : $get('user_id'),
             'location_id' => $get('location_id'),
         ]);
     }

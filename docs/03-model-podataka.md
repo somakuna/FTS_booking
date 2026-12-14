@@ -112,7 +112,7 @@ Pivot `booking_field_service` kad `applies_to_all_services = 0`.
 commentable_type, commentable_id, user_id, body (E, Laravel `encrypted`). `user_id` se postavlja na prijavljenog korisnika; `isEditableBy($user)` vraća true samo za autora.
 
 ## Tagovi
-`spatie/laravel-tags` — tipovi `appointment` i `patient` (`App\Models\Tag::TYPE_*`). Tablica `tags` ima dodatnu kolonu `color` char(7) null.
+`spatie/laravel-tags` — tipovi `appointment` i `patient` (`App\Models\Tag::TYPE_*`). Tablica `tags` ima dodatne kolone `color` char(7) null i `deleted_at` (soft delete: obrisani tag nestaje sa zapisa, iz prijedloga i filtera; veze u `taggables` ostaju za vraćanje).
 
 ## email_templates (S)
 | Kolona | Napomena |

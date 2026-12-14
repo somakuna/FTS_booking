@@ -14,6 +14,7 @@ use App\Filament\Resources\Tags\Pages\EditTag;
 use App\Filament\Resources\Users\Pages\CreateUser;
 use App\Filament\Resources\WorkSchedules\Pages\CreateWorkSchedule;
 use App\Models\BookingField;
+use App\Models\Patient;
 use App\Models\Service;
 use App\Models\Tag;
 use App\Models\User;
@@ -53,6 +54,10 @@ it('has a tooltip on every field', function (string $page) {
     'predložak maila' => CreateEmailTemplate::class,
 ]);
 
+it('takes the "?" icons out of the Tab order on every admin page (user request 14.12.2026.)', function () {
+    $this->get('/admin/tagovi')->assertOk()->assertSee('data-fts-hint-icons-no-tab', false);
+});
+
 it('keeps picker dates as plain Y-m-d', function () {
     $this->travelTo('2027-02-22 08:00');
 
@@ -81,6 +86,34 @@ describe('settings extras', function () {
             ->assertHasNoFormErrors();
 
         expect($tag->fresh()->color)->toBe('#16a34a');
+    });
+
+    it('deletes a mistyped tag (soft) and changes "Vrijedi za" only while unused (user request 14.12.2026.)', function () {
+        $patient = Patient::factory()->create();
+        $patient->attachTag('Polifarmacja', Tag::TYPE_PATIENT);
+        $wrong = Tag::findFromString('Polifarmacja', Tag::TYPE_PATIENT);
+        $unused = Tag::findOrCreate('Kontrola', Tag::TYPE_APPOINTMENT);
+
+        Livewire::test(EditTag::class, ['record' => $wrong->id])
+            ->assertFormFieldDisabled('type')
+            ->assertSee('Tag je na zapisima (1)');
+
+        Livewire::test(EditTag::class, ['record' => $unused->id])
+            ->assertFormFieldEnabled('type')
+            ->fillForm(['type' => Tag::TYPE_PATIENT])
+            ->call('save')
+            ->assertHasNoFormErrors();
+        expect($unused->fresh()->type)->toBe(Tag::TYPE_PATIENT);
+
+        Livewire::test(EditTag::class, ['record' => $wrong->id])->callAction('delete');
+
+        expect($wrong->fresh()->trashed())->toBeTrue()
+            ->and($patient->fresh()->tags)->toBeEmpty()
+            ->and(Tag::getWithType(Tag::TYPE_PATIENT)->pluck('name')->all())->toBe(['Kontrola']);
+
+        // The edit page still opens for restoring.
+        Livewire::test(EditTag::class, ['record' => $wrong->id])->callAction('restore');
+        expect($patient->fresh()->tags->pluck('name')->all())->toBe(['Polifarmacja']);
     });
 
     it('creates an extra question limited to one service', function () {

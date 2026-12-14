@@ -6,6 +6,7 @@ use App\Enums\MailEvent;
 use App\Filament\Resources\Appointments\Pages\ListAppointments;
 use App\Filament\Resources\ScheduleExceptions\Pages\CreateScheduleException;
 use App\Filament\Resources\ScheduleExceptions\Pages\EditScheduleException;
+use App\Filament\Resources\ScheduleExceptions\ScheduleExceptionResource;
 use App\Models\Appointment;
 use App\Models\Location;
 use App\Models\MailLog;
@@ -77,7 +78,7 @@ it('warns in the form before saving and lists the appointments', function () {
             'type' => ExceptionType::Closed->value,
             'reason' => 'Bolovanje',
             'date_from' => '2027-03-01',
-            'user_id' => $this->marica->id,
+            'user_ids' => [$this->marica->id],
         ])
         ->assertSee('Termini u tom razdoblju: 3')
         ->assertSee('01.03.2027. 09:00 · Horvat M. · Marica · Runjaninova')
@@ -87,13 +88,42 @@ it('warns in the form before saving and lists the appointments', function () {
         ->assertDontSee('Termini u tom razdoblju');
 });
 
+it('closes several people at once, one exception each (user request 14.12.2026.)', function () {
+    $petra = User::factory()->create(['name' => 'Petra']);
+
+    Livewire::test(CreateScheduleException::class)
+        ->fillForm([
+            'type' => ExceptionType::Closed->value,
+            'reason' => 'Godišnji',
+            'date_from' => '2027-03-01',
+            'user_ids' => [$this->marica->id, $this->ivica->id],
+        ])
+        ->assertSee('Termini u tom razdoblju:')
+        ->call('create')
+        ->assertHasNoFormErrors()
+        ->assertNotified('U zatvorenom vremenu ima termina (Marica): 3')
+        ->assertRedirect(ScheduleExceptionResource::getUrl('index'));
+
+    expect(ScheduleException::query()->where('reason', 'Godišnji')->pluck('user_id')->sort()->values()->all())
+        ->toBe(collect([$this->marica->id, $this->ivica->id])->sort()->values()->all())
+        ->and(ScheduleException::query()->where('user_id', $petra->id)->exists())->toBeFalse();
+
+    // Nobody picked = everyone, a single exception as before.
+    Livewire::test(CreateScheduleException::class)
+        ->fillForm(['type' => ExceptionType::Closed->value, 'reason' => 'Božić', 'date_from' => '2027-12-25'])
+        ->call('create')
+        ->assertHasNoFormErrors();
+
+    expect(ScheduleException::query()->where('reason', 'Božić')->sole()->user_id)->toBeNull();
+});
+
 it('saves the closure, keeps the appointments and offers "Riješi termine"', function () {
     Livewire::test(CreateScheduleException::class)
         ->fillForm([
             'type' => ExceptionType::Closed->value,
             'reason' => 'Bolovanje',
             'date_from' => '2027-03-01',
-            'user_id' => $this->marica->id,
+            'user_ids' => [$this->marica->id],
         ])
         ->call('create')
         ->assertHasNoFormErrors()

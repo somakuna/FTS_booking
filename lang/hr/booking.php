@@ -88,7 +88,7 @@ return [
         'cancel_locked' => 'Termin se više ne može otkazati online. Za otkazivanje nazovite :phone.',
         'confirm_needed' => 'Važno: dolazak trebate potvrditi.',
         'confirm_now' => 'Kliknite „Potvrđujem dolazak” ispod. Ako ne možete doći, otkažite termin.',
-        'confirm_not_yet' => 'To možete od :date, na ovoj stranici. Tada ćemo vam poslati i podsjetnik mailom s istim linkom.',
+        'confirm_not_yet' => ':date poslat ćemo vam podsjetnik mailom. Dolazak potvrdite klikom na link u tom mailu.',
         'status' => 'Status',
         'map' => 'Karta',
         'arrival' => 'Kako doći',

@@ -133,7 +133,9 @@ class AppointmentBookingForm
                     ->inline()
                     ->required(),
             ]),
+            // Never required here, even when required in the public form (user request 14.12.2026.).
             Section::make('Dodatna polja')
+                ->description('Neobavezno kod ručnog unosa, i kad su u javnoj formi obavezna.')
                 ->schema(fn (Get $get) => self::bookingFieldComponents($get('service_id')))
                 ->visible(fn (Get $get) => self::bookingFieldComponents($get('service_id')) !== [])
                 ->collapsible(),

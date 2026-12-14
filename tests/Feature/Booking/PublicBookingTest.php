@@ -570,7 +570,7 @@ describe('links', function () {
         $this->get("/termin/{$token}")
             ->assertDontSee('Potvrđujem dolazak')
             ->assertSee('Važno: dolazak trebate potvrditi.')
-            ->assertSee('To možete od 27.02.2027. 09:00, na ovoj stranici.')
+            ->assertSee('27.02.2027. 09:00 poslat ćemo vam podsjetnik mailom. Dolazak potvrdite klikom na link u tom mailu.')
             ->assertSee('Otkazujem termin')
             ->assertSee('Dodaj u kalendar');
 
@@ -578,7 +578,7 @@ describe('links', function () {
         expect($this->appointment->fresh()->status)->toBe(AppointmentStatus::Booked);
 
         $this->travelTo(CarbonImmutable::parse('2027-02-27 09:00', 'Europe/Zagreb')); // exactly 48 h before
-        $this->get("/termin/{$token}")->assertSee('Potvrđujem dolazak')->assertSee('Važno: dolazak trebate potvrditi.')->assertDontSee('To možete od');
+        $this->get("/termin/{$token}")->assertSee('Potvrđujem dolazak')->assertSee('Važno: dolazak trebate potvrditi.')->assertDontSee('poslat ćemo vam podsjetnik');
 
         $this->post("/termin/{$token}/potvrdi");
         expect($this->appointment->fresh()->status)->toBe(AppointmentStatus::PatientConfirmed);

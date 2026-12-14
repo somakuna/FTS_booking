@@ -22,10 +22,13 @@ trait HandlesClosureConflicts
         return AppointmentResource::getUrl('index', ['filters' => ['closure' => ['exception' => $exception->id]]]);
     }
 
-    protected function notifyClosureConflicts(): void
+    /**
+     * @param  ?string  $who  staff name when several exceptions were saved at once
+     */
+    protected function notifyClosureConflicts(?ScheduleException $exception = null, ?string $who = null): void
     {
         /** @var ScheduleException $exception */
-        $exception = $this->getRecord();
+        $exception ??= $this->getRecord();
         $count = app(ClosureConflicts::class)->forException($exception)->count();
 
         if ($count === 0) {
@@ -34,7 +37,7 @@ trait HandlesClosureConflicts
 
         Notification::make()
             ->warning()
-            ->title("U zatvorenom vremenu ima termina: {$count}")
+            ->title('U zatvorenom vremenu ima termina'.($who ? " ({$who})" : '').": {$count}")
             ->body('Nisu promijenjeni. Prebaci ih na drugog djelatnika, premjesti ili otkaži.')
             ->persistent()
             ->actions([

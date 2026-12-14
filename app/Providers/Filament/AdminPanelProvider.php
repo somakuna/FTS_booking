@@ -14,6 +14,7 @@ use Filament\Http\Middleware\DispatchServingFilamentEvent;
 use Filament\Panel;
 use Filament\PanelProvider;
 use Filament\Support\Colors\Color;
+use Filament\View\PanelsRenderHook;
 use Illuminate\Cookie\Middleware\AddQueuedCookiesToResponse;
 use Illuminate\Cookie\Middleware\EncryptCookies;
 use Illuminate\Foundation\Http\Middleware\PreventRequestForgery;
@@ -42,6 +43,8 @@ class AdminPanelProvider extends PanelProvider
                 'primary' => Color::Emerald,
             ])
             ->darkMode()
+            // Tab skips the "?" tooltip icons of ->tip() (user request 14.12.2026.).
+            ->renderHook(PanelsRenderHook::BODY_END, fn () => view('filament.hint-icons-no-tab'))
             // No third-party avatar service (privacy, CSP).
             ->defaultAvatarProvider(InitialsAvatarProvider::class)
             // Bell: staff tagged in comments (docs/06-admin.md → Komentari).

@@ -16,7 +16,7 @@ use App\Models\Tag;
 use App\Models\User;
 use App\Services\Patients\PatientExport;
 use App\Services\Patients\PatientSearch;
-use Filament\Forms\Components\DatePicker;
+use Filament\Forms\Components\TextInput;
 use Illuminate\Support\Facades\DB;
 use Livewire\Livewire;
 use Spatie\Activitylog\Models\Activity;
@@ -79,10 +79,25 @@ it('rejects a date of birth in the future', function () {
         ->assertHasFormErrors(['date_of_birth']);
 });
 
-it('edits a patient with the same date picker as other date fields', function () {
+it('types the date of birth instead of picking it (user request 14.12.2026.)', function () {
+    Livewire::test(CreatePatient::class)
+        ->assertFormFieldExists('date_of_birth', fn ($field) => $field instanceof TextInput && $field->getMask() === '99.99.9999.')
+        ->fillForm(['first_name' => 'Ivo', 'last_name' => 'Ivić', 'date_of_birth' => '4.5.1981'])
+        ->assertSchemaStateSet(['date_of_birth' => '04.05.1981.'])
+        ->call('create')
+        ->assertHasNoFormErrors();
+
+    expect(Patient::query()->latest('id')->first()->date_of_birth)->toBe('1981-05-04');
+
+    Livewire::test(CreatePatient::class)
+        ->fillForm(['first_name' => 'Ivo', 'last_name' => 'Ivić', 'date_of_birth' => '31.02.1981.'])
+        ->call('create')
+        ->assertHasFormErrors(['date_of_birth']);
+});
+
+it('edits a patient, the date of birth shown as dd.mm.yyyy.', function () {
     Livewire::test(EditPatient::class, ['record' => $this->marko->id])
-        ->assertSchemaStateSet(['date_of_birth' => '1980-05-04'])
-        ->assertFormFieldExists('date_of_birth', fn ($field) => $field instanceof DatePicker && ! $field->isNative())
+        ->assertSchemaStateSet(['date_of_birth' => '04.05.1980.'])
         ->fillForm(['phone' => '098 765 432'])
         ->call('save')
         ->assertHasNoFormErrors();

@@ -6,7 +6,7 @@ Pristup: `User::canAccessPanel()` → `is_active`. MFA opcionalna (korisnik je u
 **Rad**
 - **Moj dan** (dashboard): današnji termini prijavljenog korisnika s brzim akcijama (Došao / Nije došao / Završen); widget "Sutra — nisu potvrdili dolazak"; broj novih online rezervacija od jučer.
 - **Kalendar – osoblje** (`/admin/kalendar`): prikaz po resursima (stupac = korisnik) za dan/tjedan + mjesečni prikaz. Filteri: lokacija, korisnik, usluga, status, tag. Boja = korisnik (ili usluga ili lokacija, prekidač). Kad postoji više lokacija, termin ima naziv lokacije u naslovu i traku u boji lokacije. U dnevnom i tjednom prikazu radno vrijeme (raspored + dodatni sati − zatvaranja, bez oduzimanja termina; `AvailabilityService::workingHours`) je siva pozadina s gornjim rubom u boji lokacije. Klik na prazno mjesto otvara novi termin s predodabranim korisnikom i vremenom. Drag & drop poziva `MoveAppointment` (s potvrdom i opcijom slanja maila).
-- **Kalendar – lokacije** (`/admin/kalendar-lokacije`, zahtjev korisnika 11.12.2026.): stupac = aktivna lokacija (filter lokacija bira stupce), termini u boji djelatnika (ime djelatnika na kraju naslova), legenda s bojama djelatnika. Radno vrijeme je siva pozadina u stupcu lokacije s gornjim rubom u boji djelatnika. Klik na prazno otvara novi termin s lokacijom (`?location=`); drag & drop u drugi stupac premješta na tu lokaciju (isti djelatnik), unutar stupca lokacija ostaje ista. `App\Filament\Widgets\LocationsCalendar` nasljeđuje `AppointmentsCalendar` (kukice `resourceIdFor`, `eventTitle`, `workingHourEvent`, `columnPrefill`, `droppedColumn`, `showsLocation`).
+- **Kalendar – lokacije** (`/admin/kalendar-lokacije`, zahtjev korisnika 11.12.2026.): stupac = aktivna lokacija (filter lokacija bira stupce), termini u boji djelatnika (ime djelatnika na kraju naslova), legenda s bojama djelatnika. Radno vrijeme je siva pozadina u stupcu lokacije s gornjim rubom u boji djelatnika. Klik na prazno otvara novi termin s lokacijom (`?location=`); drag & drop u drugi stupac premješta na tu lokaciju (isti djelatnik), unutar stupca lokacija ostaje ista. Otvara se na tjednom prikazu (svaki dan podijeljen po lokacijama; zahtjev korisnika 14.12.2026.). `App\Filament\Widgets\LocationsCalendar` nasljeđuje `AppointmentsCalendar` (kukice `resourceIdFor`, `eventTitle`, `workingHourEvent`, `columnPrefill`, `droppedColumn`, `showsLocation`).
 - **Moj kalendar**: tjedni prikaz samo za prijavljenog korisnika; zadana boja termina = lokacija. U izborniku odmah ispod "Moj dan".
 - Prelazak mišem preko termina (sva tri kalendara) otvara karticu s detaljima: datum i vrijeme; bedževi statusa, "Izvan rasporeda", "Kontrola" i tagova; pacijent i telefon, usluga, djelatnik i lokacija (bedž u svojoj boji), izvor, dodatna polja. Kartica je Blade `filament/calendar/event-tooltip` renderiran na serveru (escapeano) u `extendedProps.tooltip`; `AppointmentsCalendar::eventContent()` je prikazuje Filamentovim `x-tooltip` (tippy). Zahtjev korisnika 11.12.2026.
 - Sva tri kalendara koriste punu širinu stranice (`$maxContentWidth = Width::Full`), zahtjev korisnika 11.12.2026.
@@ -18,7 +18,7 @@ Pristup: `User::canAccessPanel()` → `is_active`. MFA opcionalna (korisnik je u
 **Postavke**
 - **Lokacije**, **Usluge** (s pravilima i dodjelom korisnika/lokacija), **Dodatna polja**.
 - **Raspored**: po korisniku tjedna mreža po lokaciji i periodu valjanosti; validacija preklapanja.
-- **Neradni dani i iznimke**: popis + kalendar; gumb "Uvezi blagdane za godinu". Zatvaranje preko postojećih termina: upozorenje u formi i "Riješi termine" (`04-dostupnost.md` → Zatvaranje s postojećim terminima).
+- **Neradni dani i iznimke**: popis + kalendar; gumb "Uvezi blagdane za godinu". Kod dodavanja "Korisnici" je višestruki odabir: za svakog odabranog sprema se zasebna iznimka (npr. svi osim jedne osobe na godišnjem), prazno = svi; uređivanje je po jednom korisniku (zahtjev korisnika 14.12.2026.). Zatvaranje preko postojećih termina: upozorenje u formi i "Riješi termine" (`04-dostupnost.md` → Zatvaranje s postojećim terminima).
 - **Predlošci mailova**: editor, popis varijabli, pregled na testnom terminu, "Pošalji testni mail".
 - **Osoblje**: CRUD, prekidač online bookinga, postavke obavijesti. Korisnici se deaktiviraju, ne brišu.
 - **Usluge**: i "Najviše dnevno po djelatniku" (`max_per_day`, `04-dostupnost.md`).
@@ -46,7 +46,7 @@ Pristup: `User::canAccessPanel()` → `is_active`. MFA opcionalna (korisnik je u
 - Pacijenti: tablica i globalna pretraga (Ctrl+K) kroz `PatientSearch`; sortiranje po imenu nije moguće (šifrirano), zadano najnoviji. Forma odmah prikazuje moguće duplikate.
 - Moj dan: moji današnji termini (Došao / Završen / Nije došao), sutrašnji nepotvrđeni (svi djelatnici, "Potvrdio dolazak"), brojke.
 - Komentari: `App\Filament\RelationManagers\CommentsRelationManager` na terminu i pacijentu, uvijek otvoren ispod podataka (trait `App\Filament\Concerns\ShowsComments` na stranici; NIJE u `getRelations()`, inače bi bio i tab).
-- Svako polje ima tooltip `->tip('Opis. Primjer: …')` (svijetlo sivi upitnik); vrijeme je 24-satno.
+- Svako polje ima tooltip `->tip('Opis. Primjer: …')` (svijetlo sivi upitnik); vrijeme je 24-satno. Upitnici nisu u Tab redoslijedu: Tab ide s polja na polje (`filament/hint-icons-no-tab`, render hook u `AdminPanelProvider`; zahtjev korisnika 14.12.2026.).
 - Napomena za kod: Filament closure parametre ubacuje po imenu — u `modifyQueryUsing`/`queries` parametar mora biti `$query`.
 
 ## Ručni unos termina
@@ -56,7 +56,7 @@ Forma:
 3. **Datum → slobodni slotovi** (bez javnih pravila najave/horizonta, ali s rasporedom i zauzetošću).
 4. Opcija **"Ručno vrijeme"**: bilo koji početak; ako je izvan rasporeda ili se preklapa, prikazuje se upozorenje i traži kućica "Svjesno unosim izvan rasporeda" → `outside_policy = 1`.
 5. **Izvor**: telefon / osobno.
-6. Dodatna polja usluge (nisu obavezna u adminu).
+6. Dodatna polja usluge (nisu obavezna u adminu ni kad su obavezna u javnoj formi; sekcija to i piše).
 7. **"Pošalji potvrdu pacijentu"** (zadano uključeno ako pacijent ima email).
 
 Ručno uneseni termin odmah dobiva status `booked` (bez verifikacije) i `manage_token`.
@@ -70,7 +70,7 @@ Dozvoljene akcije ovise o statusu (`09-statusi.md`); nedozvoljene se ne prikazuj
 - Komentari: relation manager na terminu i pacijentu, uvijek vidljiv u sekciji "Komentari" odmah ispod podataka (ne u tabu: glavni kanal komunikacije, zahtjev korisnika 05.12.2026.), prikazan kao chat (`resources/views/filament/comments/thread.blade.php`): najstariji gore, najnoviji dolje, polje za pisanje ispod punom širinom (Ctrl+Enter šalje), a ispod njega u istom redu "Obavijesti osoblje" i "Pošalji"; inicijali, autor, vrijeme, "(uređeno)", spomenuti kao @Ime, komentari u kojima je prijavljeni spomenut su istaknuti; tekst šifriran. Uređivanje samo vlastitih komentara (jedina iznimka od "svi sve" — autorstvo, ne permisija).
 - **Obavijesti osoblje** (polje u komentaru): odabrani djelatnici (tablica `comment_mentions`) dobiju obavijest na zvoncu u adminu (Filament database notifications, osvježavanje svakih 30 s) s linkom na termin ili pacijenta. Obavještavaju se samo novododani i aktivni, nikad autor. Obavijest je u tablici `notifications` nešifrirana, pa sadrži samo autora i termin ("Ivo · termin 01.03.2027. 09:00" ili "pacijent #ID"), bez imena pacijenta i teksta komentara (`App\Actions\Comments\NotifyMentions`).
 - **Nova online rezervacija:** kad pacijent potvrdi online rezervaciju (link iz maila), djelatnik kojem je termin dodijeljen dobije obavijest na zvoncu: "Nova online rezervacija" s uslugom, lokacijom, datumom i vremenom te linkom na termin; bez podataka pacijenta (`App\Actions\Appointments\NotifyStaffOfOnlineBooking`). Ne ovisi o prekidaču za mail "Nova rezervacija". Termini koje unese osoblje ne zvone.
-- Tagovi: slobodan unos s prijedlozima postojećih; boja taga u postavkama.
+- Tagovi: slobodan unos s prijedlozima postojećih; boja taga u postavkama. Krivo upisan tag briše se u Postavke → Tagovi (soft delete, vraća se filtrom "Obrisani zapisi"); "Vrijedi za" mijenja se samo dok tag nije ni na jednom zapisu (zahtjev korisnika 14.12.2026.).
 
 ## Padeži u natpisima
 Filament slaže natpise iz naziva modela u nominativu ("Dodaj :label"). Zato:

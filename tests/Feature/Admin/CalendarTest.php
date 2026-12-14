@@ -22,6 +22,7 @@ use App\Models\WorkSchedule;
 use Carbon\CarbonImmutable;
 use Filament\Support\Colors\Color;
 use Filament\Support\Enums\Width;
+use Guava\Calendar\Enums\CalendarViewType;
 use Illuminate\Support\Facades\DB;
 use Livewire\Livewire;
 
@@ -330,6 +331,11 @@ describe('Kalendar – lokacije (user request 11.12.2026.)', function () {
             ->and($events[0]['resourceIds'])->toBe([$this->location->id])
             ->and($events[0]['backgroundColor'])->toBe('#dc2626')
             ->and($events[0]['title'])->toBe('Horvat M. · '.$this->service->name.' · Ana');
+    });
+
+    it('opens on the whole week (user request 14.12.2026.)', function () {
+        expect(Livewire::test(LocationsCalendar::class)->instance()->getCalendarView())->toBe(CalendarViewType::ResourceTimeGridWeek)
+            ->and(Livewire::test(AppointmentsCalendar::class)->instance()->getCalendarView())->toBe(CalendarViewType::ResourceTimeGridDay);
     });
 
     it('shades working hours in the location column with the staff colour', function () {

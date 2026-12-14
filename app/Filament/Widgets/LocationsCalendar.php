@@ -7,6 +7,7 @@ use App\Models\Location;
 use App\Support\HexColor;
 use Carbon\CarbonImmutable;
 use Filament\Forms\Components\Field;
+use Guava\Calendar\Enums\CalendarViewType;
 use Guava\Calendar\ValueObjects\CalendarEvent;
 use Guava\Calendar\ValueObjects\CalendarResource;
 use Illuminate\Database\Eloquent\Model;
@@ -20,6 +21,9 @@ use Illuminate\Support\Collection;
  */
 class LocationsCalendar extends AppointmentsCalendar
 {
+    /** Opens on the whole week, each day split by location (user request 14.12.2026.). */
+    protected CalendarViewType $calendarView = CalendarViewType::ResourceTimeGridWeek;
+
     /**
      * Active locations; the location filter picks the columns.
      *

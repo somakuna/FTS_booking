@@ -7,13 +7,15 @@ use App\Filament\Support\Tags;
 use App\Models\Patient;
 use App\Models\Tag;
 use App\Services\Patients\DuplicateFinder;
-use Filament\Forms\Components\DatePicker;
+use Carbon\CarbonImmutable;
+use Closure;
 use Filament\Forms\Components\Field;
 use Filament\Forms\Components\TextInput;
 use Filament\Schemas\Components\Callout;
 use Filament\Schemas\Components\Component;
 use Filament\Schemas\Components\Grid;
 use Filament\Schemas\Components\Utilities\Get;
+use Filament\Schemas\Components\Utilities\Set;
 use Filament\Schemas\Schema;
 use Illuminate\Support\Collection;
 use Illuminate\Support\HtmlString;
@@ -51,14 +53,7 @@ class PatientForm
                     ->required()
                     ->maxLength(100)
                     ->live(onBlur: true),
-                // Same calendar picker as every other date field (user request 03.12.2026.).
-                DatePicker::make('date_of_birth')
-                    ->tip('Datum rođenja. Pomaže razlikovati pacijente istog imena. Primjer: 04.05.1980.')
-                    ->label('Datum rođenja')
-                    ->placeholder('dd.mm.gggg.')
-                    ->minDate('1900-01-01')
-                    ->maxDate(fn () => now(config('booking.timezone'))->toDateString())
-                    ->live(),
+                self::dateOfBirthInput(),
                 TextInput::make('phone')
                     ->tip('Broj u bilo kojem obliku; pretraga ga nalazi i bez razmaka. Primjer: 091 234 5678.')
                     ->label('Telefon')
@@ -77,6 +72,43 @@ class PatientForm
                 ->description(fn (Get $get, ?Patient $record) => self::duplicatesHint($get, $record))
                 ->visible(fn (Get $get, ?Patient $record) => self::duplicatesHint($get, $record) !== null),
         ];
+    }
+
+    /**
+     * Typed, not picked from a calendar (user request 14.12.2026.): digits
+     * only, the dots come from the mask. Shown as "04.05.1980.", saved as
+     * "Y-m-d" (Patient::parseDate also takes "4.5.1980").
+     */
+    private static function dateOfBirthInput(): TextInput
+    {
+        return TextInput::make('date_of_birth')
+            ->tip('Upiši znamenke, točke se dodaju same. Pomaže razlikovati pacijente istog imena. Primjer: 04.05.1980.')
+            ->label('Datum rođenja')
+            ->placeholder('dd.mm.gggg.')
+            ->mask('99.99.9999.')
+            ->formatStateUsing(fn (?string $state) => self::displayDate($state))
+            ->dehydrateStateUsing(fn (?string $state) => blank($state) ? null : Patient::parseDate($state))
+            ->rule(fn () => function (string $attribute, mixed $value, Closure $fail) {
+                $date = blank($value) ? null : Patient::parseDate((string) $value);
+
+                if (filled($value) && $date === null) {
+                    $fail('Upiši datum kao dd.mm.gggg., npr. 04.05.1980.');
+                } elseif ($date !== null && ($date < '1900-01-01' || $date > now(config('booking.timezone'))->toDateString())) {
+                    $fail('Datum rođenja mora biti između 01.01.1900. i danas.');
+                }
+            })
+            ->live(onBlur: true)
+            ->afterStateUpdated(fn (?string $state, Set $set) => filled($state) && Patient::parseDate($state) !== null
+                ? $set('date_of_birth', self::displayDate($state))
+                : null);
+    }
+
+    /** "1980-05-04" or "4.5.1980" → "04.05.1980."; anything else unchanged. */
+    private static function displayDate(?string $value): ?string
+    {
+        $date = blank($value) ? null : Patient::parseDate($value);
+
+        return $date === null ? $value : CarbonImmutable::createFromFormat('!Y-m-d', $date)->format('d.m.Y.');
     }
 
     /**
