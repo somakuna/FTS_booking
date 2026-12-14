@@ -27,7 +27,7 @@ usluga + lokacija → usluga → lokacija → globalni. Ako aktivnog predloška 
 Za `daily_agenda`: `{agenda}` (generirana tablica termina) i `{datum}`.
 
 ## Renderiranje (`TemplateRenderer`)
-1. Vrijednosti varijabli se escapeaju (HTML + markdown kontrolni znakovi).
+1. Vrijednosti varijabli se escapeaju (HTML + markdown kontrolni znakovi). Novi red u upisanom tekstu (npr. "Što ponijeti" lokacije) ostaje novi red, prazan red novi odlomak; razmaci na početku reda se brišu (zahtjev korisnika 14.12.2026.).
 2. Zamjena `strtr()` — **bez Bladea, eval-a ili include-a**.
 3. Markdown → HTML preko Laravelovog `Markdown` mail layouta (logo i podaci ustanove u headeru/footeru).
 4. Nepoznata varijabla ostaje vidljiva u pregledu u adminu (upozorenje), a pri slanju se zamjenjuje praznim stringom.

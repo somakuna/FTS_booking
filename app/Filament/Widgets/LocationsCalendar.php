@@ -4,6 +4,7 @@ namespace App\Filament\Widgets;
 
 use App\Models\Appointment;
 use App\Models\Location;
+use App\Models\ScheduleException;
 use App\Support\HexColor;
 use Carbon\CarbonImmutable;
 use Filament\Forms\Components\Field;
@@ -93,6 +94,23 @@ class LocationsCalendar extends AppointmentsCalendar
     protected function droppedColumn(?int $resourceId, Model $event): array
     {
         return ['location_id' => $resourceId ?? $event->getAttribute('location_id')];
+    }
+
+    /**
+     * Holidays and closed locations; a person's leave is not shown here
+     * (the location stays open), it is in "Kalendar – osoblje".
+     *
+     * @return list<int|string>
+     */
+    protected function closureColumns(ScheduleException $e): array
+    {
+        if ($e->user_id !== null) {
+            return [];
+        }
+
+        $ids = $this->columnIds();
+
+        return $e->location_id === null ? $ids : array_values(array_intersect($ids, [$e->location_id]));
     }
 
     /**

@@ -1,4 +1,4 @@
-{{-- Hover card of a calendar event (user request 11.12.2026.). Rendered on the server, values escaped;
+{{-- Hover card of a calendar event (user request 11.12.2026.; without extra fields and the click hint, 14.12.2026.). Rendered on the server, values escaped;
      shown by x-tooltip in AppointmentsCalendar::eventContent(). Badges in the same colours as the lists. --}}
 @php
     /** @var \App\Models\Appointment $appointment */
@@ -43,10 +43,5 @@
         <dd><x-filament::badge size="sm" :color="\App\Filament\Support\LocationBadge::color($appointment->location)" class="w-fit">{{ $appointment->location?->name }}</x-filament::badge></dd>
         <dt class="opacity-70">Izvor</dt>
         <dd>{{ $appointment->source?->getLabel() }}</dd>
-        @foreach ($appointment->custom_fields ?? [] as $field)
-            <dt class="opacity-70">{{ $field['label'] ?? '' }}</dt>
-            <dd>{{ is_bool($field['value'] ?? null) ? ($field['value'] ? 'Da' : 'Ne') : (is_array($field['value'] ?? null) ? implode(', ', $field['value']) : ($field['value'] ?? '')) }}</dd>
-        @endforeach
     </dl>
-    <div class="opacity-70">Klik otvara termin.</div>
 </div>

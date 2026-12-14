@@ -31,6 +31,7 @@ use SensitiveParameter;
     'notify_new_booking',
     'notify_cancellation',
     'notify_daily_agenda',
+    'calendar_weekends',
 ])]
 #[Hidden(['password', 'remember_token', 'app_authentication_secret', 'app_authentication_recovery_codes', 'calendar_feed_token_hash', 'calendar_feed_token_encrypted'])]
 class User extends Authenticatable implements FilamentUser, HasAppAuthentication, HasAppAuthenticationRecovery
@@ -45,6 +46,7 @@ class User extends Authenticatable implements FilamentUser, HasAppAuthentication
         'notify_new_booking' => false,
         'notify_cancellation' => false,
         'notify_daily_agenda' => false,
+        'calendar_weekends' => true,
     ];
 
     /** @var array<int, string> */
@@ -67,6 +69,7 @@ class User extends Authenticatable implements FilamentUser, HasAppAuthentication
             'notify_new_booking' => 'boolean',
             'notify_cancellation' => 'boolean',
             'notify_daily_agenda' => 'boolean',
+            'calendar_weekends' => 'boolean',
             'app_authentication_secret' => 'encrypted',
             'app_authentication_recovery_codes' => 'encrypted:array',
             'calendar_feed_token_encrypted' => 'encrypted',

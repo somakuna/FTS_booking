@@ -184,7 +184,7 @@ final class TemplateRenderer
 
         foreach (array_keys(self::VARIABLES) as $name) {
             $value = $variables[$name] ?? '';
-            $map['{'.$name.'}'] = in_array($name, self::RAW_VARIABLES, true) ? $value : self::escape($value);
+            $map['{'.$name.'}'] = in_array($name, self::RAW_VARIABLES, true) ? $value : self::withLineBreaks(self::escape($value));
         }
 
         if (! $preview) {
@@ -205,6 +205,18 @@ final class TemplateRenderer
         $value = e($value, false);
 
         return preg_replace('/([\\\\`*_{}\[\]()#+\-.!|~>])/', '\\\\$1', $value);
+    }
+
+    /**
+     * Line breaks typed in a text (e.g. a location's "Što ponijeti") stay
+     * line breaks, a blank line stays a new paragraph (user request
+     * 14.12.2026.); leading spaces are dropped so a line never turns into code.
+     */
+    private static function withLineBreaks(string $escaped): string
+    {
+        $lines = array_map('trim', preg_split('/\R/', trim($escaped)));
+
+        return implode("  \n", $lines);
     }
 
     /**

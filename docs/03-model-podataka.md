@@ -10,6 +10,7 @@ Kolone s DB defaultom imaju isti default i u modelu (`$attributes`), da audit lo
 | name, email, password | | standardno |
 | color | char(7) | boja u kalendaru |
 | is_active | bool | neaktivni se ne mogu prijaviti niti primati online termine |
+| calendar_weekends | bool, default true | Profil → "Subote i nedjelje u kalendaru"; false = kalendari bez sub/ned (`hiddenDays`) |
 | online_booking_enabled | bool default 1 | prekidač na razini korisnika |
 | online_booking_paused_from / _until | date null | pauza; nakon `_until` se sama ukida |
 | online_booking_message | text null | |
@@ -110,6 +111,9 @@ Pivot `booking_field_service` kad `applies_to_all_services = 0`.
 
 ## comments (S)
 commentable_type, commentable_id, user_id, body (E, Laravel `encrypted`). `user_id` se postavlja na prijavljenog korisnika; `isEditableBy($user)` vraća true samo za autora.
+
+## day_notes
+Bilješka dana na kalendarima (zahtjev korisnika 14.12.2026.): `date` date unique (lokalni datum), `body` text (šifrirano, APP_KEY), `user_id` FK null (zadnji urednik), timestamps, soft delete. Jedna po danu; prazan tekst = brisanje, novi tekst vraća obrisanu.
 
 ## Tagovi
 `spatie/laravel-tags` — tipovi `appointment` i `patient` (`App\Models\Tag::TYPE_*`). Tablica `tags` ima dodatne kolone `color` char(7) null i `deleted_at` (soft delete: obrisani tag nestaje sa zapisa, iz prijedloga i filtera; veze u `taggables` ostaju za vraćanje).

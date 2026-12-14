@@ -6,6 +6,7 @@ use App\Models\User;
 use App\Services\Calendar\StaffCalendarFeed;
 use Filament\Actions\Action;
 use Filament\Auth\Pages\EditProfile as BaseEditProfile;
+use Filament\Forms\Components\Toggle;
 use Filament\Notifications\Notification;
 use Filament\Schemas\Components\Actions;
 use Filament\Schemas\Components\Component;
@@ -22,6 +23,19 @@ use Filament\Support\Icons\Heroicon;
  */
 class EditProfile extends BaseEditProfile
 {
+    public function form(Schema $schema): Schema
+    {
+        $schema = parent::form($schema);
+
+        return $schema->components([
+            ...$schema->getComponents(),
+            // Own view, not a setting for everyone (user request 14.12.2026.).
+            Toggle::make('calendar_weekends')
+                ->label('Subote i nedjelje u kalendaru')
+                ->tip('Isključeno: kalendari prikazuju samo ponedjeljak–petak (više mjesta za radne dane). Vrijedi samo za tebe. Primjer: isključi ako vikendom nitko ne radi.'),
+        ]);
+    }
+
     public function content(Schema $schema): Schema
     {
         return $schema->components([

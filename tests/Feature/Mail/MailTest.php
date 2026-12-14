@@ -145,6 +145,24 @@ describe('TemplateRenderer', function () {
             ->and($body('Termin premješten'))->toBe('Naš vlastiti tekst {link_termin}');
     });
 
+    it('keeps the line breaks of a typed text like "Što ponijeti" (user request 14.12.2026.)', function () {
+        test()->location->update(['what_to_bring' => 'Uputnicu
+   Popis lijekova
+
+- nalaze <b>x</b>']);
+        $renderer = app(TemplateRenderer::class);
+        $mail = $renderer->render('x', 'Ponesite:
+
+{sto_ponijeti}', $renderer->variablesFor(mailAppointment()));
+
+        expect($mail->html)->toContain('Uputnicu<br />')
+            ->toContain('Popis lijekova</p>')
+            ->toContain('<p>- nalaze &lt;b&gt;x&lt;/b&gt;</p>')
+            ->not->toContain('<pre>')
+            ->and($mail->text)->toContain('Uputnicu
+Popis lijekova');
+    });
+
     it('keeps patient data out of the subject', function () {
         $r = app(TemplateRenderer::class)->render('{ime} {prezime}: termin {datum} u {vrijeme} – {ustanova}', 'x', [
             'ime' => 'Marko', 'prezime' => 'Horvat', 'datum' => '01.03.2027.', 'vrijeme' => '09:00', 'ustanova' => 'Savjetovalište',

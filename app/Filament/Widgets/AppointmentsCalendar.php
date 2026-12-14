@@ -5,7 +5,10 @@ namespace App\Filament\Widgets;
 use App\Enums\AppointmentStatus;
 use App\Filament\Actions\AppointmentActions;
 use App\Filament\Resources\Appointments\AppointmentResource;
+use App\Filament\Widgets\Concerns\HasDayNotes;
+use App\Filament\Widgets\Concerns\ShowsClosures;
 use App\Models\Appointment;
+use App\Models\DayNote;
 use App\Models\Location;
 use App\Models\Service;
 use App\Models\Tag;
@@ -24,6 +27,7 @@ use Guava\Calendar\Filament\CalendarWidget;
 use Guava\Calendar\ValueObjects\CalendarEvent;
 use Guava\Calendar\ValueObjects\CalendarResource;
 use Guava\Calendar\ValueObjects\DateClickInfo;
+use Guava\Calendar\ValueObjects\EventClickInfo;
 use Guava\Calendar\ValueObjects\EventDropInfo;
 use Guava\Calendar\ValueObjects\FetchInfo;
 use Illuminate\Database\Eloquent\Builder;
@@ -40,6 +44,9 @@ use Illuminate\Support\Collection;
  */
 class AppointmentsCalendar extends CalendarWidget
 {
+    use HasDayNotes;
+    use ShowsClosures;
+
     protected CalendarViewType $calendarView = CalendarViewType::ResourceTimeGridDay;
 
     protected bool $useFilamentTimezone = true;
@@ -80,6 +87,9 @@ class AppointmentsCalendar extends CalendarWidget
     /** @var EloquentCollection<int, Location>|null keyed by id */
     private ?EloquentCollection $locations = null;
 
+    /** @var list<int|string>|null resource ids of the columns, once per request */
+    private ?array $columnIds = null;
+
     /**
      * @return array<string, mixed>
      */
@@ -101,7 +111,11 @@ class AppointmentsCalendar extends CalendarWidget
                 'resourceTimeGridDay' => 'Dan',
                 'resourceTimeGridWeek' => 'Tjedan',
             ],
-            'allDaySlot' => false,
+            // Top row for the day's note (HasDayNotes), user request 14.12.2026.
+            'allDaySlot' => true,
+            'allDayContent' => 'Bilješke',
+            // Profile switch "Subote i nedjelje u kalendaru" (user request 14.12.2026.).
+            'hiddenDays' => auth()->user()?->calendar_weekends === false ? [0, 6] : [],
             'nowIndicator' => true,
             'slotMinTime' => '07:00',
             'slotMaxTime' => '21:00',
@@ -137,6 +151,14 @@ class AppointmentsCalendar extends CalendarWidget
             ->map(fn (User $user) => CalendarResource::make($user->id)
                 ->title($user->name)
                 ->eventBackgroundColor(HexColor::orDefault($user->color)));
+    }
+
+    /**
+     * @return list<int|string>
+     */
+    protected function columnIds(): array
+    {
+        return $this->columnIds ??= $this->getResources()->map(fn (CalendarResource $r) => $r->getId())->values()->all();
     }
 
     /**
@@ -207,7 +229,9 @@ class AppointmentsCalendar extends CalendarWidget
 
         return $appointments
             ->map(fn (Appointment $a) => $this->toEvent($a))
-            ->concat($this->workingHourEvents($info));
+            ->concat($this->workingHourEvents($info))
+            ->concat($this->closureEvents($info))
+            ->concat($this->dayNoteEvents($info));
     }
 
     /**
@@ -315,6 +339,12 @@ class AppointmentsCalendar extends CalendarWidget
     protected function eventContent(): string
     {
         return <<<'HTML'
+            <template x-if="event.extendedProps.note">
+                <div class="fts-day-note-content" x-tooltip="{ content: event.extendedProps.note, allowHTML: true, theme: $store.theme, placement: 'bottom', maxWidth: 340 }" x-text="event.title"></div>
+            </template>
+            <template x-if="event.extendedProps.closed">
+                <div class="fts-closed-label" x-text="event.extendedProps.closed"></div>
+            </template>
             <template x-if="event.extendedProps.tooltip">
                 <div class="fts-event-content" x-tooltip="{ content: event.extendedProps.tooltip, allowHTML: true, theme: $store.theme, placement: 'right', maxWidth: 340, delay: [200, 0] }">
                     <time class="ec-event-time" x-text="event.extendedProps.time"></time>
@@ -325,14 +355,31 @@ class AppointmentsCalendar extends CalendarWidget
     }
 
     /**
-     * Empty spot → "Novi termin" with the time and the column's user.
+     * Empty spot → "Novi termin" with the time and the column's user; the
+     * "Bilješke" row of the day/week view → the day's note.
      */
     protected function onDateClick(DateClickInfo $info): void
     {
+        if ($info->allDay && $info->view->type !== CalendarViewType::DayGridMonth) {
+            $this->mountDayNote($info->date->setTimezone(config('booking.timezone')));
+
+            return;
+        }
+
         $this->redirect(AppointmentResource::getUrl('create', array_filter([
             'start' => $info->date->toIso8601String(),
             ...$this->columnPrefill($info->resource?->getId()),
         ])));
+    }
+
+    /**
+     * Appointments open by their URL; a day note opens its modal.
+     */
+    protected function onEventClick(EventClickInfo $info, Model $event, ?string $action = null): void
+    {
+        if ($event instanceof DayNote) {
+            $this->mountDayNote(CarbonImmutable::parse($event->date->format('Y-m-d')));
+        }
     }
 
     /**
@@ -400,6 +447,7 @@ class AppointmentsCalendar extends CalendarWidget
                     unset($data['color_by']);
                     $this->filters = AppointmentFilters::clean($data);
                     $this->staff = null;
+                    $this->columnIds = null;
                     $this->refreshResources();
                     $this->refreshRecords();
                 }),
