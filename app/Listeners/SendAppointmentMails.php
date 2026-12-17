@@ -3,6 +3,7 @@
 namespace App\Listeners;
 
 use App\Actions\Appointments\NotifyStaffOfOnlineBooking;
+use App\Actions\Appointments\NotifyStaffOfStatusChange;
 use App\Enums\Actor;
 use App\Enums\AppointmentStatus;
 use App\Enums\MailEvent;
@@ -22,6 +23,7 @@ class SendAppointmentMails implements ShouldHandleEventsAfterCommit
     public function __construct(
         private AppointmentMailer $mailer,
         private NotifyStaffOfOnlineBooking $notifyStaff,
+        private NotifyStaffOfStatusChange $notifyStatusChange,
     ) {}
 
     public function handleCreated(AppointmentCreated $event): void
@@ -48,6 +50,12 @@ class SendAppointmentMails implements ShouldHandleEventsAfterCommit
     {
         $appointment = $event->appointment;
         $staff = $appointment->user;
+
+        // Confirmed or cancelled in the admin by someone else: bell for the
+        // assigned staff member ("Vrati na …" is an undo, not news).
+        if ($event->actor === Actor::Clinic && ! ($event->context['undo'] ?? false)) {
+            ($this->notifyStatusChange)($appointment, $event->to, auth()->user());
+        }
 
         match (true) {
             // Verified online booking: by the patient's link, or confirmed by

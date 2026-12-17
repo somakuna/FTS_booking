@@ -52,6 +52,7 @@ Vrijeme u testovima uvijek fiksirati (`$this->travelTo(...)`). Koristiti factory
 - Bilješka dana: šifrirana, u svakom stupcu, escapeana; krivi datum → 404; nikad u ICS pretplati.
 - Iznimka za više korisnika: jedna po osobi, neodabrani ostaje slobodan (AvailabilityService).
 - Datum rođenja upisom: oblici upisa, nevaljan datum, raspon 01.01.1900.–danas.
+- Zvonce za "Potvrdio dolazak" / otkazivanje: samo dodijeljenom djelatniku kad klikne netko drugi (i grupno, po terminu); ne za vlastiti klik, link pacijenta, "Vrati na …" ni neaktivne; bez imena pacijenta i razloga.
 
 ## Blagdani
 - `holidays:sync 2027` je idempotentan i ne vraća ručno obrisan blagdan.

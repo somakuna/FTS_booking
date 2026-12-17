@@ -19,13 +19,13 @@
 | pending_verification | booked | pacijent (link) | `verified_at` | `booked`, `new_booking_staff` |
 | pending_verification, expired | booked | admin ("Potvrdi rezervaciju", npr. telefonom; uz provjeru slota) | `verified_at` | `booked` samo uz "pošalji mail"; `new_booking_staff` i zvonce osim kad djelatnik potvrđuje svoj termin |
 | pending_verification | expired | sustav | — | — |
-| booked | patient_confirmed | pacijent (link) / admin | `patient_confirmed_at` | `patient_confirmed_staff` (samo link) |
+| booked | patient_confirmed | pacijent (link) / admin | `patient_confirmed_at` | `patient_confirmed_staff` (samo link); admin: zvonce dodijeljenom djelatniku ako je kliknuo netko drugi |
 | booked, patient_confirmed | arrived | admin | `arrived_at` | — |
 | arrived | completed | admin | `completed_at` | — |
 | booked, patient_confirmed | completed | admin | `arrived_at` (ako je prazan), `completed_at` | — |
 | booked, patient_confirmed | no_show | admin (tek nakon `starts_at`) | — | — |
 | booked, patient_confirmed | cancelled | pacijent (link, unutar roka) | `cancelled_at`, `cancelled_by=patient` | `cancelled_by_patient`, `…_staff` |
-| booked, patient_confirmed, pending_verification | cancelled | admin | `cancelled_at`, `cancelled_by=clinic`, razlog | `cancelled_by_clinic` (opcionalno) |
+| booked, patient_confirmed, pending_verification | cancelled | admin | `cancelled_at`, `cancelled_by=clinic`, razlog | `cancelled_by_clinic` (opcionalno); zvonce dodijeljenom djelatniku ako je kliknuo netko drugi |
 | no_show | arrived / completed | admin (ispravak: ipak je došao) | | — |
 | arrived, completed, no_show | booked (→ patient_confirmed) | admin "Vrati na …" (slučajno pritisnut gumb) | briše `arrived_at`, `completed_at`; bez provjere slota | — |
 | cancelled | booked | admin (vraćanje, uz provjeru slota) | čisti `cancelled_*` | — |

@@ -227,6 +227,54 @@ describe('appointment actions', function () {
             ->and($a->cancellation_reason)->toBe('Bolest djelatnika');
     });
 
+    it('rings the bell of the assigned staff member when someone else confirms or cancels, without patient data (user request 17.12.2026.)', function () {
+        $this->admin->update(['name' => 'Marta']);
+        $page = fn () => Livewire::test(ViewAppointment::class, ['record' => $this->appointment->id]);
+
+        $page()->callAction('confirm');
+        $page()->callAction('cancel', data: ['reason' => 'Pacijent bolestan', 'notify_patient' => false]);
+
+        $notifications = $this->ana->notifications()->oldest()->get();
+        $data = json_encode($notifications->pluck('data'), JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+
+        expect($notifications->pluck('data.title')->all())->toBe(['Pacijent potvrdio dolazak', 'Termin je otkazan'])
+            ->and($notifications->first()->data['body'])->toBe('Marta · termin 01.03.2027. 09:00 · '.$this->service->name)
+            ->and($data)->toContain('/admin/termini/'.$this->appointment->id)
+            ->not->toContain('Marko')->not->toContain('Horvat')->not->toContain('bolestan')
+            ->and($this->admin->notifications()->count())->toBe(0);
+    });
+
+    it('rings no bell when the assigned staff member does it, the patient does it by link, or for an undo', function () {
+        $this->actingAs($this->ana);
+        Livewire::test(ViewAppointment::class, ['record' => $this->appointment->id])->callAction('confirm');
+        $this->appointment->refresh()->transitionTo(AppointmentStatus::Cancelled);
+
+        expect($this->ana->notifications()->count())->toBe(0);
+
+        // Someone else: the patient's own link (mail, not the bell), arrival and its undo.
+        $this->actingAs($this->admin);
+        $other = Appointment::factory()->at('2027-03-01 10:00', $this->service)->create(['patient_id' => $this->patient->id, 'user_id' => $this->ana->id, 'location_id' => $this->location->id]);
+        $other->transitionTo(AppointmentStatus::PatientConfirmed, Actor::Patient);
+        $other->transitionTo(AppointmentStatus::Arrived);
+        $other->undoVisitStatus();
+
+        expect($other->fresh()->status)->toBe(AppointmentStatus::PatientConfirmed)
+            ->and($this->ana->notifications()->count())->toBe(0);
+    });
+
+    it('rings once per appointment cancelled in bulk, not for inactive staff', function () {
+        $second = Appointment::factory()->at('2027-03-01 10:00', $this->service)->create(['patient_id' => $this->patient->id, 'user_id' => $this->ana->id, 'location_id' => $this->location->id]);
+        $ivo = User::factory()->create(['is_active' => false]);
+        $third = Appointment::factory()->at('2027-03-01 11:00', $this->service)->create(['patient_id' => $this->patient->id, 'user_id' => $ivo->id, 'location_id' => $this->location->id]);
+
+        Livewire::test(ListAppointments::class)
+            ->callTableBulkAction('bulkCancel', [$this->appointment, $second, $third], data: ['notify_patient' => false]);
+
+        expect($third->fresh()->status)->toBe(AppointmentStatus::Cancelled)
+            ->and($this->ana->notifications()->count())->toBe(2)
+            ->and($ivo->notifications()->count())->toBe(0);
+    });
+
     it('moves to a free time and asks for the checkbox outside the schedule', function () {
         Event::fake([AppointmentMoved::class]);
 
