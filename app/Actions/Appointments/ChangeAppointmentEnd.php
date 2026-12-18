@@ -3,6 +3,7 @@
 namespace App\Actions\Appointments;
 
 use App\Enums\AppointmentStatus;
+use App\Events\AppointmentEndChanged;
 use App\Exceptions\InvalidStatusTransition;
 use App\Exceptions\SlotTakenException;
 use App\Models\Appointment;
@@ -49,7 +50,9 @@ final class ChangeAppointmentEnd
         $service = $appointment->service;
         $duration = (int) $appointment->starts_at->diffInMinutes($end);
 
-        return DB::transaction(function () use ($appointment, $end, $force, $now, $service, $duration) {
+        $previousEnd = $appointment->ends_at;
+
+        $changed = DB::transaction(function () use ($appointment, $end, $force, $now, $service, $duration) {
             $locked = User::query()->whereKey($appointment->user_id)->lockForUpdate()->firstOrFail();
 
             $free = $this->availability->isSlotFree(
@@ -75,6 +78,10 @@ final class ChangeAppointmentEnd
 
             return $appointment;
         });
+
+        AppointmentEndChanged::dispatch($changed, $previousEnd);
+
+        return $changed;
     }
 
     /** At least a minute after the start and still on the same local day (24:00 at most). */

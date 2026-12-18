@@ -7,7 +7,9 @@ use Carbon\CarbonImmutable;
 use Illuminate\Foundation\Events\Dispatchable;
 
 /**
- * Dispatched by MoveAppointment; the `moved` mail (Faza 6) listens to it.
+ * Dispatched by MoveAppointment; the `moved` mail (Faza 6) and the staff
+ * bell (RingStaffBell) listen to it. `notifyStaff` is off for "Promijeni
+ * djelatnika" on many appointments, which rings once per person instead.
  */
 class AppointmentMoved
 {
@@ -17,5 +19,8 @@ class AppointmentMoved
         public Appointment $appointment,
         public CarbonImmutable $previousStart,
         public bool $notifyPatient = false,
+        public ?int $previousUserId = null,
+        public ?int $previousLocationId = null,
+        public bool $notifyStaff = true,
     ) {}
 }

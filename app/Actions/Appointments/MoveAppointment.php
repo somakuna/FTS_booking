@@ -37,6 +37,7 @@ final class MoveAppointment
         bool $force = false,
         ?CarbonImmutable $now = null,
         bool $notifyPatient = false,
+        bool $notifyStaff = true,
     ): Appointment {
         if (! in_array($appointment->status, self::MOVABLE, true)) {
             throw new InvalidStatusTransition("Appointment in status {$appointment->status->value} cannot be moved.");
@@ -47,6 +48,7 @@ final class MoveAppointment
         $location ??= $appointment->location;
         $service = $appointment->service;
         $previousStart = $appointment->starts_at;
+        [$previousUserId, $previousLocationId] = [$appointment->user_id, $appointment->location_id];
         $duration = $appointment->durationMinutes();
 
         $moved = DB::transaction(function () use ($appointment, $start, $userId, $location, $service, $force, $now, $duration) {
@@ -77,6 +79,8 @@ final class MoveAppointment
                 'outside_policy' => ! $free,
             ]);
 
+            // Relations loaded before the move would still name the old ones (bell, mail).
+            $appointment->setRelation('user', $locked)->setRelation('location', $location);
             $appointment->resetStatusAfterMove();
 
             try {
@@ -88,7 +92,7 @@ final class MoveAppointment
             return $appointment;
         });
 
-        AppointmentMoved::dispatch($moved, $previousStart, $notifyPatient);
+        AppointmentMoved::dispatch($moved, $previousStart, $notifyPatient, $previousUserId, $previousLocationId, $notifyStaff);
 
         return $moved;
     }

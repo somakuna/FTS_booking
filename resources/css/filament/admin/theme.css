@@ -74,6 +74,21 @@
 .ec { --ec-event-col-gap: 2px !important; }
 .ec-time-grid .ec-event { padding-inline-start: 4px; }
 
+/*
+ * Text stays inside the event (user request 18.12.2026.). The wrapper of
+ * AppointmentsCalendar::eventContent() would not shrink, so it clips like
+ * EventCalendar's own body; an appointment has a fixed height (inline
+ * block-size), so it can be a size container (not the all-day row: its
+ * height comes from the content). Too low for two lines (15–30 min): time
+ * and title in one line, cut with "…"; the hover card shows everything.
+ */
+.ec-time-grid .ec-event:has(.fts-event-content) { container: fts-event / size; }
+.ec-time-grid .fts-event-content { display: flex; flex-direction: column; min-block-size: 0; overflow: hidden; }
+@container fts-event (height < 2.6rem) {
+    .ec-time-grid .fts-event-content { flex-direction: row; column-gap: 0.3rem; white-space: nowrap; }
+    .ec-time-grid .fts-event-content .ec-event-title { min-inline-size: 0; text-overflow: ellipsis; }
+}
+
 .fts-working-hours-legend {
     display: inline-block;
     width: 1.5rem;

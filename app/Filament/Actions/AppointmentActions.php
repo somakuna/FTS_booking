@@ -5,6 +5,7 @@ namespace App\Filament\Actions;
 use App\Actions\Appointments\CancelAppointment;
 use App\Actions\Appointments\ChangeAppointmentEnd;
 use App\Actions\Appointments\MoveAppointment;
+use App\Actions\Appointments\NotifyStaffOfAppointmentChange;
 use App\Enums\Actor;
 use App\Enums\AppointmentStatus;
 use App\Enums\MailEvent;
@@ -545,8 +546,10 @@ final class AppointmentActions
             ->action(function (Collection $records, array $data) {
                 $user = User::query()->findOrFail($data['user_id']);
                 $records->loadMissing(['location', 'service']);
+                $records->loadMissing('user');
                 $done = 0;
                 $skipped = [];
+                $moves = collect();
 
                 foreach ($records->sortBy('starts_at') as $record) {
                     try {
@@ -555,12 +558,18 @@ final class AppointmentActions
                                 throw new SlotTakenException;
                             }
 
-                            app(MoveAppointment::class)($record, $record->starts_at, $user, $record->location, force: (bool) ($data['force'] ?? false));
+                            $previous = $record->user;
+                            app(MoveAppointment::class)($record, $record->starts_at, $user, $record->location, force: (bool) ($data['force'] ?? false), notifyStaff: false);
+                            $moves->push([$record, $previous]);
                         }
                         $done++;
                     } catch (SlotTakenException|InvalidStatusTransition) {
                         $skipped[] = $record->starts_at->setTimezone(config('booking.timezone'))->format('d.m.Y. H:i');
                     }
+                }
+
+                if ($moves->isNotEmpty()) {
+                    app(NotifyStaffOfAppointmentChange::class)->bulkReassigned($moves, $user, auth()->user());
                 }
 
                 Notification::make()

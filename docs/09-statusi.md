@@ -28,7 +28,7 @@
 | booked, patient_confirmed, pending_verification | cancelled | admin | `cancelled_at`, `cancelled_by=clinic`, razlog | `cancelled_by_clinic` (opcionalno); zvonce dodijeljenom djelatniku ako je kliknuo netko drugi |
 | no_show | arrived / completed | admin (ispravak: ipak je došao) | | — |
 | arrived, completed, no_show | booked (→ patient_confirmed) | admin "Vrati na …" (slučajno pritisnut gumb) | briše `arrived_at`, `completed_at`; bez provjere slota | — |
-| cancelled | booked | admin (vraćanje, uz provjeru slota) | čisti `cancelled_*` | — |
+| cancelled | booked | admin (vraćanje, uz provjeru slota) | čisti `cancelled_*` | zvonce dodijeljenom djelatniku ako je kliknuo netko drugi |
 
 Implementacija: `Appointment::transitionTo(AppointmentStatus $to, Actor $actor = Actor::Clinic, array $context = [])` provjerava tablicu (`AppointmentStatus::canTransitionTo($to, $actor)`), postavlja timestampove, sprema, bilježi activity log i šalje evente (`AppointmentStatusChanged`) na koje su vezani mailovi. Nedozvoljen prijelaz baca `InvalidStatusTransition`.
 - `Actor`: `patient` (link), `clinic` (admin), `system` (zadaci). Tablica prijelaza je u `AppointmentStatus::transitions()`; za UI služi `nextFor($actor)`.

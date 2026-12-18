@@ -58,6 +58,7 @@ Vrijeme u testovima uvijek fiksirati (`$this->travelTo(...)`). Koristiti factory
 - Iznimka za više korisnika: jedna po osobi, neodabrani ostaje slobodan (AvailabilityService).
 - Datum rođenja upisom: oblici upisa, nevaljan datum, raspon 01.01.1900.–danas.
 - Zvonce za "Potvrdio dolazak" / otkazivanje: samo dodijeljenom djelatniku kad klikne netko drugi (i grupno, po terminu); ne za vlastiti klik, link pacijenta, "Vrati na …" ni neaktivne; bez imena pacijenta i razloga.
+- Zvonce za promjene drugih (`StaffBellTest`): ručni upis (ne vlastiti ni online), premještanje, novi kraj, otkazivanje i vraćanje s točnim tekstom; promjena djelatnika zvoni novom i starom; grupna promjena jednu zbirnu po osobi (jedan termin = obična), ne neaktivnima; ništa za vlastite promjene, bez prijave ni spremanje bez promjene; premješteni termin odmah ima novog djelatnika u relaciji.
 
 ## Blagdani
 - `holidays:sync 2027` je idempotentan i ne vraća ručno obrisan blagdan.
