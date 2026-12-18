@@ -3,8 +3,8 @@
 Livewire komponenta `BookingWizard` na `/`. Samo hrvatski jezik u MVP-u.
 
 ## Koraci
-1. **Lokacija** — aktivne lokacije s adresom. Zatvorene (prekidač) prikazuju poruku.
-2. **Usluga** — usluge dostupne na lokaciji, s opisom i trajanjem.
+1. **Lokacija** — aktivne lokacije s adresom i barem jednom uslugom za online naručivanje. Zatvorene (prekidač) prikazuju poruku.
+2. **Usluga** — aktivne usluge dostupne na lokaciji s uključenim "Online naručivanje" (usluge "samo osoblje" se ne vide), s opisom i trajanjem.
 3. **Datum** — mjesečni kalendar; omogućeni su samo dani s barem jednim slotom (`availableDays`).
 4. **Vrijeme** — popis slobodnih početaka.
 5. **Podaci** — ime, prezime, email, telefon, datum rođenja (obavezno; preglednikov kalendar `type="date"`, šalje `Y-m-d`), dodatna polja za uslugu, kućica privole (s linkom na politiku privatnosti), Turnstile.

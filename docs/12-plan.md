@@ -76,6 +76,7 @@ Odluka korisnika (03.12.2026.): prvo se dovršava sve što ne traži server, dom
 - [x] Zvonce djelatniku kad netko drugi označi "Potvrdio dolazak" ili otkaže njegov termin — zahtjev korisnika 17.12.2026.
 - [x] Ručni kraj termina: trajanje u ručnom unosu, "Promijeni kraj" i povlačenje ruba u kalendaru; kraći termin oslobađa ostatak — zahtjev korisnika 17.12.2026.
 - [x] Zvonce djelatniku i za ručni upis, premještanje, promjenu djelatnika (zbirno kod grupne), kraja i vraćanje termina koje napravi netko drugi; tekst kratkih termina ostaje u polju kalendara — zahtjev korisnika 18.12.2026.
+- [x] Usluga "samo osoblje": prekidač "Online naručivanje" uz "Aktivna" (migracija `online_booking_enabled`) — zahtjev korisnika 18.12.2026.
 - [ ] Ostale obavijesti iz prijedloga 9 (otkazivanje od pacijenta, web push) — po dogovoru
 
 ## Faza 8 — Produkcija (na kraju; traži domenu, SMTP providera i pristup serveru)

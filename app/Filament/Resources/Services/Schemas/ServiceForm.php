@@ -11,6 +11,7 @@ use Filament\Forms\Components\Textarea;
 use Filament\Forms\Components\TextInput;
 use Filament\Forms\Components\Toggle;
 use Filament\Schemas\Components\Section;
+use Filament\Schemas\Components\Utilities\Get;
 use Filament\Schemas\Schema;
 use Illuminate\Database\Eloquent\Builder;
 
@@ -151,7 +152,7 @@ class ServiceForm
                             ->bulkToggleable(),
                     ]),
                 Section::make('Prikaz')
-                    ->columns(3)
+                    ->columns(4)
                     ->schema([
                         ColorPicker::make('color')
                             ->tip('Boja usluge u kalendaru kad se boja po usluzi. Primjer: plava za prvi pregled.')
@@ -166,8 +167,16 @@ class ServiceForm
                             ->minValue(0)
                             ->default(0),
                         Toggle::make('is_active')
-                            ->tip('Neaktivna usluga se ne nudi za nove termine; stari ostaju. Primjer: usluga koja se privremeno ne radi.')
+                            ->tip('Neaktivna usluga se ne nudi za nove termine, ni online ni ručno; stari ostaju. Primjer: usluga koja se privremeno ne radi.')
                             ->label('Aktivna')
+                            ->default(true)
+                            ->live()
+                            ->inline(false),
+                        Toggle::make('online_booking_enabled')
+                            ->tip('Isključeno = pacijenti je ne vide na javnoj stranici, a osoblje je i dalje upisuje ručno. Primjer: kontrola koju dogovara samo djelatnik.')
+                            ->label('Online naručivanje')
+                            ->helperText(fn (Get $get) => $get('is_active') ? null : 'Neaktivna usluga se ne nudi nigdje.')
+                            ->disabled(fn (Get $get) => ! $get('is_active'))
                             ->default(true)
                             ->inline(false),
                     ]),

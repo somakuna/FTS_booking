@@ -320,6 +320,12 @@ final class AvailabilityService
             return collect();
         }
 
+        if ($public && ! $service->online_booking_enabled) {
+            $trace("Usluga \"{$service->name}\" se ne nudi online (samo ručni unos osoblja).");
+
+            return collect();
+        }
+
         if ($public && ! $this->gate->isLocationOpen($location, $now)) {
             $trace("Lokacija \"{$location->name}\" nije aktivna ili joj je online naručivanje isključeno/pauzirano.");
 

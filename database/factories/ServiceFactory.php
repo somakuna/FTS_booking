@@ -31,4 +31,10 @@ class ServiceFactory extends Factory
     {
         return $this->state(fn () => ['is_active' => false]);
     }
+
+    /** Active, not on the public page. */
+    public function staffOnly(): static
+    {
+        return $this->state(fn () => ['online_booking_enabled' => false]);
+    }
 }

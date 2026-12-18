@@ -23,6 +23,7 @@ use Illuminate\Support\Str;
     'buffer_after_minutes',
     'color',
     'is_active',
+    'online_booking_enabled',
     'sort',
     'followup_after_days',
     'patient_instructions',
@@ -43,6 +44,7 @@ class Service extends Model
         'buffer_after_minutes' => 0,
         'color' => HexColor::DEFAULT,
         'is_active' => true,
+        'online_booking_enabled' => true,
         'sort' => 0,
     ];
 
@@ -60,6 +62,7 @@ class Service extends Model
             'buffer_before_minutes' => 'integer',
             'buffer_after_minutes' => 'integer',
             'is_active' => 'boolean',
+            'online_booking_enabled' => 'boolean',
             'sort' => 'integer',
             'followup_after_days' => 'integer',
             'slot_step_minutes' => 'integer',
@@ -92,5 +95,22 @@ class Service extends Model
     public function scopeActive(Builder $query): void
     {
         $query->where('is_active', true);
+    }
+
+    /**
+     * Offered on the public page: active and not staff-only
+     * (user request 18.12.2026.).
+     *
+     * @param  Builder<Service>  $query
+     */
+    public function scopeBookableOnline(Builder $query): void
+    {
+        $query->where('is_active', true)->where('online_booking_enabled', true);
+    }
+
+    /** Active, but entered only by staff. */
+    public function isStaffOnly(): bool
+    {
+        return $this->is_active && ! $this->online_booking_enabled;
     }
 }

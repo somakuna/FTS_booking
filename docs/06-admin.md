@@ -27,6 +27,7 @@ Pristup: `User::canAccessPanel()` → `is_active`. MFA opcionalna (korisnik je u
 - **Predlošci mailova**: editor, popis varijabli, pregled na testnom terminu, "Pošalji testni mail".
 - **Osoblje**: CRUD, prekidač online bookinga, postavke obavijesti. Korisnici se deaktiviraju, ne brišu.
 - **Usluge**: i "Najviše dnevno po djelatniku" (`max_per_day`, `04-dostupnost.md`).
+- **Usluge → Prikaz**: "Aktivna" i "Online naručivanje" (zahtjev korisnika 18.12.2026.): aktivna bez online = samo ručni unos osoblja, ne vidi se na javnoj stranici; neaktivna se ne nudi nigdje (prekidač "Online naručivanje" je tada onemogućen). Tablica usluga ima stupac "Online".
 - **Opće postavke**: pravila rezerviranja (i "Potvrda dolaska najranije", `05-javni-booking.md`), globalni prekidač, podaci ustanove, rok čuvanja.
 - **Mail log**, **Audit log** (samo čitanje).
 

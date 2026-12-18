@@ -39,6 +39,10 @@ class ServicesTable
                 IconColumn::make('is_active')
                     ->label('Aktivna')
                     ->boolean(),
+                IconColumn::make('online_booking_enabled')
+                    ->label('Online')
+                    ->tooltip(fn ($record) => $record->online_booking_enabled ? 'Pacijenti se naručuju i online.' : 'Samo ručni unos osoblja.')
+                    ->boolean(),
             ])
             ->filters([
                 TrashedFilter::make(),

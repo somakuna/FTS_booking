@@ -20,6 +20,7 @@ Javni booking za kombinaciju (korisnik, lokacija) moguć je samo ako su otvorene
 - Globalno zatvoreno: javna stranica prikazuje samo `online_booking_message`.
 - Lokacija zatvorena: lokacija se ne nudi (ili se prikazuje kao nedostupna s porukom).
 - Korisnik zatvoren: njegovi slotovi se ne nude javno.
+- **Usluga** (zahtjev korisnika 18.12.2026.) ima samo `is_active` i `online_booking_enabled`, bez pauze. Tri stanja: aktivna i online (pacijenti i osoblje), aktivna bez online ("samo osoblje": nema je na javnoj stranici, `candidates()` za `$public` ne vraća nikoga, osoblje je upisuje ručno), neaktivna (nitko). Lokacija koja ima samo takve usluge ne prikazuje se javno (`Service::scopeBookableOnline`).
 Postojeći termini, podsjetnici, linkovi za otkazivanje i interni unos rade uvijek.
 
 ## Algoritam slobodnih termina
@@ -50,7 +51,7 @@ Za kalendar na javnoj stranici postoji `availableDays(service, location, month)`
 - Redoslijed je kao u algoritmu: `closed` pobjeđuje `extra_open` istog dana. Ako treba raditi na blagdan, uredi ili obriši blagdan.
 - Za sve kandidate zajedno i cijeli raspon rade se 3 upita (raspored, iznimke, termini; `whereIn user_id`), ne upiti po danu ni po korisniku. Broj upita ne raste s brojem djelatnika (test "same number of queries").
 - Verzija cachea (`availability:version`) mijenja se na `saved`/`deleted` modela `Appointment`, `WorkSchedule`, `ScheduleException`, `Service`, `Location` i `User` (trait `BumpsAvailabilityVersion`) te pri spremanju postavki. Promjene pivota (dodjele usluga) vide se nakon isteka TTL-a od 60 s.
-- Neaktivni korisnici nemaju slotove ni interno. Za javni booking usluga i lokacija moraju biti aktivne.
+- Neaktivni korisnici nemaju slotove ni interno. Za javni booking usluga i lokacija moraju biti aktivne, a usluga i otvorena za online naručivanje.
 
 ## Trajanje termina
 Zadano trajanje termina je `duration_minutes` usluge. Osoblje ga može promijeniti ručno (zahtjev korisnika 17.12.2026.); primjer je "Prvo savjetovanje" od 90 minuta za koje se očekuje 40.

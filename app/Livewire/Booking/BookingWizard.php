@@ -337,7 +337,7 @@ class BookingWizard extends Component
     }
 
     /**
-     * Active locations that offer at least one active service; closed ones
+     * Active locations that offer at least one service bookable online; closed ones
      * are listed too (with their message).
      *
      * @return Collection<int, Location>
@@ -346,7 +346,7 @@ class BookingWizard extends Component
     public function locations(): Collection
     {
         return Location::query()->active()
-            ->whereHas('services', fn (Builder $q) => $q->active())
+            ->whereHas('services', fn (Builder $q) => $q->bookableOnline())
             ->orderBy('sort')
             ->get();
     }
@@ -366,7 +366,7 @@ class BookingWizard extends Component
             return new Collection;
         }
 
-        return Service::query()->active()
+        return Service::query()->bookableOnline()
             ->whereHas('locations', fn (Builder $q) => $q->whereKey($this->locationId))
             ->orderBy('sort')
             ->get();

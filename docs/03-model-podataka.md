@@ -30,6 +30,7 @@ name, slug (unique), address, map_url, phone, email null, arrival_instructions (
 | duration_minutes | smallint | |
 | buffer_before_minutes, buffer_after_minutes | smallint default 0 | |
 | color, is_active, sort | | |
+| online_booking_enabled | bool default 1 | 0 = samo ručni unos osoblja, nema je na javnoj stranici (zahtjev korisnika 18.12.2026.) |
 | followup_after_days | smallint null | prijedlog datuma za "Zakaži kontrolu" |
 | patient_instructions | text null | ide u mailove (`{upute_usluge}`) |
 | slot_step_minutes | smallint null | override pravila |
