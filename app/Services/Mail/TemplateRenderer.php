@@ -82,7 +82,10 @@ final class TemplateRenderer
                 'vrijeme' => $start->format('H:i'),
                 'dan' => CroatianDate::dayName($start),
                 'usluga' => (string) $service?->name,
-                'trajanje' => $service ? $service->duration_minutes.' min' : '',
+                // The appointment's own length (also one set by hand), else the service's.
+                'trajanje' => $appointment->starts_at && $appointment->ends_at
+                    ? $appointment->durationMinutes().' min'
+                    : ($service ? $service->duration_minutes.' min' : ''),
                 'upute_usluge' => (string) $service?->patient_instructions,
                 'lokacija' => (string) $location?->name,
                 'adresa' => (string) $location?->address,

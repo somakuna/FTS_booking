@@ -82,7 +82,7 @@ Blind indexi se spremaju u tablicu `blind_indexes` iz paketa (vidi `07-pacijenti
 | Kolona | Tip | Napomena |
 |---|---|---|
 | patient_id, user_id, location_id, service_id | FK | |
-| starts_at, ends_at | datetime (UTC) | samo usluga |
+| starts_at, ends_at | datetime (UTC) | samo usluga; `ends_at` zadano početak + trajanje usluge, osoblje ga može promijeniti (`04-dostupnost.md` → Trajanje termina) |
 | blocked_from, blocked_until | datetime (UTC) | s bufferima; koristi se za preklapanja |
 | status | AppointmentStatus | `09-statusi.md` |
 | source | `online` \| `phone` \| `in_person` | |

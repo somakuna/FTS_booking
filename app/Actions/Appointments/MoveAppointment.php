@@ -17,7 +17,8 @@ use Illuminate\Support\Facades\DB;
  * The only way to move an appointment (CLAUDE.md rule 4). Same as
  * CreateAppointment, but the appointment itself does not count as occupied.
  * Moving is not a status change, but a confirmed appointment goes back to
- * `booked` (docs/09-statusi.md → Premještanje). Staff only.
+ * `booked` (docs/09-statusi.md → Premještanje). Staff only. The
+ * appointment keeps its own length, also one set by hand.
  */
 final class MoveAppointment
 {
@@ -46,8 +47,9 @@ final class MoveAppointment
         $location ??= $appointment->location;
         $service = $appointment->service;
         $previousStart = $appointment->starts_at;
+        $duration = $appointment->durationMinutes();
 
-        $moved = DB::transaction(function () use ($appointment, $start, $userId, $location, $service, $force, $now) {
+        $moved = DB::transaction(function () use ($appointment, $start, $userId, $location, $service, $force, $now, $duration) {
             $locked = User::query()->whereKey($userId)->lockForUpdate()->firstOrFail();
 
             $free = $this->availability->isSlotFree(
@@ -58,6 +60,7 @@ final class MoveAppointment
                 enforcePolicy: false,
                 ignoreAppointmentId: $appointment->id,
                 now: $now,
+                durationMinutes: $duration,
             );
 
             if (! $free && ! $force) {
@@ -68,9 +71,9 @@ final class MoveAppointment
                 'user_id' => $locked->id,
                 'location_id' => $location->id,
                 'starts_at' => $start,
-                'ends_at' => $start->addMinutes($service->duration_minutes),
+                'ends_at' => $start->addMinutes($duration),
                 'blocked_from' => $start->subMinutes($service->buffer_before_minutes),
-                'blocked_until' => $start->addMinutes($service->duration_minutes + $service->buffer_after_minutes),
+                'blocked_until' => $start->addMinutes($duration + $service->buffer_after_minutes),
                 'outside_policy' => ! $free,
             ]);
 

@@ -167,6 +167,15 @@ class Appointment extends Model
         });
     }
 
+    /**
+     * Own length in minutes: the service's, or set by hand (ChangeAppointmentEnd,
+     * manual booking). Kept when moved (docs/04-dostupnost.md → Trajanje termina).
+     */
+    public function durationMinutes(): int
+    {
+        return (int) $this->starts_at->diffInMinutes($this->ends_at);
+    }
+
     /** The status the undo leads back to. */
     public function statusBeforeVisit(): AppointmentStatus
     {
@@ -246,6 +255,7 @@ class Appointment extends Model
             enforcePolicy: false,
             ignoreAppointmentId: $this->id,
             now: $now,
+            durationMinutes: $this->durationMinutes(),
         );
 
         if (! $free && ! $force) {

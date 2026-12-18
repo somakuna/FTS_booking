@@ -27,7 +27,8 @@ use Illuminate\Support\Facades\DB;
  *
  * Online (public): rules enforced, user assigned by least_busy when not
  * given, status pending_verification. Staff: status booked; a slot that is
- * not free needs $force and is stored with outside_policy = 1.
+ * not free needs $force and is stored with outside_policy = 1. Staff may
+ * set the length by hand ($durationMinutes; online always the service's).
  */
 final class CreateAppointment
 {
@@ -55,9 +56,15 @@ final class CreateAppointment
         ?Appointment $followupOf = null,
         ?CarbonImmutable $now = null,
         bool $notifyPatient = false,
+        ?int $durationMinutes = null,
     ): CreatedAppointment {
         $now ??= CarbonImmutable::now();
         $public = $source === AppointmentSource::Online;
+        $duration = $public || $durationMinutes === null ? $service->duration_minutes : $durationMinutes;
+
+        if ($duration < 1) {
+            throw new \InvalidArgumentException('The duration must be at least one minute.');
+        }
 
         if (! $public && $user === null) {
             throw new \InvalidArgumentException('Staff bookings need a user.');
@@ -73,14 +80,14 @@ final class CreateAppointment
 
         // Try candidates best-first; a concurrent booking may take one of them.
         foreach ($this->assigner->order($candidateIds, $start, $patient) as $userId) {
-            $created = DB::transaction(function () use ($userId, $patient, $service, $location, $start, $source, $createdBy, $force, $public, $customFields, $followupOf, $now) {
+            $created = DB::transaction(function () use ($userId, $patient, $service, $location, $start, $source, $createdBy, $force, $public, $customFields, $followupOf, $now, $duration) {
                 $locked = User::query()->whereKey($userId)->lockForUpdate()->first();
 
                 if (! $locked) {
                     return null;
                 }
 
-                $free = $this->availability->isSlotFree($locked, $location, $service, $start, enforcePolicy: $public, now: $now);
+                $free = $this->availability->isSlotFree($locked, $location, $service, $start, enforcePolicy: $public, now: $now, durationMinutes: $duration);
 
                 if (! $free && ($public || ! $force)) {
                     return null;
@@ -95,9 +102,9 @@ final class CreateAppointment
                     'location_id' => $location->id,
                     'service_id' => $service->id,
                     'starts_at' => $start,
-                    'ends_at' => $start->addMinutes($service->duration_minutes),
+                    'ends_at' => $start->addMinutes($duration),
                     'blocked_from' => $start->subMinutes($service->buffer_before_minutes),
-                    'blocked_until' => $start->addMinutes($service->duration_minutes + $service->buffer_after_minutes),
+                    'blocked_until' => $start->addMinutes($duration + $service->buffer_after_minutes),
                     'status' => $public ? AppointmentStatus::PendingVerification : AppointmentStatus::Booked,
                     'source' => $source,
                     'created_by' => $public ? null : $createdBy?->id,

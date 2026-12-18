@@ -52,6 +52,15 @@ Za kalendar na javnoj stranici postoji `availableDays(service, location, month)`
 - Verzija cachea (`availability:version`) mijenja se na `saved`/`deleted` modela `Appointment`, `WorkSchedule`, `ScheduleException`, `Service`, `Location` i `User` (trait `BumpsAvailabilityVersion`) te pri spremanju postavki. Promjene pivota (dodjele usluga) vide se nakon isteka TTL-a od 60 s.
 - Neaktivni korisnici nemaju slotove ni interno. Za javni booking usluga i lokacija moraju biti aktivne.
 
+## Trajanje termina
+Zadano trajanje termina je `duration_minutes` usluge. Osoblje ga može promijeniti ručno (zahtjev korisnika 17.12.2026.); primjer je "Prvo savjetovanje" od 90 minuta za koje se očekuje 40.
+- **Ručni unos:** polje "Trajanje (min)", 5–720; prazno znači trajanje usluge. Slobodni počeci se računaju s tim trajanjem: `slots(..., durationMinutes:)`, `isSlotFree(..., durationMinutes:)`. Online rezervacija uvijek koristi trajanje usluge.
+- **Naknadno:** "Promijeni kraj" (`App\Actions\Appointments\ChangeAppointmentEnd`) za statuse `pending_verification`, `booked`, `patient_confirmed` i `arrived`. Kraj mora biti nakon početka, isti dan. Postavlja `ends_at` i `blocked_until` (= kraj + pauza poslije).
+  - Kraći termin odmah oslobađa ostatak i nikad ne traži potvrdu.
+  - Duži termin se provjerava kao premještanje (transakcija, lock, `AvailabilityService`). Ako vrijeme nije slobodno, traži kućicu i dobiva `outside_policy = 1`.
+  - Početak, status i mailovi se ne mijenjaju.
+- Trajanje termina je `ends_at − starts_at` (`Appointment::durationMinutes()`). Premještanje i vraćanje otkazanog termina ga zadržavaju i provjeravaju slobodno vrijeme s njim. `{trajanje}` u mailovima je trajanje termina.
+
 ## Zatvaranje s postojećim terminima
 Neradno vrijeme (`closed`) nikad samo ne mijenja postojeće termine (zahtjev korisnika 05.12.2026.). `App\Services\Availability\ClosureConflicts` nalazi termine koji još dolaze, a padaju u zatvoreno vrijeme: status `booked`, `patient_confirmed` ili `pending_verification` s važećim linkom; korisnik i lokacija iznimke (prazno = svi); cijeli dan ili preklapanje sa satima iznimke na svakom zatvorenom danu.
 - Forma iznimke ih prikazuje uživo (upozorenje s popisom, najviše 10).

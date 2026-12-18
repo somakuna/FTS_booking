@@ -22,12 +22,16 @@ class AppointmentInfolist
         return $schema->columns(1)->components([
             Callout::make('Uneseno izvan pravila')
                 ->warning()
-                ->description('Termin je unesen ili premješten izvan rasporeda ili preko drugog termina.')
+                ->description('Termin je unesen, premješten ili produžen izvan rasporeda ili preko drugog termina.')
                 ->visible(fn (Appointment $record) => $record->outside_policy),
             Grid::make(2)->schema([
                 Section::make('Termin')->columns(2)->schema([
                     TextEntry::make('starts_at')->label('Početak')->dateTime('l, d.m.Y. H:i'),
-                    TextEntry::make('ends_at')->label('Kraj')->dateTime('H:i'),
+                    TextEntry::make('ends_at')->label('Kraj')->dateTime('H:i')
+                        // Set by hand ("Promijeni kraj"): the service's length next to it.
+                        ->suffix(fn (Appointment $record) => $record->service && $record->durationMinutes() !== $record->service->duration_minutes
+                            ? " ({$record->durationMinutes()} min, usluga {$record->service->duration_minutes} min)"
+                            : null),
                     TextEntry::make('service.name')->label('Usluga'),
                     TextEntry::make('location.name')->label('Lokacija')->badge()->color(fn (Appointment $record) => LocationBadge::color($record->location)),
                     TextEntry::make('user.name')->label('Djelatnik'),

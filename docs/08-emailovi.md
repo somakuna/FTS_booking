@@ -23,7 +23,7 @@ Za event (i offset kod podsjetnika) uzima se najspecifičniji aktivni predložak
 usluga + lokacija → usluga → lokacija → globalni. Ako aktivnog predloška nema, mail se ne šalje i to se bilježi u mail log kao `skipped`.
 
 ## Varijable
-`{ime}` `{prezime}` `{datum}` (d.m.Y) `{vrijeme}` (H:i) `{dan}` (ponedjeljak…) `{usluga}` `{trajanje}` `{upute_usluge}` `{lokacija}` `{adresa}` `{karta}` `{upute_dolazak}` `{sto_ponijeti}` `{telefon_lokacije}` `{lijecnik}` `{link_potvrda_rezervacije}` `{link_termin}` `{rok_otkazivanja}` `{potvrda_dolaska}` `{ustanova}` `{telefon_ustanove}`
+`{ime}` `{prezime}` `{datum}` (d.m.Y) `{vrijeme}` (H:i) `{dan}` (ponedjeljak…) `{usluga}` `{trajanje}` (trajanje termina, i ručno promijenjeno) `{upute_usluge}` `{lokacija}` `{adresa}` `{karta}` `{upute_dolazak}` `{sto_ponijeti}` `{telefon_lokacije}` `{lijecnik}` `{link_potvrda_rezervacije}` `{link_termin}` `{rok_otkazivanja}` `{potvrda_dolaska}` `{ustanova}` `{telefon_ustanove}`
 Za `daily_agenda`: `{agenda}` (generirana tablica termina) i `{datum}`.
 
 ## Renderiranje (`TemplateRenderer`)

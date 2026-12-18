@@ -3,6 +3,7 @@
 namespace App\Filament\Actions;
 
 use App\Actions\Appointments\CancelAppointment;
+use App\Actions\Appointments\ChangeAppointmentEnd;
 use App\Actions\Appointments\MoveAppointment;
 use App\Enums\Actor;
 use App\Enums\AppointmentStatus;
@@ -22,6 +23,7 @@ use App\Services\Availability\AvailabilityService;
 use App\Services\Mail\AppointmentMailer;
 use App\Support\LocalDateTime;
 use Carbon\CarbonImmutable;
+use Closure;
 use Filament\Actions\Action;
 use Filament\Actions\ActionGroup;
 use Filament\Actions\BulkAction;
@@ -62,6 +64,7 @@ final class AppointmentActions
             self::noShow(),
             self::undoVisit(),
             self::move(),
+            self::changeEnd(),
             self::changeUser(),
             self::cancel(),
             self::restore(),
@@ -311,6 +314,97 @@ final class AppointmentActions
                     notifyPatient: (bool) ($data['notify_patient'] ?? false),
                 ), 'Termin je premješten.');
             });
+    }
+
+    /**
+     * "Promijeni kraj": a shorter appointment frees the rest of the time,
+     * e.g. a 90-minute consultation expected to take 40 (user request
+     * 17.12.2026.). Argument `end` (ISO) prefills it — the calendar uses it
+     * after the bottom edge of an event is dragged. No mail to the patient.
+     */
+    public static function changeEnd(): Action
+    {
+        return Action::make('changeEnd')
+            ->label('Promijeni kraj')
+            ->icon(Heroicon::OutlinedClock)
+            ->color('gray')
+            ->visible(fn (Appointment $record) => in_array($record->status, ChangeAppointmentEnd::CHANGEABLE, true))
+            ->modalHeading('Promijeni kraj termina')
+            ->modalDescription(fn (Appointment $record) => 'Početak ostaje '.self::local($record->starts_at).'. Kraći termin odmah oslobađa ostatak vremena za druge pacijente; pacijent ne dobiva mail.')
+            ->modalSubmitActionLabel('Spremi')
+            ->modalCancelActionLabel('Odustani')
+            ->fillForm(fn (Appointment $record, array $arguments) => [
+                'end' => self::local(isset($arguments['end']) ? CarbonImmutable::parse($arguments['end']) : $record->ends_at),
+            ])
+            ->schema([
+                TimeSelect::make('end')
+                    ->tip('Kad će termin završiti, 24-satno; početak se ne mijenja. Primjer: 09:40 za 40 minuta umjesto 90.')
+                    ->label('Kraj')
+                    ->required()
+                    ->live()
+                    ->helperText(fn (Get $get, Appointment $record) => self::durationHint($get('end'), $record))
+                    ->rule(fn (Appointment $record) => function (string $attribute, mixed $value, Closure $fail) use ($record) {
+                        if (! ChangeAppointmentEnd::isValidEnd($record->starts_at, self::endOn($record, (string) $value))) {
+                            $fail('Kraj mora biti nakon početka ('.self::local($record->starts_at).'), isti dan.');
+                        }
+                    }),
+                Callout::make('Produženje izvan rasporeda')
+                    ->warning()
+                    ->description('Duži termin prelazi radno vrijeme djelatnika ili se preklapa s drugim terminom.')
+                    ->visible(fn (Get $get, Appointment $record) => self::endNeedsForce($get('end'), $record)),
+                Checkbox::make('force')
+                    ->tip('Potvrda da termin namjerno traje i preko rasporeda ili drugog termina; označi se kao izvan pravila.')
+                    ->label('Svjesno produžujem izvan rasporeda')
+                    ->accepted()
+                    ->visible(fn (Get $get, Appointment $record) => self::endNeedsForce($get('end'), $record)),
+            ])
+            ->action(function (Appointment $record, array $data) {
+                self::run(fn () => app(ChangeAppointmentEnd::class)(
+                    $record,
+                    self::endOn($record, $data['end']),
+                    force: (bool) ($data['force'] ?? false),
+                ), 'Kraj termina: '.substr((string) $data['end'], 0, 5).'.');
+            });
+    }
+
+    /** "H:i" in the booking timezone. */
+    private static function local(CarbonImmutable $time): string
+    {
+        return $time->setTimezone(config('booking.timezone'))->format('H:i');
+    }
+
+    /** A wall-clock end ("H:i") on the appointment's local day. */
+    private static function endOn(Appointment $record, string $time): CarbonImmutable
+    {
+        return LocalDateTime::combine($record->starts_at->setTimezone(config('booking.timezone'))->toDateString(), $time);
+    }
+
+    private static function durationHint(mixed $end, Appointment $record): ?string
+    {
+        if (blank($end)) {
+            return null;
+        }
+
+        $minutes = (int) round(($record->starts_at->diffInSeconds(self::endOn($record, (string) $end), false)) / 60);
+        $default = $record->service?->duration_minutes;
+
+        return $minutes > 0 ? "Trajanje {$minutes} min".($default ? " (usluga {$default} min)" : '').'.' : null;
+    }
+
+    /** Longer than now and not free → warning + checkbox; shortening never needs it. */
+    private static function endNeedsForce(mixed $end, Appointment $record): bool
+    {
+        if (blank($end)) {
+            return false;
+        }
+
+        $newEnd = self::endOn($record, (string) $end);
+
+        if ($newEnd->lte($record->ends_at) || ! ChangeAppointmentEnd::isValidEnd($record->starts_at, $newEnd)) {
+            return false;
+        }
+
+        return ! self::slotIsFree($record, $record->starts_at, (int) $record->user_id, (int) $record->location_id, (int) $record->starts_at->diffInMinutes($newEnd));
     }
 
     /** "Zakaži kontrolu": the booking form, prefilled from this appointment. */
@@ -664,9 +758,10 @@ final class AppointmentActions
         return self::slotIsFree($record, self::localStart($get('date'), $get('time')), (int) $get('user_id'), (int) $get('location_id'));
     }
 
-    private static function slotIsFree(Appointment $record, CarbonImmutable $start, int $userId, int $locationId): bool
+    /** Free for the appointment's own length (or $durationMinutes), itself not counted. */
+    private static function slotIsFree(Appointment $record, CarbonImmutable $start, int $userId, int $locationId, ?int $durationMinutes = null): bool
     {
-        return once(function () use ($record, $start, $userId, $locationId) {
+        return once(function () use ($record, $start, $userId, $locationId, $durationMinutes) {
             $user = User::query()->find($userId);
             $location = Location::query()->find($locationId);
 
@@ -677,6 +772,7 @@ final class AppointmentActions
                 $start,
                 enforcePolicy: false,
                 ignoreAppointmentId: $record->id,
+                durationMinutes: $durationMinutes ?? $record->durationMinutes(),
             );
         });
     }

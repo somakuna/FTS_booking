@@ -74,6 +74,7 @@ Odluka korisnika (03.12.2026.): prvo se dovršava sve što ne traži server, dom
 - [x] Preklopljena zatvaranja kao jedan blok, nepročitane obavijesti podebljane, gumb "Natrag na početnu" na profilu — zahtjev korisnika 14.12.2026.
 - [x] Ispravak: uređivanje i brisanje komentara nije otvaralo prozor (nedostajao spremnik za modale) — 14.12.2026.
 - [x] Zvonce djelatniku kad netko drugi označi "Potvrdio dolazak" ili otkaže njegov termin — zahtjev korisnika 17.12.2026.
+- [x] Ručni kraj termina: trajanje u ručnom unosu, "Promijeni kraj" i povlačenje ruba u kalendaru; kraći termin oslobađa ostatak — zahtjev korisnika 17.12.2026.
 - [ ] Ostale obavijesti iz prijedloga 9 (otkazivanje od pacijenta, web push) — po dogovoru
 
 ## Faza 8 — Produkcija (na kraju; traži domenu, SMTP providera i pristup serveru)

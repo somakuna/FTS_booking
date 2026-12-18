@@ -81,13 +81,24 @@ class AppointmentBookingForm
                         ->live()
                         ->afterStateUpdated(fn (Set $set) => $set('slot', null)),
                 ]),
-                Grid::make(3)->schema([
+                Grid::make(4)->schema([
                     DatePicker::make('date')
                         ->tip('Dan termina. Primjer: 01.03.2027.')
                         ->label('Datum')
                         ->required()
                         ->default(fn () => CarbonImmutable::now(config('booking.timezone'))->toDateString())
                         ->live()
+                        ->afterStateUpdated(fn (Set $set) => $set('slot', null)),
+                    // Shorter (or longer) than the service, user request 17.12.2026.
+                    TextInput::make('duration')
+                        ->tip('Koliko će termin trajati, ako drukčije od usluge; prazno = trajanje usluge. Kraći termin ostavlja ostatak vremena slobodnim. Primjer: 40 umjesto 90.')
+                        ->label('Trajanje (min)')
+                        ->integer()
+                        ->minValue(5)
+                        ->maxValue(720)
+                        ->placeholder(fn (Get $get) => self::serviceDuration($get('service_id')))
+                        ->helperText('Prazno = trajanje usluge.')
+                        ->live(onBlur: true)
                         ->afterStateUpdated(fn (Set $set) => $set('slot', null)),
                     Toggle::make('manual_time')
                         ->tip('Uključi za bilo koje vrijeme, i izvan rasporeda (tada se traži potvrda). Primjer: pacijent može samo u 15:10.')
@@ -192,6 +203,7 @@ class AppointmentBookingForm
                 answers: $data['answers'] ?? [],
                 followupOf: filled($data['followup_of_id'] ?? null) ? Appointment::query()->find($data['followup_of_id']) : null,
                 notifyPatient: (bool) ($data['notify_patient'] ?? false),
+                durationMinutes: self::duration($data['duration'] ?? null),
             );
         } catch (SlotTakenException) {
             Notification::make()
@@ -331,15 +343,28 @@ class AppointmentBookingForm
             return [];
         }
 
-        return self::slotsFor((int) $get('location_id'), (int) $get('service_id'), (int) $get('user_id'), LocalDateTime::date((string) $get('date')));
+        return self::slotsFor((int) $get('location_id'), (int) $get('service_id'), (int) $get('user_id'), LocalDateTime::date((string) $get('date')), self::duration($get('duration')));
+    }
+
+    /** Length typed in the form; null (empty or out of range) = the service's. */
+    private static function duration(mixed $value): ?int
+    {
+        return filled($value) && is_numeric($value) && (int) $value >= 5 && (int) $value <= 720 ? (int) $value : null;
+    }
+
+    private static function serviceDuration(mixed $serviceId): ?string
+    {
+        $minutes = filled($serviceId) ? Service::query()->find($serviceId)?->duration_minutes : null;
+
+        return $minutes ? (string) $minutes : null;
     }
 
     /**
      * @return array<string, string>
      */
-    private static function slotsFor(int $locationId, int $serviceId, int $userId, string $date): array
+    private static function slotsFor(int $locationId, int $serviceId, int $userId, string $date, ?int $duration): array
     {
-        return once(function () use ($locationId, $serviceId, $userId, $date) {
+        return once(function () use ($locationId, $serviceId, $userId, $date, $duration) {
             $location = Location::query()->find($locationId);
             $service = Service::query()->find($serviceId);
             $user = User::query()->find($userId);
@@ -349,7 +374,7 @@ class AppointmentBookingForm
             }
 
             return app(AvailabilityService::class)
-                ->slots($service, $location, $date, $date, $user, public: false)
+                ->slots($service, $location, $date, $date, $user, public: false, durationMinutes: $duration)
                 ->mapWithKeys(function (Slot $slot) {
                     $time = $slot->start->setTimezone(config('booking.timezone'))->format('H:i');
 
@@ -370,12 +395,12 @@ class AppointmentBookingForm
 
         $start = LocalDateTime::combine((string) $get('date'), (string) $get('time'));
 
-        return ! self::isFree((int) $get('location_id'), (int) $get('service_id'), (int) $get('user_id'), $start->getTimestamp());
+        return ! self::isFree((int) $get('location_id'), (int) $get('service_id'), (int) $get('user_id'), $start->getTimestamp(), self::duration($get('duration')));
     }
 
-    private static function isFree(int $locationId, int $serviceId, int $userId, int $timestamp): bool
+    private static function isFree(int $locationId, int $serviceId, int $userId, int $timestamp, ?int $duration): bool
     {
-        return once(function () use ($locationId, $serviceId, $userId, $timestamp) {
+        return once(function () use ($locationId, $serviceId, $userId, $timestamp, $duration) {
             $location = Location::query()->find($locationId);
             $service = Service::query()->find($serviceId);
             $user = User::query()->find($userId);
@@ -386,6 +411,7 @@ class AppointmentBookingForm
                 $service,
                 CarbonImmutable::createFromTimestamp($timestamp),
                 enforcePolicy: false,
+                durationMinutes: $duration,
             );
         });
     }

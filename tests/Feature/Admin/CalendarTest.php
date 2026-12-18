@@ -170,6 +170,38 @@ it('moves an appointment by drag and drop after confirmation', function () {
         ->and($a->starts_at->setTimezone('Europe/Zagreb')->format('H:i'))->toBe('10:00');
 });
 
+it('changes the end by dragging the bottom edge, after confirmation (user request 17.12.2026.)', function () {
+    $calendar = Livewire::test(AppointmentsCalendar::class);
+    $event = appointmentEvents($calendar->instance()->getEventsJs(fetchDay('2027-03-01')))[0];
+
+    expect($calendar->instance()->isEventResizeEnabled())->toBeTrue()
+        ->and($event['durationEditable'] ?? true)->toBeTrue();
+
+    // 09:00–09:30 stretched to 09:50, in a UTC+1 browser
+    $calendar->call('onEventResizeJs', [
+        'event' => [...$event, 'end' => '2027-03-01T08:50:00.000Z'],
+        'oldEvent' => $event,
+        'endDelta' => ['seconds' => 1200],
+        'view' => ['type' => 'resourceTimeGridDay', 'title' => '', 'currentStart' => '2027-03-01T00:00:00.000Z', 'currentEnd' => '2027-03-02T00:00:00.000Z', 'activeStart' => '2027-03-01T00:00:00.000Z', 'activeEnd' => '2027-03-02T00:00:00.000Z'],
+        'tzOffset' => 60,
+    ])
+        ->assertReturned(false) // reverted until confirmed
+        ->assertActionMounted('changeAppointmentEnd')
+        ->assertSchemaStateSet(['end' => '09:50'], 'mountedActionSchema0');
+
+    expect($this->appointment->fresh()->durationMinutes())->toBe(30);
+
+    $calendar->callMountedAction()->assertHasNoErrors();
+
+    expect($this->appointment->fresh()->ends_at->setTimezone('Europe/Zagreb')->format('H:i'))->toBe('09:50');
+
+    // Not for appointments that no longer hold time (completed).
+    $this->appointment->fresh()->transitionTo(AppointmentStatus::Completed);
+    $event = appointmentEvents(Livewire::test(AppointmentsCalendar::class)->instance()->getEventsJs(fetchDay('2027-03-01')))[0];
+
+    expect($event['durationEditable'] ?? null)->toBeFalse();
+});
+
 it('shows only my appointments in Moj kalendar', function () {
     Appointment::factory()->at('2027-03-01 10:00', $this->service)->create(['user_id' => $this->admin->id, 'location_id' => $this->location->id]);
 

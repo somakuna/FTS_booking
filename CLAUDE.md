@@ -28,7 +28,7 @@ Javna stranica = booking; osoblje radi u `/admin`.
 1. UI na hrvatskom (`lang/hr`), kod i identifikatori na engleskom.
 2. Baza čuva vrijeme u **UTC**; sva logika rasporeda radi u **`Europe/Zagreb`** s `CarbonImmutable`.
 3. Slobodne termine računa **isključivo** `App\Services\Availability\AvailabilityService`.
-4. Termin se kreira/premješta **isključivo** kroz `App\Actions\Appointments\CreateAppointment` / `MoveAppointment` (transakcija + lock + ponovna provjera).
+4. Termin se kreira/premješta/mijenja mu se kraj **isključivo** kroz `App\Actions\Appointments\CreateAppointment` / `MoveAppointment` / `ChangeAppointmentEnd` (transakcija + lock + ponovna provjera).
 5. Status termina mijenja se **isključivo** kroz `$appointment->transitionTo(AppointmentStatus $to)` (vidi `docs/09-statusi.md`).
 6. Osobni podaci pacijenta su šifrirani (CipherSweet). **Nikad** `where('first_name', …)` — koristi `App\Services\Patients\PatientSearch`.
 7. PII ne ide u: aplikacijske logove, activity log (samo nazivi promijenjenih polja), URL-ove, naslove mailova.

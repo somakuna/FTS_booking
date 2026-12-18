@@ -49,6 +49,7 @@ final class AvailabilityService
      *
      * $public = true applies the online switch and booking rules (notice,
      * horizon); staff ($public = false) only get schedule + occupancy.
+     * $durationMinutes: a length set by hand in the manual booking form.
      *
      * @param  (Closure(string): void)|null  $trace
      * @return Collection<int, Slot> sorted by start
@@ -62,6 +63,7 @@ final class AvailabilityService
         bool $public = true,
         ?CarbonImmutable $now = null,
         ?Closure $trace = null,
+        ?int $durationMinutes = null,
     ): Collection {
         $now ??= CarbonImmutable::now();
         $trace ??= static function (string $line): void {};
@@ -122,7 +124,7 @@ final class AvailabilityService
 
                 $free = $this->freeIntervalsFromContext($context, $date, $trace, $candidate);
 
-                foreach ($this->startsOnDate($date, $free, $service, $policy->slotStep()) as $ts) {
+                foreach ($this->startsOnDate($date, $free, $service, $policy->slotStep(), $durationMinutes) as $ts) {
                     if ($ts < $earliest->getTimestamp()) {
                         continue;
                     }
@@ -166,9 +168,11 @@ final class AvailabilityService
     }
 
     /**
-     * Re-check before writing (CreateAppointment / MoveAppointment).
-     * With $enforcePolicy the public rules, the online switch and the slot
-     * grid apply; without it only assignment, schedule and occupancy count.
+     * Re-check before writing (CreateAppointment / MoveAppointment /
+     * ChangeAppointmentEnd). With $enforcePolicy the public rules, the online
+     * switch and the slot grid apply; without it only assignment, schedule
+     * and occupancy count. $durationMinutes: the appointment's own length
+     * when staff set it by hand (null = the service's).
      */
     public function isSlotFree(
         User $user,
@@ -179,6 +183,7 @@ final class AvailabilityService
         ?int $ignoreAppointmentId = null,
         ?CarbonImmutable $now = null,
         ?Closure $trace = null,
+        ?int $durationMinutes = null,
     ): bool {
         $now ??= CarbonImmutable::now();
         $trace ??= static function (string $line): void {};
@@ -224,7 +229,7 @@ final class AvailabilityService
 
         return $free->fits(
             $ts - $service->buffer_before_minutes * 60,
-            $ts + ($service->duration_minutes + $service->buffer_after_minutes) * 60,
+            $ts + (($durationMinutes ?? $service->duration_minutes) + $service->buffer_after_minutes) * 60,
         );
     }
 
@@ -549,14 +554,14 @@ final class AvailabilityService
      *
      * @return list<int> timestamps
      */
-    private function startsOnDate(string $date, IntervalSet $free, Service $service, int $step): array
+    private function startsOnDate(string $date, IntervalSet $free, Service $service, int $step, ?int $durationMinutes = null): array
     {
         if ($free->isEmpty()) {
             return [];
         }
 
         $before = $service->buffer_before_minutes * 60;
-        $after = ($service->duration_minutes + $service->buffer_after_minutes) * 60;
+        $after = (($durationMinutes ?? $service->duration_minutes) + $service->buffer_after_minutes) * 60;
         $starts = [];
 
         for ($minute = 0; $minute < 24 * 60; $minute += $step) {

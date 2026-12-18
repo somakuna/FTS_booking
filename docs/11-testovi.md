@@ -21,6 +21,11 @@ Vrijeme u testovima uvijek fiksirati (`$this->travelTo(...)`). Koristiti factory
 - Admin `force` izvan rasporeda postavlja `outside_policy`.
 - Dodjela `least_busy`.
 
+## Trajanje termina
+- Skraćeni potvrđeni termin od 90 na 40 min oslobađa ostatak i zadržava status. Produženje preko zauzetog traži kućicu (→ `outside_policy`), skraćenje nikad. Kraj prije početka ili sljedeći dan se odbija, kao i otkazan termin.
+- Ručni unos s kraćim trajanjem nudi početke u koje stane samo ono; online uvijek trajanje usluge. Premještanje i vraćanje zadržavaju trajanje; `{trajanje}` ga prikazuje.
+- Admin: "Promijeni kraj" (popunjeno, validacija, kućica, sakriven za otkazan termin) i povlačenje donjeg ruba u kalendaru (potvrda u prozoru, zaključano za završen termin).
+
 ## Statusi
 - Svi dozvoljeni prijelazi uspijevaju, svi ostali bacaju iznimku.
 - Otkazivanje preko linka nakon roka je odbijeno.

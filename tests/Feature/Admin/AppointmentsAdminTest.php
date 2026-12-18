@@ -86,6 +86,32 @@ describe('manual booking', function () {
         Event::assertDispatched(AppointmentCreated::class, fn ($e) => $e->notifyPatient && $e->manageToken !== '');
     });
 
+    it('books a shorter length typed by hand, offering slots that only fit it (user request 17.12.2026.)', function () {
+        Appointment::factory()->at('2027-03-01 09:20', $this->service)->create(['user_id' => $this->ana->id, 'location_id' => $this->location->id]);
+
+        Livewire::test(BookAppointment::class)
+            ->fillForm(bookingForm(['slot' => '09:00']))
+            ->call('create')
+            ->assertHasFormErrors(['slot']); // 30 minutes do not fit before 09:20
+
+        Livewire::test(BookAppointment::class)
+            ->fillForm(bookingForm(['duration' => 20]))
+            ->fillForm(['slot' => '09:00'])
+            ->call('create')
+            ->assertHasNoFormErrors();
+
+        $a = Appointment::query()->latest('id')->first();
+
+        expect($a->durationMinutes())->toBe(20)
+            ->and($a->ends_at->setTimezone('Europe/Zagreb')->format('H:i'))->toBe('09:20')
+            ->and($a->outside_policy)->toBeFalse();
+
+        Livewire::test(BookAppointment::class)
+            ->fillForm(bookingForm(['duration' => 2]))
+            ->call('create')
+            ->assertHasFormErrors(['duration' => 'min']);
+    });
+
     it('does not offer a taken slot', function () {
         Appointment::factory()->at('2027-03-01 09:00', $this->service)->create(['user_id' => $this->ana->id, 'location_id' => $this->location->id]);
 
@@ -225,6 +251,32 @@ describe('appointment actions', function () {
 
         expect($a->status)->toBe(AppointmentStatus::Cancelled)
             ->and($a->cancellation_reason)->toBe('Bolest djelatnika');
+    });
+
+    it('changes the end by hand: shorter frees the rest, longer over a taken time needs the checkbox (user request 17.12.2026.)', function () {
+        $this->appointment->transitionTo(AppointmentStatus::PatientConfirmed);
+        $page = fn () => Livewire::test(ViewAppointment::class, ['record' => $this->appointment->id]);
+
+        $page()->mountAction('changeEnd')->assertSchemaStateSet(['end' => '09:30'], 'mountedActionSchema0');
+
+        $page()->callAction('changeEnd', data: ['end' => '09:00'])->assertHasFormErrors(['end']);
+        $page()->callAction('changeEnd', data: ['end' => '09:15'])->assertHasNoFormErrors()->assertNotified('Kraj termina: 09:15.');
+
+        $a = $this->appointment->fresh();
+        expect($a->status)->toBe(AppointmentStatus::PatientConfirmed)
+            ->and($a->ends_at->setTimezone('Europe/Zagreb')->format('H:i'))->toBe('09:15');
+
+        $page()->assertSee('(15 min, usluga 30 min)');
+
+        Appointment::factory()->at('2027-03-01 09:30', $this->service)->create(['user_id' => $this->ana->id, 'location_id' => $this->location->id]);
+
+        $page()->callAction('changeEnd', data: ['end' => '09:45'])->assertHasFormErrors(['force' => 'accepted']);
+        $page()->callAction('changeEnd', data: ['end' => '09:45', 'force' => true])->assertHasNoFormErrors();
+
+        expect($this->appointment->fresh()->outside_policy)->toBeTrue();
+
+        $this->appointment->fresh()->transitionTo(AppointmentStatus::Cancelled);
+        $page()->assertActionHidden('changeEnd');
     });
 
     it('rings the bell of the assigned staff member when someone else confirms or cancels, without patient data (user request 17.12.2026.)', function () {

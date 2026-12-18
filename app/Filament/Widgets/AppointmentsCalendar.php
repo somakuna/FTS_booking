@@ -2,6 +2,7 @@
 
 namespace App\Filament\Widgets;
 
+use App\Actions\Appointments\ChangeAppointmentEnd;
 use App\Enums\AppointmentStatus;
 use App\Filament\Actions\AppointmentActions;
 use App\Filament\Resources\Appointments\AppointmentResource;
@@ -29,6 +30,7 @@ use Guava\Calendar\ValueObjects\CalendarResource;
 use Guava\Calendar\ValueObjects\DateClickInfo;
 use Guava\Calendar\ValueObjects\EventClickInfo;
 use Guava\Calendar\ValueObjects\EventDropInfo;
+use Guava\Calendar\ValueObjects\EventResizeInfo;
 use Guava\Calendar\ValueObjects\FetchInfo;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Collection as EloquentCollection;
@@ -52,6 +54,9 @@ class AppointmentsCalendar extends CalendarWidget
     protected bool $useFilamentTimezone = true;
 
     protected bool $eventDragEnabled = true;
+
+    /** Bottom edge of an event dragged = "Promijeni kraj" (user request 17.12.2026.). */
+    protected bool $eventResizeEnabled = true;
 
     protected bool $dateClickEnabled = true;
 
@@ -314,7 +319,7 @@ class AppointmentsCalendar extends CalendarWidget
             ->backgroundColor($color)
             ->textColor('#ffffff')
             ->startEditable($movable)
-            ->durationEditable(false)
+            ->durationEditable(in_array($a->status, ChangeAppointmentEnd::CHANGEABLE, true))
             ->styles([
                 'opacity: 0.5' => $faded,
                 'text-decoration: line-through' => $a->status === AppointmentStatus::Cancelled,
@@ -412,6 +417,28 @@ class AppointmentsCalendar extends CalendarWidget
         ]);
 
         return false;
+    }
+
+    /**
+     * Like the drop: reverted at once, the "Promijeni kraj" modal (prefilled
+     * with the new end) does the real change and refreshes the calendar.
+     */
+    protected function onEventResize(EventResizeInfo $info, Model $event): bool
+    {
+        $this->mountAction('changeAppointmentEnd', [
+            'appointment' => $event->getKey(),
+            'end' => $info->event->getEnd()->toIso8601String(),
+        ]);
+
+        return false;
+    }
+
+    public function changeAppointmentEndAction(): Action
+    {
+        return AppointmentActions::changeEnd()
+            ->name('changeAppointmentEnd')
+            ->record(fn (array $arguments) => Appointment::query()->with(['service'])->find($arguments['appointment'] ?? null))
+            ->after(fn () => $this->refreshRecords());
     }
 
     /**
