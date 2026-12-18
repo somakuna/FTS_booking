@@ -289,7 +289,8 @@ describe('appointment actions', function () {
         $notifications = $this->ana->notifications()->oldest()->get();
         $data = json_encode($notifications->pluck('data'), JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
 
-        expect($notifications->pluck('data.title')->all())->toBe(['Pacijent potvrdio dolazak', 'Termin je otkazan'])
+        // Same created_at (frozen time): order is up to the database.
+        expect($notifications->pluck('data.title')->all())->toEqualCanonicalizing(['Pacijent potvrdio dolazak', 'Termin je otkazan'])
             ->and($notifications->first()->data['body'])->toBe('Marta · termin 01.03.2027. 09:00 · '.$this->service->name)
             ->and($data)->toContain('/admin/termini/'.$this->appointment->id)
             ->not->toContain('Marko')->not->toContain('Horvat')->not->toContain('bolestan')

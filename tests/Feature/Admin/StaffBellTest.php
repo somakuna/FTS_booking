@@ -46,7 +46,13 @@ beforeEach(function () {
     ]);
 });
 
-/** @return list<array{0: string, 1: string}> title + body, oldest first */
+/**
+ * Title + body. Time is frozen in these tests, so the bells share
+ * created_at and their order is up to the database: compare with
+ * toEqualCanonicalizing when there are several.
+ *
+ * @return list<array{0: string, 1: string}>
+ */
 function bells(User $user): array
 {
     return $user->notifications()->oldest()->get()
@@ -93,7 +99,7 @@ it('rings for a move, a new end, a cancellation and a restore by someone else', 
     $page()->callAction('cancel', data: ['reason' => 'Bolest', 'notify_patient' => false]);
     $page()->callAction('restore');
 
-    expect(bells($this->ana))->toBe([
+    expect(bells($this->ana))->toEqualCanonicalizing([
         ['Termin je premješten', 'Marta · termin 01.03.2027. 09:00 → 01.03.2027. 11:00 · Vježbanje · Siget'],
         ['Promijenjen kraj termina', 'Marta · termin 01.03.2027. 11:00 · kraj 11:30 → 11:20 · Vježbanje'],
         ['Termin je otkazan', 'Marta · termin 01.03.2027. 11:00 · Vježbanje'],
@@ -134,7 +140,7 @@ it('rings both the new and the previous staff member when the appointment change
     app(MoveAppointment::class)($this->appointment->fresh(), CarbonImmutable::parse('2027-03-01 10:00', 'Europe/Zagreb'), $this->ana);
 
     expect($this->ivo->notifications()->count())->toBe(1)
-        ->and(bells($this->ana)[1])->toBe(['Preuzet termin', 'Ivo · termin 01.03.2027. 10:00 · Vježbanje · Siget · prije: Ivo']);
+        ->and(bells($this->ana))->toHaveCount(2)->toContain(['Preuzet termin', 'Ivo · termin 01.03.2027. 10:00 · Vježbanje · Siget · prije: Ivo']);
 });
 
 it('rings once per person when many appointments change hands', function () {

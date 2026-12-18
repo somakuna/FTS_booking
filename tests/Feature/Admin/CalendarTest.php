@@ -342,7 +342,8 @@ it('fetches the events without duplicate queries (user request 06.12.2026.)', fu
 
     $keys = array_map(fn (array $q) => $q['query'].json_encode($q['bindings']), $queries);
     $sql = array_column($queries, 'query');
-    $from = fn (string $table) => count(array_filter($sql, fn (string $q) => str_contains($q, "from \"{$table}\"")));
+    // SQLite quotes "table", MariaDB `table`.
+    $from = fn (string $table) => count(array_filter($sql, fn (string $q) => preg_match('/from ["`]'.$table.'["`]/', $q) === 1));
 
     expect(array_values(array_diff_assoc($keys, array_unique($keys))))->toBe([])
         ->and($from('locations'))->toBe(1)

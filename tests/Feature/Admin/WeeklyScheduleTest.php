@@ -269,11 +269,11 @@ describe('page', function () {
 
 it('shows each staff group in the list in the staff member\'s colour, escaped and only with a valid colour', function () {
     $ana = User::factory()->create(['name' => 'Ana <b>Horvat</b>', 'color' => '#7c3aed']);
-    $ivo = User::factory()->create(['name' => 'Ivo', 'color' => 'red;background:url(x)']);
+    $ivo = User::factory()->create(['name' => 'Ivo', 'color' => 'red;x:y']); // fits char(7) on MariaDB
     WorkSchedule::factory()->create(['user_id' => $ana->id]);
     WorkSchedule::factory()->create(['user_id' => $ivo->id]);
 
     Livewire::test(ListWorkSchedules::class)
         ->assertSeeHtml('<span style="color:#7c3aed">Ana &lt;b&gt;Horvat&lt;/b&gt;</span>')
-        ->assertDontSeeHtml('url(x)');
+        ->assertDontSeeHtml('red;x:y');
 });
